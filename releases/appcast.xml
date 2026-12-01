@@ -3,6 +3,31 @@
     <channel>
         <title>Sol</title>
         <item>
+            <title>2.1.365</title>
+            <description><![CDATA[## What's Changed
+* Add preferred emoji skin tone setting by @vexlin in https://github.com/ospfranco/sol/pull/340
+* Fix Wi-Fi password commands failing with "Could not get connected network info by @memit0 in https://github.com/ospfranco/sol/pull/344
+* Keep window actions clear of the Dock and menu bar by @jleni in https://github.com/ospfranco/sol/pull/346
+* Fix launcher display selection when focused window bounds are unavailable by @IgorDuino in https://github.com/ospfranco/sol/pull/345
+* Encode the whole query in browser searches by @bardrop in https://github.com/ospfranco/sol/pull/351
+* Fix crash when switching light/dark mode repeatedly by @andples in https://github.com/ospfranco/sol/pull/350
+* feat(calendar): add Agenda command to show events on demand by @menisadi in https://github.com/ospfranco/sol/pull/336
+
+## New Contributors
+* @jleni made their first contribution in https://github.com/ospfranco/sol/pull/346
+* @IgorDuino made their first contribution in https://github.com/ospfranco/sol/pull/345
+* @bardrop made their first contribution in https://github.com/ospfranco/sol/pull/351
+* @andples made their first contribution in https://github.com/ospfranco/sol/pull/350
+* @menisadi made their first contribution in https://github.com/ospfranco/sol/pull/336
+
+**Full Changelog**: https://github.com/ospfranco/sol/compare/2.1.364...2.1.365]]></description>
+            <pubDate>Mon, 30 Nov 2026 21:50:03 -0400</pubDate>
+            <sparkle:version>574</sparkle:version>
+            <sparkle:shortVersionString>2.1.365</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/ospfranco/sol/releases/download/2.1.365/2.1.365.zip" length="14965335" type="application/octet-stream" sparkle:edSignature="OooOu652Lg0gLj/KOR/DtoorYujgaEg92CPXxd7R+//ebsssHuP57AUZsHO+w7oj5su92Nwh3S3r8XE2wWMkCg=="/>
+        </item>
+        <item>
             <title>2.1.364</title>
             <description><![CDATA[## What's Changed
 * Add missing Emoji 14.0 and 15.0 entries by @vexlin in https://github.com/ospfranco/sol/pull/338
@@ -30,19 +55,6 @@
             <sparkle:shortVersionString>2.1.363</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <enclosure url="https://github.com/ospfranco/sol/releases/download/2.1.363/2.1.363.zip" length="14956705" type="application/octet-stream" sparkle:edSignature="5iqvgcNY4ym/k27xbPzHLnNkEsFoDxqgTKe9/HI7iBDghLz80nST6JqoxhkC8FJFq5pdU7Jc86YKpOF+YZBkCg=="/>
-        </item>
-        <item>
-            <title>2.1.362</title>
-            <description><![CDATA[## What's Changed
-* Display localized application names in search results by @ChoSeongmin1128 in https://github.com/ospfranco/sol/pull/335
-
-
-**Full Changelog**: https://github.com/ospfranco/sol/compare/2.1.361...2.1.362]]></description>
-            <pubDate>Sat, 19 Sep 2026 21:18:46 -0400</pubDate>
-            <sparkle:version>571</sparkle:version>
-            <sparkle:shortVersionString>2.1.362</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/ospfranco/sol/releases/download/2.1.362/2.1.362.zip" length="14956734" type="application/octet-stream" sparkle:edSignature="U67s/df7vbW2qbrMol5uEVdQHmZLDMRkeeksJzwHnoDjLupHzUwTo9YWn85BaVcr81l9JubfqkmxS8Xf8OPHAQ=="/>
         </item>
         <item>
             <title>2.1.312</title>
