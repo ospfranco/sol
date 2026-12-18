@@ -555,3 +555,43 @@ export function formatExpressionResult(value: number, query = "") {
 
 	return text;
 }
+
+// Per-query learning: remembers which item you picked for each query.
+// Shape: { [normalizedQuery]: { [itemId]: selectionCount } }
+export type QuerySelections = Record<string, Record<string, number>>;
+
+const MAX_LEARNED_QUERY_LENGTH = 32;
+
+export function normalizeLearnedQuery(rawQuery: string) {
+	const query = normalizeSearchText(rawQuery).trim();
+	if (!query || query.length > MAX_LEARNED_QUERY_LENGTH) {
+		return null;
+	}
+	return query;
+}
+
+export function recordQuerySelection(
+	selections: QuerySelections,
+	rawQuery: string,
+	itemId: string,
+) {
+	const query = normalizeLearnedQuery(rawQuery);
+	if (!query) {
+		return;
+	}
+	const counts = selections[query] ?? {};
+	counts[itemId] = (counts[itemId] ?? 0) + 1;
+	selections[query] = counts;
+}
+
+export function getQuerySelectionCount(
+	selections: QuerySelections,
+	rawQuery: string,
+	itemId: string,
+) {
+	const query = normalizeLearnedQuery(rawQuery);
+	if (!query) {
+		return 0;
+	}
+	return selections[query]?.[itemId] ?? 0;
+}

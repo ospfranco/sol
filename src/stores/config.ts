@@ -30,6 +30,7 @@ export const PORTABLE_KEYS = [
 export const RUNTIME_CONFIG_KEYS = [
 	"frequencies",
 	"selectionTimestamps",
+	"querySelections",
 	"history",
 	"note",
 	"onboardingStep",

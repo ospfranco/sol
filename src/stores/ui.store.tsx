@@ -43,6 +43,9 @@ import {
 	type BookmarkNode,
 	getInitials,
 	getSearchMatchTier,
+	getQuerySelectionCount,
+	recordQuerySelection,
+	type QuerySelections,
 	normalizeCalculatorQuery,
 	parseFlightIdentifier,
 	parseTimezoneConversion,
@@ -181,6 +184,16 @@ export const createUIStore = (root: IRootStore) => {
 		getSearchMatchTier(item, store.query);
 
 	const compareRankedItems = (left: RankedItem, right: RankedItem) => {
+		// Items you've picked for this exact query win over match quality.
+		if (store.query) {
+			const learnedDiff =
+				getQuerySelectionCount(store.querySelections, store.query, right.id) -
+				getQuerySelectionCount(store.querySelections, store.query, left.id);
+			if (learnedDiff !== 0) {
+				return learnedDiff;
+			}
+		}
+
 		const tierDiff =
 			(left.matchTier ?? getMatchTier(left)) -
 			(right.matchTier ?? getMatchTier(right));
@@ -271,6 +284,9 @@ export const createUIStore = (root: IRootStore) => {
 					if (src.selectionTimestamps) {
 						store.selectionTimestamps = src.selectionTimestamps;
 					}
+					if (src.querySelections) {
+						store.querySelections = src.querySelections;
+					}
 					// Config-backed UI state
 					store.onboardingStep = src.onboardingStep ?? "v1_start";
 					store.note = src.note ?? "";
@@ -360,6 +376,8 @@ export const createUIStore = (root: IRootStore) => {
 					store.frequencies = jsonConfig.frequencies;
 				if (jsonConfig.selectionTimestamps !== undefined)
 					store.selectionTimestamps = jsonConfig.selectionTimestamps;
+				if (jsonConfig.querySelections !== undefined)
+					store.querySelections = jsonConfig.querySelections;
 				if (jsonConfig.history !== undefined)
 					store.history = jsonConfig.history;
 				if (jsonConfig.note !== undefined) store.note = jsonConfig.note;
@@ -457,6 +475,7 @@ export const createUIStore = (root: IRootStore) => {
 		translationResults: [] as string[],
 		frequencies: {} as Record<string, number>,
 		selectionTimestamps: {} as Record<string, number>,
+		querySelections: {} as QuerySelections,
 		temporaryResult: null as TemporaryResult | null,
 		firstTranslationLanguage: "en" as string,
 		secondTranslationLanguage: "de" as string,
@@ -622,6 +641,7 @@ export const createUIStore = (root: IRootStore) => {
 			const previousCount = getSelectionCount(item);
 			store.frequencies[item.id] = previousCount + 1;
 			store.selectionTimestamps[item.id] = Date.now();
+			recordQuerySelection(store.querySelections, store.query, item.id);
 		},
 		showEmojiPicker: () => {
 			store.query = "";
