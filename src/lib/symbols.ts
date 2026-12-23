@@ -49,6 +49,7 @@ export const extraSymbols: {
 	s("₦", "naira", "Currency", ["ngn", "naira"], ["currency", "naira", "nigeria"]),
 	s("₴", "hryvnia", "Currency", ["uah", "hryvnia"], ["currency", "hryvnia", "ukraine"]),
 	s("₿", "bitcoin", "Currency", ["btc", "bitcoin"], ["currency", "bitcoin", "crypto"]),
+	s("Ӿ", "nano", "Currency", ["xno", "nano"], ["currency", "nano", "xno", "crypto"]),
 	s("฿", "baht", "Currency", ["thb", "baht"], ["currency", "baht", "thailand"]),
 	s("₡", "colon", "Currency", ["crc", "colon"], ["currency", "colon", "costa"]),
 	s("₣", "franc", "Currency", ["franc"], ["currency", "franc"]),
