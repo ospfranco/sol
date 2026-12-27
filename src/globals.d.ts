@@ -94,6 +94,9 @@ type Item = {
 	icon?: string;
 	iconImage?: any;
 	faviconFallback?: any;
+	favicon?: string | null; // Fork: a data URI; null: the browser has none, undefined: not read yet
+	iconFolder?: string; // Fork: where the browser of a bookmark keeps its icons
+	iconFailedAt?: number; // Fork: when these could not be read
 	IconComponent?: FC<any>;
 	color?: string;
 	url?: string;

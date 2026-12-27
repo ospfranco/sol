@@ -186,7 +186,7 @@ const ItemRow = observer(({ item, index }: { item: Item; index: number }) => {
 				)}
 
 				{item.type === ItemType.BOOKMARK && !!item.url && (
-					<Favicon url={item.url} fallback={item.faviconFallback} />
+					<Favicon icon={item.favicon} fallback={item.faviconFallback} />
 				)}
 
 				{(Platform.OS === "macos" || Platform.OS === "ios") &&

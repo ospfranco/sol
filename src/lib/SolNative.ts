@@ -40,6 +40,11 @@ class SolNative extends NativeEventEmitter {
 	userName: typeof global.__SolProxy.userName;
 	hasFullDiskAccess: () => Promise<boolean>;
 	getSafariBookmarks: () => Promise<any>;
+	// Fork: icons on disk, as data URIs by page address; not complete if the files couldn't be read
+	getBookmarkIcons: (
+		folder: string,
+		pages: string[],
+	) => Promise<{ icons: Record<string, string>; complete: boolean }>;
 	quit: () => void;
 	relaunch: () => void; // Fork: quits and opens the app again
 	getLocationAuthorizationStatus: typeof global.__SolProxy.getLocationAuthorizationStatus;
@@ -123,6 +128,7 @@ class SolNative extends NativeEventEmitter {
 
 		this.hasFullDiskAccess = module.hasFullDiskAccess;
 		this.getSafariBookmarks = module.getSafariBookmarks;
+		this.getBookmarkIcons = module.getBookmarkIcons;
 
 		this.quit = module.quit;
 		this.relaunch = module.relaunch;

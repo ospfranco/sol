@@ -285,7 +285,7 @@ write single files over it (`reset`'s `files`).
 | `e2e/clock.json` | `{"now": ISO 8601}`: the time the clock is frozen at from launch on, and again after each reset. Absent or `{}`: the real clock. |
 | `e2e/network.json` | Recorded HTTP responses, first match wins, each usable any number of times: `[{"method"?: string, "url"?: string, "urlRegex"?: string, "bodyRegex"?: string, "status"?: n, "headers"?: {}, "body"?: string, "bodyBase64"?: string}]`. `url` (exact) or `urlRegex` is required; the status defaults to 200; without a `Content-Type` header one is chosen from the body (JSON, HTML or plain text). |
 | `e2e/permissions.json` | What macOS allows the app, read again at every check: `{"accessibility"?: status, "location"?: status}`, a status being `authorized`, `denied`, `restricted` or `notDetermined`. Left out: Accessibility is `authorized`, Location `notDetermined`. A test may rewrite the file while the app runs, as a user changes System Settings. Full Disk Access follows from `Library/Safari/Bookmarks.plist` in `e2e/home/`: granted when it can be read. |
-| `e2e/home/` | The user's home directory: browser bookmarks (`Library/Application Support/Google/Chrome/Default/Bookmarks` and the other Chromium browsers, `Library/Safari/Bookmarks.plist`) and preference panes (`Library/PreferencePanes`). |
+| `e2e/home/` | The user's home directory: browser bookmarks (`Library/Application Support/Google/Chrome/Default/Bookmarks` and the other Chromium browsers, `Library/Safari/Bookmarks.plist`), their icons (`Favicons` next to `Bookmarks`, `Library/Safari/Favicon Cache/`) and preference panes (`Library/PreferencePanes`). |
 
 ## Element identifiers
 
@@ -298,6 +298,7 @@ Stable identifiers, the `id` in `tree`. Rows count from 0 at the top of the list
 | `search-temporary-result` | The calculator, conversion or timezone result inside its row |
 | `search-footer` | The footer with the actions for the selected row |
 | `quick-link-name`, `quick-link-link` | The Name and Link fields of the Create Quick Link form (also when editing one) |
+| `bookmark-icon`, `bookmark-icon-generic` | A bookmark's icon as its browser keeps it on disk, or the generic one shown without |
 | `access-bar` | The bar on the empty search when access is missing |
 | `access-accessibility`, `access-full-disk-access`, `access-location` | The rows in Settings → Access |
 

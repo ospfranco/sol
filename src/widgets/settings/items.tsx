@@ -89,7 +89,7 @@ const RenderItem = observer(({ item, index }: any) => {
       {!!item.IconComponent && <item.IconComponent />}
       {item.type === ItemType.BOOKMARK && (
         <Favicon
-          url={item.url!}
+          icon={item.favicon}
           fallback={item.faviconFallback}
           className="h-6 w-6"
         />

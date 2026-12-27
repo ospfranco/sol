@@ -269,6 +269,20 @@ class SolNative: RCTEventEmitter {
     resolve(bookmarks)
   }
 
+  /// Fork: the icons the browser with this folder has for these pages (BrowserIcons.swift).
+  @objc func getBookmarkIcons(
+    _ folder: String,
+    pages: [String],
+    resolver resolve: @escaping RCTPromiseResolveBlock,
+    rejecter _: RCTPromiseRejectBlock
+  ) {
+    DispatchQueue.global(qos: .utility).async {
+      let found = BrowserIcons.find(
+        in: URL(fileURLWithPath: folder, isDirectory: true), pages: pages)
+      resolve(["icons": found.icons, "complete": found.complete])
+    }
+  }
+
   @objc func quit() {
     DispatchQueue.main.async {
       NSApplication.shared.terminate(self)

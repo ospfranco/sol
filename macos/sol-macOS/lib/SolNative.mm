@@ -58,6 +58,9 @@ RCT_EXTERN_METHOD(hasFullDiskAccess : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(getSafariBookmarks : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(getBookmarkIcons : (NSString)folder pages : (NSStringArray *)
+                      pages resolver : (RCTPromiseResolveBlock)
+                          resolve rejecter : (RCTPromiseRejectBlock)reject) // Fork
 RCT_EXTERN_METHOD(quit)
 RCT_EXTERN_METHOD(relaunch) // Fork
 RCT_EXPORT_METHOD(restart) {

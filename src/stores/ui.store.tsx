@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/react-native";
 import { Assets } from "assets";
+import { canReadIcon, keepIcons } from "lib/bookmarkIcons";
 import { evaluateExpression } from "lib/calculator";
 import { now } from "lib/clock";
 import { CONSTANTS } from "lib/constants";
@@ -757,6 +758,7 @@ export const createUIStore = (root: IRootStore) => {
 			});
 			// Fork: asked on every show, but with access the bookmarks are read once, as before
 			if (!hadAccess || !hasAccess) store.getBookmarks();
+			else store.getBookmarkIcons(); // Fork: only those that couldn't be read before
 		},
 		getBookmarks: async () => {
 			// Fetch all bookmarks and deduplicate by id
@@ -791,8 +793,29 @@ export const createUIStore = (root: IRootStore) => {
 			}
 
 			runInAction(() => {
+				keepIcons(allBookmarks, store.bookmarks); // Fork
 				store.bookmarks = allBookmarks;
 			});
+			store.getBookmarkIcons(); // Fork
+		},
+		// Fork: what each browser has on disk, once per bookmark. Rows show a generic icon meanwhile.
+		getBookmarkIcons: async () => {
+			const missing = store.bookmarks.filter((b) => canReadIcon(b, now()));
+			for (const folder of new Set(missing.map((b) => b.iconFolder))) {
+				if (!folder) continue;
+				const bookmarks = missing.filter((b) => b.iconFolder === folder);
+				const { icons, complete } = await solNative.getBookmarkIcons(
+					folder,
+					bookmarks.map((b) => b.url ?? ""),
+				);
+				runInAction(() => {
+					for (const bookmark of bookmarks) {
+						const icon = icons[bookmark.url ?? ""];
+						if (icon || complete) bookmark.favicon = icon ?? null;
+						else bookmark.iconFailedAt = now();
+					}
+				});
+			}
 		},
 		getSafariBookmarks: async (): Promise<Item[]> => {
 			if (!store.hasFullDiskAccess) {
@@ -807,6 +830,7 @@ export const createUIStore = (root: IRootStore) => {
 					type: ItemType.BOOKMARK,
 					bookmarkFolder: null,
 					faviconFallback: Assets.Safari,
+					iconFolder: `${home}/Library/Safari`, // Fork
 					url: bookmark.url,
 					callback: () => {
 						Linking.openURL(bookmark.url);
@@ -853,6 +877,7 @@ export const createUIStore = (root: IRootStore) => {
 					bookmarkFolder: bookmark.bookmarkFolder,
 					type: ItemType.BOOKMARK,
 					faviconFallback: source.favicon,
+					iconFolder: path.replace(/\/Bookmarks$/, ""), // Fork: the profile
 					url: bookmark.url,
 					callback: () => {
 						Linking.openURL(bookmark.url);
