@@ -9,6 +9,7 @@ import { normalizeEmojiSkinTone } from "lib/emojiSkinTones";
 import { withoutRemovedCommands } from "lib/removedCommands";
 import { solNative } from "lib/SolNative";
 import { getWebSearchLabel, type SearchEngine } from "lib/searchEngines";
+import { lastSearches } from "lib/searchHistory";
 import {
 	addOpening,
 	getUsage,
@@ -153,7 +154,7 @@ export const createUIStore = (root: IRootStore) => {
 					}
 					// Config-backed UI state
 					store.onboardingStep = src.onboardingStep ?? "v1_start";
-					store.history = src.history ?? [];
+					store.history = lastSearches(src.history); // Fork: the last 500
 					// Restore the last known apps so search works immediately on launch.
 					// A fresh scan (store.getApps) replaces them once it completes.
 					if (Array.isArray(src.apps) && store.apps.length === 0) {
@@ -230,7 +231,7 @@ export const createUIStore = (root: IRootStore) => {
 						jsonConfig.openingTimestamps,
 					);
 				if (jsonConfig.history !== undefined)
-					store.history = jsonConfig.history;
+					store.history = lastSearches(jsonConfig.history); // Fork: the last 500
 				if (jsonConfig.onboardingStep !== undefined)
 					store.onboardingStep = jsonConfig.onboardingStep;
 				if (jsonConfig.firstTranslationLanguage !== undefined)
@@ -892,7 +893,7 @@ export const createUIStore = (root: IRootStore) => {
 		},
 
 		addToHistory: (query: string) => {
-			store.history.push(query);
+			store.history = lastSearches([...store.history, query]); // Fork: the last 500
 		},
 
 		setHistoryPointer: (pointer: number) => {

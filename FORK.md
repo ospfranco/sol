@@ -87,6 +87,7 @@ Kept small, so upstream merges stay easy:
     lists and variables are gone;
   - a copied Wi-Fi password is marked as concealed, so clipboard managers leave it out, and only
     the user can read `config.json` and `state.json`;
+  - the search history keeps the last 500 searches, and a longer saved one is cut when it loads;
   - the LaunchAtLogin package is pinned to one commit instead of following a branch.
 - **Small fixes the tests needed**, useful in every build: time comes from `src/lib/clock.ts`;
   the home directory comes from native instead of `/Users/<name>` (bookmarks,

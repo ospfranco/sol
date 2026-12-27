@@ -90,7 +90,7 @@ There is no router. `ui.focusedWidget` (enum `Widget`, `ui.store.tsx:70-83`) sel
 |---|---|
 | App launcher (localized names, running state, initials alias) | `ApplicationSearcher.swift`, `ui.store.tsx:809-876`, `widgets/search.widget.tsx` |
 | Ranking by match and frecency (fork spec 4) | `lib/searchRanking.ts`, `ui.store.tsx` (`searchEntries`, `items`, `recordItemSelection`) |
-| Query history (Up in an empty field, again for older ones; in upstream, Up on the first row also replaces typed text) | `keystroke.store.ts` up-key default branch, `ui.store.tsx` (`addToHistory`, `setHistoryPointer`, `recalledQuery`) |
+| Query history, the last 500 in the fork (Up in an empty field, again for older ones; in upstream, Up on the first row also replaces typed text) | `keystroke.store.ts` up-key default branch, `ui.store.tsx` (`addToHistory`, `setHistoryPointer`, `recalledQuery`), `lib/searchHistory.ts` |
 | Calculator (`lib/calculator.ts`; upstream: expr-eval; EU decimal commas) | `ui.store.tsx:785-799`, `ui.store.helpers.ts` `normalizeCalculatorQuery`/`formatExpressionResult` |
 | Unit conversion (convert-units) | `ui.store.helpers.ts` `parseUnitConversion` |
 | Timezone conversion (chrono/luxon) | `ui.store.helpers.ts` `parseTimezoneConversion` |
@@ -174,7 +174,7 @@ Drop `foo.sh` or `foo.applescript` into `~/.config/sol/scripts/` with `# name: F
 | Data | Location | Code |
 |---|---|---|
 | User config (portable: languages, global shortcut, showWindowOn, launchAtLogin, searchEngine, emojiSkinTone, customSearchUrl, shortcuts, bookmarks toggle, customItems, disabledItemIds, ...) | `~/.config/sol/config.json` | `src/stores/config.ts:6-28,68-70`, `persisted-config.ts:146-166` |
-| Runtime state: frequencies, selectionTimestamps, openingTimestamps (the last 10 openings per item, fork spec 4), history, onboardingStep, cached apps list, plus the sub-object `emoji` (frequently used) | `~/.config/sol/state.json` | `config.ts:30-38,72-74`, `persisted-config.ts:181-188` |
+| Runtime state: frequencies, selectionTimestamps, openingTimestamps (the last 10 openings per item, fork spec 4), history (the last 500 searches in the fork), onboardingStep, cached apps list, plus the sub-object `emoji` (frequently used) | `~/.config/sol/state.json` | `config.ts:30-38,72-74`, `persisted-config.ts:181-188` |
 | User scripts | `~/.config/sol/scripts/` | `config.ts:4`, `scripts.store.tsx` |
 | Launch at login | LaunchAtLogin-Legacy helper (SMLoginItem) | `SolNative.swift:203-207` |
 | TCC permissions (Accessibility, Location, Full Disk Access, Automation) | keyed by bundle id: `com.ospfranco.sol` (release) / `com.ospfranco.sol.debug` (debug) | pbxproj lines 696, 735 |
