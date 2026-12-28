@@ -1,6 +1,8 @@
 #!/bin/sh
 # The checks a change must pass before its PR: tests, types, lint on changed files, debug build.
-# Usage: ./scripts/check.sh [--no-build] [--prove] [--base <ref>]
+# Usage: ./scripts/check.sh [--no-build] [--full] [--prove] [--base <ref>]
+#   --no-build: without the debug build, and with the E2E app that is there; without one no e2e test
+#   runs, which the last line says. --full: every e2e test (fails if none can run).
 #   --prove: also the red→green proof of the new or changed e2e tests (scripts/e2e-prove.sh; it
 #   needs a clean tree). --base: what the affected tests and the proof compare with.
 set -u
@@ -8,9 +10,10 @@ cd "$(dirname "$0")/.."
 export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
 TSC_BASELINE=0   # type errors allowed
 fail=0
-build=1; prove=0
+build=1; full=0; prove=0
+e2e_ran=1
 for arg in "$@"; do
-  case $arg in --no-build) build=0 ;; --prove) prove=1 ;; esac
+  case $arg in --no-build) build=0 ;; --full) full=1 ;; --prove) prove=1 ;; esac
 done
 if [ $prove -eq 1 ] && [ -n "$(git status --porcelain)" ]; then
   echo "--prove needs a clean working tree: commit first (the proof compares commits)"; exit 2
@@ -92,10 +95,19 @@ if [ $build -eq 1 ]; then
   fi
 fi
 
-./scripts/test-affected.sh --check "$@" || fail=1  # affected e2e tests, burn-in of unproven ones (spec 0 § D)
+./scripts/test-affected.sh --check "$@"  # affected e2e tests, burn-in of unproven ones (spec 0 § D)
+case $? in
+  0) ;;
+  3) e2e_ran=0; [ $full -eq 0 ] || fail=1 ;;  # no E2E app to test
+  *) fail=1 ;;
+esac
 if [ $prove -eq 1 ]; then  # red→green proof (spec 0 § F); check.sh's other arguments are its own
   for arg in "$@"; do shift; [ "$arg" = --prove ] || set -- "$@" "$arg"; done
   ./scripts/e2e-prove.sh "$@" || fail=1
 fi
-[ $fail -eq 0 ] && echo "== all checks passed" || echo "== checks failed"
+result="all checks passed"
+[ $e2e_ran -eq 1 ] || result="the other checks passed"
+[ $fail -eq 0 ] || result="checks failed"
+[ $e2e_ran -eq 1 ] || result="$result; the e2e tests did NOT run (no E2E app: ./scripts/e2e-build.sh builds one)"
+echo "== $result"
 exit $fail
