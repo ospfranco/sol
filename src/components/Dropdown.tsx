@@ -1,6 +1,7 @@
 import { Assets } from "assets";
 import clsx from "clsx";
 import { useBoolean } from "hooks";
+import { filterOptions } from "lib/filterOptions";
 import {
 	Image,
 	ScrollView,
@@ -12,8 +13,7 @@ import {
 	TextInput,
 } from "react-native";
 import { SelectableButton } from "./SelectableButton";
-import { useState, useMemo } from "react";
-import MiniSearch from "minisearch";
+import { useState } from "react";
 
 interface Props<T> {
 	value: T;
@@ -43,35 +43,7 @@ export const Dropdown = ({
 	const [height, setHeight] = useState(0);
 	const [searchQuery, setSearchQuery] = useState("");
 
-	const miniSearch = useMemo(() => {
-		const search = new MiniSearch({
-			fields: ["label"],
-			storeFields: ["label", "value"],
-			searchOptions: {
-				prefix: true,
-				fuzzy: 0.2,
-			},
-		});
-		search.addAll(options.map((opt, idx) => ({ id: idx, ...opt })));
-		return search;
-	}, [options]);
-
-	const filteredOptions = useMemo(() => {
-		if (!searchQuery.trim()) {
-			return options;
-		}
-		const results = miniSearch.search(searchQuery);
-		return results.map((result) => {
-			const item = result as unknown as {
-				label: string;
-				value: string | number;
-			};
-			return {
-				label: item.label,
-				value: item.value,
-			};
-		});
-	}, [searchQuery, options, miniSearch]);
+	const filteredOptions = filterOptions(options, searchQuery);
 
 	return (
 		<View>

@@ -67,6 +67,8 @@ let onHotkeyListener: EmitterSubscription | undefined;
 let onAppsChangedListener: EmitterSubscription | undefined;
 let appareanceListener: NativeEventSubscription | undefined;
 let restartTimer: number | undefined;
+// Closes the shortcut recorder a moment after a shortcut was recorded.
+let recorderTimer = 0;
 // How long the appearance must stay put before Sol restarts to pick it up.
 const RESTART_AFTER_MS = 1000;
 // The scheme this JS runtime started (and rendered) with.
@@ -548,7 +550,7 @@ export const createUIStore = (root: IRootStore) => {
 		setSecondTranslationLanguage: (l: string) => {
 			store.secondTranslationLanguage = l;
 		},
-		setThirdTranslationLanguage: (l: string) => {
+		setThirdTranslationLanguage: (l: string | null) => {
 			store.thirdTranslationLanguage = l;
 		},
 		setOnboardingStep: (step: OnboardingStep) => {
@@ -1050,16 +1052,19 @@ export const createUIStore = (root: IRootStore) => {
 			store.getApps();
 		},
 		closeKeyboardRecorder: () => {
+			clearTimeout(recorderTimer);
 			store.showKeyboardRecorder = false;
 			store.keyboardRecorderSelectedItem = null;
 			store.shortcutSearchMode = false;
 		},
 		setShowKeyboardRecorderForItem: (show: boolean, itemId: string) => {
+			clearTimeout(recorderTimer); // it was for the item before
 			store.showKeyboardRecorder = show;
 			store.keyboardRecorderSelectedItem = itemId;
 			store.shortcutSearchMode = false;
 		},
 		startShortcutSearch: () => {
+			clearTimeout(recorderTimer);
 			store.showKeyboardRecorder = true;
 			store.shortcutSearchMode = true;
 			store.keyboardRecorderSelectedItem = null;
@@ -1073,11 +1078,12 @@ export const createUIStore = (root: IRootStore) => {
 		},
 		setShortcutFromUI: (shortcut: string[]) => {
 			const normalizedShortcut = normalizeShortcut(shortcut.join("+"));
+			clearTimeout(recorderTimer);
 
 			// Check if we're in shortcut search mode
 			if (store.shortcutSearchMode) {
 				store.shortcutSearchFilter = normalizedShortcut;
-				setTimeout(() => {
+				recorderTimer = setTimeout(() => {
 					runInAction(() => {
 						store.showKeyboardRecorder = false;
 						store.shortcutSearchMode = false;
@@ -1086,7 +1092,7 @@ export const createUIStore = (root: IRootStore) => {
 				return;
 			}
 
-			setTimeout(() => {
+			recorderTimer = setTimeout(() => {
 				runInAction(() => {
 					store.showKeyboardRecorder = false;
 				});
