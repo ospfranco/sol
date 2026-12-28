@@ -385,9 +385,9 @@ void install(jsi::Runtime &rt,
     NSString *destPath = sol::jsiValueToNSString(rt, arguments[1]);
     NSError *error = nil;
 
-    BOOL success = [[NSFileManager defaultManager] copyItemAtPath:sourcePath
-                                                           toPath:destPath
-                                                            error:&error];
+    BOOL success = [FS copyFileWithSource:sourcePath
+                              destination:destPath
+                                    error:&error];
 
     if (!success || error) {
       throw jsi::JSError(

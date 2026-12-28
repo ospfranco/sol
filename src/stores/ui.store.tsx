@@ -6,9 +6,7 @@ import { now } from "lib/clock";
 import { CONSTANTS } from "lib/constants";
 import { getShortcodeQuery } from "lib/emojiSearch";
 import type { EmojiSkinTone } from "lib/emojiSkinTones";
-import { normalizeEmojiSkinTone } from "lib/emojiSkinTones";
 import { type Item, ItemType, Widget } from "lib/item";
-import { withoutRemovedCommands } from "lib/removedCommands";
 import { solNative } from "lib/SolNative";
 import { getWebSearchLabel, type SearchEngine } from "lib/searchEngines";
 import { lastSearches } from "lib/searchHistory";
@@ -17,18 +15,13 @@ import {
 	getUsage,
 	prepareItems,
 	rankItems,
-	readOpeningTimestamps,
-	rescaleCounts,
 	type SearchEntry,
 } from "lib/searchRanking";
-import {
-	defaultShortcuts,
-	normalizeShortcut,
-	normalizeShortcutMap,
-} from "lib/shortcuts";
+import { defaultShortcuts, normalizeShortcut } from "lib/shortcuts";
 import { googleTranslate } from "lib/translator";
 import {
 	autorun,
+	computed,
 	type IReactionDisposer,
 	makeAutoObservable,
 	runInAction,
@@ -43,11 +36,13 @@ import {
 } from "react-native";
 import RNRestart from "react-native-restart-newarch";
 import type { IRootStore } from "store";
-import { PORTABLE_KEYS, UI_PERSISTED_KEYS } from "./config";
 import { createBaseItems } from "./items";
 import {
-	readPersistedUIState,
-	writePersistedUIState,
+	loadSaved,
+	type SavedUI,
+	save,
+	savedDefaults,
+	UI_KEYS,
 } from "./persisted-config";
 import {
 	createTextTemporaryResult,
@@ -71,7 +66,7 @@ let restartTimer: number | undefined;
 const RESTART_AFTER_MS = 1000;
 // The scheme this JS runtime started (and rendered) with.
 const startedDark = Appearance.getColorScheme() === "dark";
-let configDisposer: IReactionDisposer | undefined;
+let saveDisposers: IReactionDisposer[] = [];
 
 // Fork: the home directory from native, not /Users/<name> (a fixture's in the E2E build).
 const home = solNative.homeDirectory;
@@ -81,177 +76,71 @@ export type UIStore = ReturnType<typeof createUIStore>;
 const itemsThatShouldShowWindow = ["emoji_picker"];
 
 export const createUIStore = (root: IRootStore) => {
-	// Guards against spurious writes during hydrate/reload
-	let isHydrating = false;
+	// Each saved value as JSON, made again only when that value changes.
+	const savedJson = UI_KEYS.map(({ file, keys }) => ({
+		file,
+		values: keys.map((key) => ({
+			key,
+			json: computed(() => JSON.stringify(toJS(store[key]))),
+		})),
+	}));
 
-	const getPersistedUISnapshot = () => {
-		const snapshot: Record<string, any> = {};
-		for (const key of UI_PERSISTED_KEYS) {
-			snapshot[key] = toJS((store as any)[key]);
-		}
-		return snapshot;
-	};
-
-	const persistToJson = () => {
-		if (isHydrating) return;
-
+	/** Writes what changed in one of the files. */
+	const persist = ({ file, values }: (typeof savedJson)[number]) => {
 		try {
-			writePersistedUIState(getPersistedUISnapshot());
+			save(
+				file,
+				Object.fromEntries(values.map(({ key, json }) => [key, json.get()])),
+			);
 		} catch (e) {
 			Sentry.captureException(e);
 		}
 	};
 
-	const applyShortcutNormalization = (shortcuts?: Record<string, string>) => {
-		if (!shortcuts) {
-			return defaultShortcuts;
-		}
+	/** Takes over what the files hold; at launch, defaults for the rest. */
+	const load = (isLaunch: boolean) => {
+		const current = isLaunch
+			? undefined
+			: (Object.fromEntries(
+					UI_KEYS.flatMap(({ keys }) =>
+						keys.map((key) => [key, toJS(store[key])]),
+					),
+				) as SavedUI);
+		const { values, hasSettings, isConfigReadable, isFirstLaunch } =
+			loadSaved(current);
+		// Who has settings has completed the onboarding.
+		if (hasSettings) values.onboardingStep = "v1_completed";
+		// The saved ones are only for until the first scan completes (store.getApps).
+		if (store.apps.length > 0) values.apps = store.apps;
 
-		return normalizeShortcutMap(withoutRemovedCommands(shortcuts)); // Fork
-	};
-
-	const hydrate = async () => {
-		isHydrating = true;
-		try {
-			const src: Record<string, any> = (await readPersistedUIState()) ?? {};
-
-			const hasPortableData = PORTABLE_KEYS.some(
-				(key) => src[key] !== undefined,
-			);
-
-			if (Object.keys(src).length > 0) {
-				runInAction(() => {
-					if (src.frequencies) {
-						store.frequencies = rescaleCounts(src.frequencies); // Fork: without rounding
-					}
-					if (src.selectionTimestamps) {
-						store.selectionTimestamps = src.selectionTimestamps;
-					}
-					// Fork: absent before spec 4; getUsage then goes by the two above.
-					if (src.openingTimestamps) {
-						store.openingTimestamps = readOpeningTimestamps(
-							src.openingTimestamps,
-						);
-					}
-					// Config-backed UI state
-					store.onboardingStep = src.onboardingStep ?? "v1_start";
-					store.history = lastSearches(src.history); // Fork: the last 500
-					// Restore the last known apps so search works immediately on launch.
-					// A fresh scan (store.getApps) replaces them once it completes.
-					if (Array.isArray(src.apps) && store.apps.length === 0) {
-						store.apps = src.apps.map((app: Item) => ({
-							...app,
-							isRunning: false,
-						}));
-					}
-
-					// Config.json is authoritative for persisted UI state
-					store.firstTranslationLanguage = src.firstTranslationLanguage ?? "en";
-					store.secondTranslationLanguage =
-						src.secondTranslationLanguage ?? "de";
-					store.thirdTranslationLanguage = src.thirdTranslationLanguage ?? null;
-					store.customItems = src.customItems ?? [];
-					store.globalShortcut = src.globalShortcut ?? "option";
-					store.showWindowOn = src.showWindowOn ?? "screenWithFrontmost";
-					store.launchAtLogin = src.launchAtLogin ?? true;
-					store.searchEngine = src.searchEngine ?? "google";
-					store.emojiSkinTone = normalizeEmojiSkinTone(src.emojiSkinTone);
-					store.customSearchUrl =
-						src.customSearchUrl ?? "https://google.com/search?q=%s";
-					store.shortcuts = applyShortcutNormalization(src.shortcuts);
-					store.showInAppBrowserBookMarks =
-						src.showInAppBrowserBookMarks ?? true;
-					store.hasDismissedGettingStarted =
-						src.hasDismissedGettingStarted ?? false;
-					store.disabledItemIds = src.disabledItemIds ?? [];
-
-					// If JSON had portable data, user completed onboarding
-					if (hasPortableData) {
-						store.onboardingStep = "v1_completed";
-					}
-
-					if (
-						store.onboardingStep !== "v1_completed" &&
-						store.onboardingStep !== "v1_skipped"
-					) {
-						store.focusedWidget = Widget.ONBOARDING;
-					}
-				});
-
-				solNative.setLaunchAtLogin(src.launchAtLogin ?? true);
-				solNative.setGlobalShortcut(src.globalShortcut);
-				solNative.setShowWindowOn(src.showWindowOn ?? "screenWithFrontmost");
-				solNative.updateHotkeys(toJS(store.shortcuts));
-
-				store.username = solNative.userName();
-				store.getApps();
-				store.migrateCustomItems();
-			} else {
-				runInAction(() => {
-					store.focusedWidget = Widget.ONBOARDING;
-				});
+		runInAction(() => {
+			Object.assign(store, values);
+			if (
+				isLaunch &&
+				store.onboardingStep !== "v1_completed" &&
+				store.onboardingStep !== "v1_skipped"
+			) {
+				store.focusedWidget = Widget.ONBOARDING;
 			}
-		} finally {
-			isHydrating = false;
+		});
+		savedJson.forEach(persist); // e.g. defaults of new settings
+
+		// Not for a default that isn't the user's choice (yet).
+		if (isConfigReadable && !isFirstLaunch) {
+			solNative.setLaunchAtLogin(store.launchAtLogin);
 		}
+		solNative.setGlobalShortcut(store.globalShortcut);
+		solNative.setShowWindowOn(store.showWindowOn);
+		solNative.updateHotkeys(toJS(store.shortcuts));
 	};
 
-	const reloadJsonConfig = async () => {
-		isHydrating = true;
-		try {
-			const jsonConfig = await readPersistedUIState();
-			if (!jsonConfig) return;
-			runInAction(() => {
-				if (jsonConfig.frequencies !== undefined)
-					store.frequencies = jsonConfig.frequencies;
-				if (jsonConfig.selectionTimestamps !== undefined)
-					store.selectionTimestamps = jsonConfig.selectionTimestamps;
-				// Fork: the last 10 openings per item
-				if (jsonConfig.openingTimestamps !== undefined)
-					store.openingTimestamps = readOpeningTimestamps(
-						jsonConfig.openingTimestamps,
-					);
-				if (jsonConfig.history !== undefined)
-					store.history = lastSearches(jsonConfig.history); // Fork: the last 500
-				if (jsonConfig.onboardingStep !== undefined)
-					store.onboardingStep = jsonConfig.onboardingStep;
-				if (jsonConfig.firstTranslationLanguage !== undefined)
-					store.firstTranslationLanguage = jsonConfig.firstTranslationLanguage;
-				if (jsonConfig.secondTranslationLanguage !== undefined)
-					store.secondTranslationLanguage =
-						jsonConfig.secondTranslationLanguage;
-				if (jsonConfig.thirdTranslationLanguage !== undefined)
-					store.thirdTranslationLanguage = jsonConfig.thirdTranslationLanguage;
-				if (jsonConfig.globalShortcut !== undefined)
-					store.globalShortcut = jsonConfig.globalShortcut;
-				if (jsonConfig.showWindowOn !== undefined)
-					store.showWindowOn = jsonConfig.showWindowOn;
-				if (jsonConfig.launchAtLogin !== undefined)
-					store.launchAtLogin = jsonConfig.launchAtLogin;
-				if (jsonConfig.searchEngine !== undefined)
-					store.searchEngine = jsonConfig.searchEngine;
-				store.emojiSkinTone = normalizeEmojiSkinTone(jsonConfig.emojiSkinTone);
-				if (jsonConfig.customSearchUrl !== undefined)
-					store.customSearchUrl = jsonConfig.customSearchUrl;
-				if (jsonConfig.shortcuts !== undefined)
-					store.shortcuts = applyShortcutNormalization(jsonConfig.shortcuts);
-				if (jsonConfig.showInAppBrowserBookMarks !== undefined)
-					store.showInAppBrowserBookMarks =
-						jsonConfig.showInAppBrowserBookMarks;
-				if (jsonConfig.customItems !== undefined)
-					store.customItems = jsonConfig.customItems;
-				if (jsonConfig.disabledItemIds !== undefined)
-					store.disabledItemIds = jsonConfig.disabledItemIds;
-			});
-			// Re-apply native side effects
-			solNative.setLaunchAtLogin(store.launchAtLogin);
-			solNative.setGlobalShortcut(store.globalShortcut);
-			solNative.setShowWindowOn(store.showWindowOn);
-			solNative.updateHotkeys(toJS(store.shortcuts));
-		} finally {
-			isHydrating = false;
-		}
+	const hydrate = () => {
+		load(true);
+		store.username = solNative.userName();
+		store.getApps();
 	};
+
+	const reloadJsonConfig = () => load(false);
 
 	const baseItems = createBaseItems(root);
 
@@ -266,41 +155,41 @@ export const createUIStore = (root: IRootStore) => {
 		isAccessibilityTrusted: false,
 		locationAuthorizationStatus: "notDetermined" as LocationAuthorizationStatus, // Fork
 		settingsPage: "GENERAL" as "GENERAL" | "ACCESS", // Fork: what Settings opens on
-		onboardingStep: "v1_start" as OnboardingStep,
-		searchEngine: "google" as SearchEngine,
-		emojiSkinTone: normalizeEmojiSkinTone(undefined),
-		customSearchUrl: "https://google.com/search?q=%s" as string,
-		globalShortcut: "option" as "command" | "option" | "control",
-		showWindowOn: "screenWithFrontmost" as
-			| "screenWithFrontmost"
-			| "screenWithCursor",
+		// Saved, with their defaults in persisted-config. Not `...savedDefaults`: Babel turns a spread
+		// into Object.assign, which would run the getters below before the store exists.
+		firstTranslationLanguage: savedDefaults.firstTranslationLanguage,
+		secondTranslationLanguage: savedDefaults.secondTranslationLanguage,
+		thirdTranslationLanguage: savedDefaults.thirdTranslationLanguage,
+		globalShortcut: savedDefaults.globalShortcut,
+		showWindowOn: savedDefaults.showWindowOn,
+		launchAtLogin: savedDefaults.launchAtLogin,
+		searchEngine: savedDefaults.searchEngine,
+		emojiSkinTone: savedDefaults.emojiSkinTone,
+		customSearchUrl: savedDefaults.customSearchUrl,
+		shortcuts: savedDefaults.shortcuts,
+		showInAppBrowserBookMarks: savedDefaults.showInAppBrowserBookMarks,
+		hasDismissedGettingStarted: savedDefaults.hasDismissedGettingStarted,
+		customItems: savedDefaults.customItems,
+		disabledItemIds: savedDefaults.disabledItemIds,
+		frequencies: savedDefaults.frequencies,
+		selectionTimestamps: savedDefaults.selectionTimestamps,
+		openingTimestamps: savedDefaults.openingTimestamps,
+		history: savedDefaults.history,
+		onboardingStep: savedDefaults.onboardingStep,
+		apps: savedDefaults.apps,
 		query: "",
 		selectedIndex: 0,
 		focusedWidget: Widget.SEARCH,
-		customItems: [] as Item[],
-		disabledItemIds: [] as string[],
 		editingCustomItem: null as Item | null,
-		apps: [] as Item[],
 		isLoading: false,
 		translationResults: [] as string[],
-		frequencies: {} as Record<string, number>,
-		selectionTimestamps: {} as Record<string, number>,
-		openingTimestamps: {} as Record<string, number[]>, // Fork: the last 10 per item
 		temporaryResult: null as TemporaryResult | null,
-		firstTranslationLanguage: "en" as string,
-		secondTranslationLanguage: "de" as string,
-		thirdTranslationLanguage: null as null | string,
-		launchAtLogin: true,
 		hasFullDiskAccess: false,
 		bookmarks: [] as Item[],
 		targetHeight: 64,
 		isDarkMode: Appearance.getColorScheme() === "dark",
-		history: [] as string[],
 		historyPointer: 0,
 		recalledQuery: null as string | null, // Fork: what Up last put in the search
-		shortcuts: defaultShortcuts as Record<string, string>,
-		showInAppBrowserBookMarks: true,
-		hasDismissedGettingStarted: false,
 		isVisible: false,
 		showKeyboardRecorder: false,
 		keyboardRecorderSelectedItem: null as string | null,
@@ -717,7 +606,7 @@ export const createUIStore = (root: IRootStore) => {
 			onAppsChangedListener?.remove();
 			appareanceListener?.remove();
 			if (restartTimer !== undefined) clearTimeout(restartTimer);
-			configDisposer?.();
+			for (const dispose of saveDisposers) dispose();
 		},
 		getAccessibilityStatus: () => {
 			return solNative.getAccessibilityStatus().then((v) => {
@@ -999,18 +888,6 @@ export const createUIStore = (root: IRootStore) => {
 			store.showInAppBrowserBookMarks = v;
 		},
 
-		// Old custom items are not migrated to the new format which has an id
-		// This function is used to migrate the old custom items to the new format
-		// by just adding a random id
-		migrateCustomItems() {
-			store.customItems = store.customItems.map((i) => {
-				if (i.id) {
-					return i;
-				}
-
-				return { ...i, id: Math.random().toString() };
-			});
-		},
 		setHasDismissedGettingStarted: (v: boolean) => {
 			store.hasDismissedGettingStarted = v;
 		},
@@ -1086,13 +963,9 @@ export const createUIStore = (root: IRootStore) => {
 		hydrate, // Fork: the e2e reset re-reads config.json and state.json (src/testing/)
 	});
 
-	hydrate().then(() => {
-		configDisposer = autorun(() => {
-			getPersistedUISnapshot();
-			persistToJson();
-		});
-		store.readPermissions(); // Fork
-	});
+	hydrate();
+	saveDisposers = savedJson.map((file) => autorun(() => persist(file)));
+	store.readPermissions(); // Fork
 
 	appareanceListener = Appearance.addChangeListener(store.onColorSchemeChange);
 	onShowListener = solNative.addListener("onShow", store.onShow);

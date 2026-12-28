@@ -91,6 +91,10 @@ Kept small, so upstream merges stay easy:
     otherwise, never from the network;
   - the search history keeps the last 500 searches, and a longer saved one is cut when it loads;
   - the LaunchAtLogin package is pinned to one commit instead of following a branch.
+- **Settings are kept:**
+  - a `config.json` or `state.json` that can't be read is never overwritten without a copy next to it,
+    one wrong value costs only that setting, edits by hand survive until *Reload Config*, and a file
+    that is a symbolic link stays one ([analysis](docs/fork/analysis.md) § 4).
 - **Small fixes the tests needed**, useful in every build: time comes from `src/lib/clock.ts`;
   the home directory comes from native instead of `/Users/<name>` (bookmarks,
   preference panes); the scripts settings page shows the real scripts folder.
