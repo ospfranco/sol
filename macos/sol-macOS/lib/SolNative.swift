@@ -4,6 +4,11 @@ import LaunchAtLogin
 
 @objc(SolNative)
 class SolNative: RCTEventEmitter {
+  /// AppleScripts run here, one at a time: one can take as long as the app it talks to, and React
+  /// Native calls all of this module's methods on one queue.
+  private static let appleScriptQueue = DispatchQueue(
+    label: "com.ospfranco.sol.applescript", qos: .userInitiated)
+
   override init() {
     super.init()
     SolEmitter.sharedInstance.registerEmitter(emitter: self)
@@ -95,23 +100,21 @@ class SolNative: RCTEventEmitter {
   }
 
   @objc func toggleDarkMode() {
-    DarkMode.isEnabled = !DarkMode.isEnabled
+    SolNative.appleScriptQueue.async {
+      DarkMode.isEnabled = !DarkMode.isEnabled
+    }
   }
 
   @objc func executeAppleScript(
-    _ source: String, resolve: RCTPromiseResolveBlock,
-    reject: RCTPromiseRejectBlock
+    _ source: String, resolve: @escaping RCTPromiseResolveBlock,
+    reject: @escaping RCTPromiseRejectBlock
   ) {
-
-    let error = AppleScriptHelper.runAppleScript(source)
-    if error == nil {
-      resolve(nil)
-    } else {
-      reject(
-        "AppleScriptError",
-        error!["NSAppleScriptErrorMessage"] as? String,
-        nil
-      )
+    SolNative.appleScriptQueue.async {
+      if let error = AppleScriptHelper.runAppleScript(source) {
+        reject("AppleScriptError", error["NSAppleScriptErrorMessage"] as? String, nil)
+      } else {
+        resolve(nil)
+      }
     }
   }
 
