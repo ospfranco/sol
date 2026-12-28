@@ -18,7 +18,7 @@ import {
 	View,
 } from "react-native";
 import { useStore } from "store";
-import { ItemType, Widget } from "stores/ui.store";
+import { type Item, ItemType, Widget } from "lib/item";
 import type { TemporaryResult } from "stores/ui.store.helpers";
 
 function TemporaryResultView({

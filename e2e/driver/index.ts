@@ -453,6 +453,11 @@ export class Sol {
 		return this.send("key", parseKey(name));
 	}
 
+	/** What a key that is held down sends after its press: one more press, marked as a repeat. */
+	repeat(name: string) {
+		return this.send("key", { ...parseKey(name), repeat: true });
+	}
+
 	/**
 	 * Clicks the center of the first visible element with this identifier or, given
 	 * `{ text }`, this exact text (a button's label, say).

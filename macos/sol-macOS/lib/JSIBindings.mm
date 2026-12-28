@@ -294,7 +294,8 @@ void install(jsi::Runtime &rt,
   auto readFile = HOSTFN("readFile", []) {
     NSString *path = sol::jsiValueToNSString(rt, arguments[0]);
 
-    NSString *contents = [FS readFileWithPath:path];
+    bool strict = count > 1 && arguments[1].isBool() && arguments[1].getBool();
+    NSString *contents = [FS readFileWithPath:path strict:strict];
 
     if (contents == nil) {
       return jsi::Value::null();
@@ -380,21 +381,17 @@ void install(jsi::Runtime &rt,
     return jsi::Value(success);
   });
 
-  auto cp = HOSTFN("cp", []) {
-    NSString *sourcePath = sol::jsiValueToNSString(rt, arguments[0]);
-    NSString *destPath = sol::jsiValueToNSString(rt, arguments[1]);
-    NSError *error = nil;
+  auto keepCopy = HOSTFN("keepCopy", []) {
+    NSString *path = sol::jsiValueToNSString(rt, arguments[0]);
+    NSString *time = sol::jsiValueToNSString(rt, arguments[1]);
 
-    BOOL success = [[NSFileManager defaultManager] copyItemAtPath:sourcePath
-                                                           toPath:destPath
-                                                            error:&error];
+    NSString *copy = [FS keepCopyWithPath:path time:time];
 
-    if (!success || error) {
-      throw jsi::JSError(
-          rt, sol::NSStringToJsiValue(rt, error.localizedDescription));
+    if (copy == nil) {
+      return jsi::Value::null();
     }
 
-    return jsi::Value(success);
+    return sol::NSStringToJsiValue(rt, copy);
   });
 
   auto writeFile = HOSTFN("writeFile", []) {
@@ -433,7 +430,7 @@ void install(jsi::Runtime &rt,
   module.setProperty(rt, "log", std::move(log));
   module.setProperty(rt, "getApplications", std::move(getApplications));
   module.setProperty(rt, "mkdir", std::move(mkdir));
-  module.setProperty(rt, "cp", std::move(cp));
+  module.setProperty(rt, "keepCopy", std::move(keepCopy));
   module.setProperty(rt, "createFolderWatcher", std::move(createFolderWatcher));
 
   rt.global().setProperty(rt, "__SolProxy", std::move(module));

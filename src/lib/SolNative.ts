@@ -58,7 +58,7 @@ class SolNative extends NativeEventEmitter {
 	log: (message: string) => void;
 	getApplications: typeof global.__SolProxy.getApplications;
 	mkdir: typeof global.__SolProxy.mkdir;
-	cp: typeof global.__SolProxy.cp;
+	keepCopy: typeof global.__SolProxy.keepCopy;
 	createFolderWatcher: typeof global.__SolProxy.createFolderWatcher;
 
 	// Constants
@@ -125,7 +125,7 @@ class SolNative extends NativeEventEmitter {
 		this.writeFile = global.__SolProxy.writeFile;
 		this.userName = global.__SolProxy.userName;
 		this.mkdir = global.__SolProxy.mkdir;
-		this.cp = global.__SolProxy.cp;
+		this.keepCopy = global.__SolProxy.keepCopy;
 
 		const constants = module.getConstants();
 

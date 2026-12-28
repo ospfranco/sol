@@ -1,11 +1,13 @@
-import { getSearchUrl } from "lib/searchEngines";
+import { ItemType, Widget } from "lib/item";
+import {
+	getSearchUrl,
+	isValidCustomSearchEngineUrl,
+} from "lib/searchEngines";
 import { solNative } from "lib/SolNative";
 import { makeAutoObservable } from "mobx";
 import { Clipboard, type EmitterSubscription, Linking } from "react-native";
 import type { IRootStore } from "store";
-import { isValidCustomSearchEngineUrl } from "widgets/settings/general";
 import { EMOJI_ROW_SIZE } from "./emoji.store";
-import { ItemType, Widget } from "./ui.store";
 import { formatTemporaryResultForClipboard } from "./ui.store.helpers";
 
 let keyDownListener: EmitterSubscription | undefined;
@@ -20,6 +22,8 @@ export const createKeystrokeStore = (root: IRootStore) => {
 		controlPressed: false,
 
 		simulateEnter: () => {
+			// A click on a row runs it; it never answers the question of the click before.
+			if (root.ui.confirmDialogShown) return;
 			store.keyDown({ keyCode: 36, meta: false, shift: false });
 		},
 		keyDown: async ({
@@ -27,11 +31,13 @@ export const createKeystrokeStore = (root: IRootStore) => {
 			meta,
 			shift,
 			alt,
+			repeat,
 		}: {
 			keyCode: number;
 			meta: boolean;
 			shift: boolean;
 			alt?: boolean; // Fork
+			repeat?: boolean; // the key is held down
 		}) => {
 			switch (keyCode) {
 				// "j" / "n" keys - simulate a down key press
@@ -80,7 +86,8 @@ export const createKeystrokeStore = (root: IRootStore) => {
 				// enter key
 				case 36: {
 					if (root.ui.confirmDialogShown) {
-						root.ui.executeConfirmCallback();
+						// Holding the Enter that asked must not answer too.
+						if (!repeat) root.ui.executeConfirmCallback();
 						return;
 					}
 

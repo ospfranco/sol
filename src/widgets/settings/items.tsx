@@ -14,7 +14,7 @@ import {
   View,
 } from 'react-native'
 import { useStore } from 'store'
-import { ItemType } from 'stores/ui.store'
+import { ItemType } from 'lib/item'
 import { useState, useEffect, useMemo } from 'react'
 import { Input } from 'components/Input'
 

@@ -31,7 +31,8 @@ declare const global: {
 		requestLocationAccess: () => Promise<void>;
 		ls: (path: string) => string[];
 		exists: (path: string) => boolean;
-		readFile: (path: string) => string | null;
+		/** `strict`: null for a file that isn't valid UTF-8, instead of replacing what is wrong. */
+		readFile: (path: string, strict?: boolean) => string | null;
 		writeFile: (path: string, contents: string) => boolean;
 		userName: () => string;
 		getWifiPassword: () => { password: string; ssid: string } | null;
@@ -47,7 +48,8 @@ declare const global: {
 			}>
 		>;
 		mkdir: (path: string) => boolean;
-		cp: (sourcePath: string, destPath: string) => boolean;
+		/** Copies `<name>.json` to `<name>.backup-<time>.json` next to it (FS.swift). */
+		keepCopy: (path: string, time: string) => string | null;
 		createFolderWatcher: (
 			path: string,
 			callback: (
@@ -88,32 +90,6 @@ interface ITrackingProject {
 	name: string;
 	periods: IPeriod[];
 }
-
-type Item = {
-	id: string;
-	icon?: string;
-	iconImage?: any;
-	faviconFallback?: any;
-	favicon?: string | null; // Fork: a data URI; null: the browser has none, undefined: not read yet
-	iconFolder?: string; // Fork: where the browser of a bookmark keeps its icons
-	iconFailedAt?: number; // Fork: when these could not be read
-	IconComponent?: FC<any>;
-	color?: string;
-	url?: string;
-	preventClose?: boolean;
-	type: ItemType;
-	name: string;
-	localizedName?: string;
-	alias?: string;
-	subName?: string;
-	callback?: () => void;
-	metaCallback?: () => void;
-	isApplescript?: boolean;
-	text?: string;
-	isFavorite?: boolean; // injected in UI array
-	isRunning?: boolean; // only apps have this
-	bookmarkFolder?: null | string; // only bookmarks have this
-};
 
 type OnboardingStep =
 	| "v1_start"

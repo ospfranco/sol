@@ -3,7 +3,7 @@ import {PermissionsBar} from 'components/PermissionsBar'
 import {observer} from 'mobx-react-lite'
 import {Text, TouchableOpacity, View} from 'react-native'
 import {useStore} from 'store'
-import {Widget} from 'stores/ui.store'
+import {Widget} from 'lib/item'
 import {CreateItemWidget} from 'widgets/createItem.widget'
 import {EmojisWidget} from 'widgets/emojis.widget'
 import {OnboardingWidget} from 'widgets/onboarding.widget'
@@ -18,7 +18,8 @@ export const RootContainer = observer(() => {
   let subWindow = (
     <View
       className={clsx('dark:bg-gray-900/10', {
-        fullWindow: !!store.ui.query,
+        // The question needs the height too: a global shortcut asks it on an empty search.
+        fullWindow: !!store.ui.query || store.ui.confirmDialogShown,
       })}>
       <SearchWidget />
 

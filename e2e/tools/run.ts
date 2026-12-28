@@ -37,9 +37,8 @@ const KEEP_RUNS_DAYS = 7;
  */
 const TEST_TIMEOUT_MS = "15000";
 /**
- * How many test files run at once when --parallel isn't given: each has an app of its own, and the
- * apps' animations and layout keep about three cores busy per file (docs/fork/e2e-step5.md, "Parallel
- * runs"). At most 4, for memory.
+ * How many test files run at once when --parallel isn't given; each has an app of its own. One per
+ * three cores leaves room for other work on the Mac (docs/fork/e2e-step5.md, "Parallel runs").
  */
 export function defaultParallel(cores = cpus().length): number {
 	return Math.max(1, Math.min(4, Math.floor(cores / 3)));

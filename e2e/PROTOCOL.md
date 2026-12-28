@@ -29,7 +29,7 @@ Version 7 (spec 0, step 7) adds a deadline to that wait (see *Settled*) and the 
 Version 8 adds the launch knob `SOL_E2E_INPUT_AT_ONCE`, for tests of what the app itself does with
 input that arrives before it has caught up.
 
-Version 9 adds `hotkey`, `logicWaits` in the replies to input with `SOL_E2E_INPUT_AT_ONCE`, and
+Version 9 adds `hotkey`, `repeat` for `key`, `logicWaits` in the replies to input with `SOL_E2E_INPUT_AT_ONCE`, and
 hands `key` to a shortcut recording while there is one.
 
 ## Launching
@@ -118,7 +118,7 @@ app doesn't speak fails with an error.
 | `settled` | | `{"ms": n}`, once the app has handled everything sent before and shows the result. See *Settled*. |
 | `show` | | `{}`. Shows the panel as the global hotkey would, once the app has caught up with what came before (see *Settled*), and replies once settled: the app has handled the show and shows the result. |
 | `hide` | | `{}`. Hides the panel, likewise. |
-| `key` | `code` (macOS virtual key code), `mods` (`cmd`, `shift`, `ctrl`, `alt`), optional `chars` | `{}`. Delivers one key press the way AppKit would for the panel: modifier changes first (as `flagsChanged`), then the app's key handling (its local key monitor), and if that passes the key on: with ⌘, the window's key equivalents and then the main menu (so ⌘A, ⌘C, ⌘V, ⌘Z work in the field); otherwise, or if none took it, the focused view. While the app records a shortcut, the recording takes the key press instead, as its key tap would. |
+| `key` | `code` (macOS virtual key code), `mods` (`cmd`, `shift`, `ctrl`, `alt`), optional `chars`, optional `repeat` (bool: one of the presses a held key sends) | `{}`. Delivers one key press the way AppKit would for the panel: modifier changes first (as `flagsChanged`), then the app's key handling (its local key monitor), and if that passes the key on: with ⌘, the window's key equivalents and then the main menu (so ⌘A, ⌘C, ⌘V, ⌘Z work in the field); otherwise, or if none took it, the focused view. While the app records a shortcut, the recording takes the key press instead, as its key tap would. |
 | `type` | `text`, optional `via` (`keys`, default, or `insert`) | `{}`. Types text into the focused field: key by key through the app's key handling (`keys`), or as one text input (`insert`). |
 | `hotkey` | `item` (an item's id) | `{}`. What pressing the item's global shortcut does, once the app has caught up with what came before. Works while the panel is hidden, as the shortcut does. Fails if the app's last `updateHotkeys` has no shortcut for the item. |
 | `click` | `element` (an identifier) or `text` (an exact text) | `{}`. Once settled (see *Settled*: what came before, typed text included, has been handled and rendered), clicks the first visible element with that identifier or text (a button's label, say), at its centre, as a left mouse click on the panel would; a text field (or text view) instead takes the keyboard focus. The panel stays non-activating and never becomes key, so the user's focus is untouched. Fails if there is no such element, if something else still covers its centre after a second of settling, or if it is a native AppKit control (`NSControl`: button, switch, slider, pop-up menu), whose mouse tracking would block the app. React Native views (`Pressable`, `Touchable…`) work; React Native macOS's `Switch` is an `NSSwitch` and is refused. |
