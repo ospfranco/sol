@@ -149,6 +149,8 @@ enum PreferredScreen {
   }
 
   func getPreferredScreen() -> NSScreen? {
+    // With one screen there is no need to ask the frontmost app where its window is.
+    if NSScreen.screens.count == 1 { return NSScreen.screens.first }
     return self.preferredScreen == .frontmost
       ? getFrontmostScreen()
       : (getScreenWithMouse() ?? NSScreen.screens.first)

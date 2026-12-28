@@ -7,6 +7,8 @@ class AccessibilityElement {
 
   required init(_ axUIElement: AXUIElement) {
     self.underlyingElement = axUIElement
+    // An app that hangs may not hold up Sol, which asks on the main thread (the default is 6 s).
+    AXUIElementSetMessagingTimeout(axUIElement, 0.1)
   }
 
   // Capture the application's PID before querying AX. Even when AX cannot
@@ -107,6 +109,7 @@ class AccessibilityElement {
 extension AXValue {
   func toValue<T>() -> T? {
     let pointer = UnsafeMutablePointer<T>.allocate(capacity: 1)
+    defer { pointer.deallocate() }
     let success = AXValueGetValue(self, AXValueGetType(self), pointer)
     return success ? pointer.pointee : nil
   }
