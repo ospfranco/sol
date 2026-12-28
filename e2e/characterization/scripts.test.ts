@@ -21,7 +21,8 @@ describe("scripts", () => {
 	test("a shell script is listed by its name header and Enter runs it", async () => {
 		await sol().type("say hello");
 		await sol().expectRow(0, { text: "Say Hello" });
-		expect(await sol().textsOf("search-row-0")).toEqual(expect.arrayContaining(["👋", "Script"]));
+		// The row's own text, which VoiceOver reads, is all of it in one.
+		expect((await sol().textsOf("search-row-0"))?.[0]).toBe("👋, Say Hello, Script");
 		await sol().press("enter");
 		await sol().expectEffects([{ kind: "hide" }, { kind: "shell", script: HELLO }]);
 	});
@@ -168,5 +169,7 @@ describe("an AppleScript that takes long", () => {
 		await run("toggle system", "Toggle system appearance");
 		await run("safari", "Safari");
 		await slow().expectEffects([{ kind: "openFile", path: /Safari\.app/ }]);
+		// Only the first: the switch to dark mode is an AppleScript too, and that waits.
+		expect((await slow().effects()).filter((effect) => effect.kind === "appleScript")).toHaveLength(1);
 	});
 });

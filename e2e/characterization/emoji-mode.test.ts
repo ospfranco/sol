@@ -76,6 +76,7 @@ describe("emoji mode", () => {
 		await sol().type("a");
 		await expectRows([["🐱", "cat"], ["🚗", "car"]]);
 		await expectEmojiFooter();
+		expect(await sol().textsOf("search-footer")).toEqual(["Copy Shortcode", "⌥", "⏎", "Copy", "⌘", "⏎", "Paste", "⏎"]);
 		// Only emoji: every row has a shortcode, and Calculator is gone.
 		expect((await sol().tree()).map((n) => n.text)).not.toContain("Calculator");
 		await sol().press("backspace");

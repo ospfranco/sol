@@ -3,7 +3,7 @@
 // handles the hide (docs/fork/e2e-step5.md, "The app's guard"). The app takes input as it
 // arrives here (SOL_E2E_INPUT_AT_ONCE), as from a user, and after each key or typed text its
 // logic stays busy for BUSY_MS. The race is only there if hiding, showing and typing all land
-// within that time: a test whose race wasn't there fails and says so (`stillBusy`).
+// within that time: a test whose race wasn't there fails and says so (`stillBusy`), but for one, marked below.
 
 import { describe, expect, test } from "bun:test";
 import { type Delivered, type Sol, setupSol, waitFor } from "../driver";
@@ -151,6 +151,7 @@ describe("reopening Sol while the app is busy", () => {
 		await expectQuery(sol(), "");
 	});
 
+	// The exception: there is no race here, as nothing is pressed after the app has settled.
 	test("without typing, the field is empty: the global hotkey or a click elsewhere", async () => {
 		await sol().type("cal");
 		await sol().settled();
