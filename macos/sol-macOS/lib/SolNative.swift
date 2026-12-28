@@ -69,8 +69,8 @@ class SolNative: RCTEventEmitter {
   }
 
   @objc func openFile(_ path: String) {
-    // This is deprecated but it opens the apps with a single line of code
-    NSWorkspace.shared.openFile(path)
+    // Opens apps as well as files
+    NSWorkspace.shared.open(URL(fileURLWithPath: path))
   }
 
   @objc func openWithFinder(_ path: String) {
@@ -116,8 +116,8 @@ class SolNative: RCTEventEmitter {
     resolver: RCTPromiseResolveBlock,
     rejecter _: RCTPromiseRejectBlock
   ) {
-    let output = ShellHelper.shWithFloatingPanel(source)
-    resolver(output)
+    ShellHelper.shWithFloatingPanel(source)
+    resolver(nil)
   }
 
   @objc func setGlobalShortcut(_ key: String) {

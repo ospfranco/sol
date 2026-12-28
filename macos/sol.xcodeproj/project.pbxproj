@@ -22,8 +22,6 @@
 		700DF99A28266F0B00C5FD0B /* ClipboardHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 700DF99928266F0B00C5FD0B /* ClipboardHelper.swift */; };
 		700F266729F501C8002CA8F1 /* BlurView.m in Sources */ = {isa = PBXBuildFile; fileRef = 700F266629F501C8002CA8F1 /* BlurView.m */; };
 		700F266929F5026B002CA8F1 /* BlurView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 700F266829F5026B002CA8F1 /* BlurView.swift */; };
-		700F266B29F50BF6002CA8F1 /* NSBezierPath.extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 700F266A29F50BF6002CA8F1 /* NSBezierPath.extension.swift */; };
-		700F266D29F52A25002CA8F1 /* CAGradiendLayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 700F266C29F52A25002CA8F1 /* CAGradiendLayer.swift */; };
 		701086A727989798004C8CCD /* SolEmitter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 701086A627989798004C8CCD /* SolEmitter.swift */; };
 		701EC4612822E33B00597D99 /* AccessibilityElement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 701EC4602822E33B00597D99 /* AccessibilityElement.swift */; };
 		7023959C2EA580A700CF7802 /* ShellOutputView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7023959B2EA580A700CF7802 /* ShellOutputView.swift */; };
@@ -47,8 +45,6 @@
 		70A25D452D33AF4500165270 /* PanelManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70A25D442D33AF3E00165270 /* PanelManager.swift */; };
 		70A25D472D33B4D600165270 /* HotKeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70A25D462D33B4D300165270 /* HotKeyManager.swift */; };
 		70A25D492D33B9CF00165270 /* ToastManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70A25D482D33B9C500165270 /* ToastManager.swift */; };
-		70AAC12029F7AB9B004AD3E7 /* GradientView.m in Sources */ = {isa = PBXBuildFile; fileRef = 70AAC11F29F7AB9B004AD3E7 /* GradientView.m */; };
-		70AAC12229F7AC17004AD3E7 /* GradientView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70AAC12129F7AC17004AD3E7 /* GradientView.swift */; };
 		70B78361279BE866008660F5 /* Panel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70B78360279BE866008660F5 /* Panel.swift */; };
 		70B9275F2930A4F700F883A0 /* ShellHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70B9275E2930A4F700F883A0 /* ShellHelper.swift */; };
 		70B927612930ADC100F883A0 /* Toast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70B927602930ADC100F883A0 /* Toast.swift */; };
@@ -86,8 +82,6 @@
 		700DF99928266F0B00C5FD0B /* ClipboardHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardHelper.swift; sourceTree = "<group>"; };
 		700F266629F501C8002CA8F1 /* BlurView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = BlurView.m; sourceTree = "<group>"; };
 		700F266829F5026B002CA8F1 /* BlurView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlurView.swift; sourceTree = "<group>"; };
-		700F266A29F50BF6002CA8F1 /* NSBezierPath.extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NSBezierPath.extension.swift; sourceTree = "<group>"; };
-		700F266C29F52A25002CA8F1 /* CAGradiendLayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CAGradiendLayer.swift; sourceTree = "<group>"; };
 		701086A627989798004C8CCD /* SolEmitter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SolEmitter.swift; sourceTree = "<group>"; };
 		701086A82798C231004C8CCD /* sol-macOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "sol-macOS.entitlements"; sourceTree = "<group>"; };
 		701EC4602822E33B00597D99 /* AccessibilityElement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityElement.swift; sourceTree = "<group>"; };
@@ -114,8 +108,6 @@
 		70A25D442D33AF3E00165270 /* PanelManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelManager.swift; sourceTree = "<group>"; };
 		70A25D462D33B4D300165270 /* HotKeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotKeyManager.swift; sourceTree = "<group>"; };
 		70A25D482D33B9C500165270 /* ToastManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToastManager.swift; sourceTree = "<group>"; };
-		70AAC11F29F7AB9B004AD3E7 /* GradientView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = GradientView.m; sourceTree = "<group>"; };
-		70AAC12129F7AC17004AD3E7 /* GradientView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GradientView.swift; sourceTree = "<group>"; };
 		70B78360279BE866008660F5 /* Panel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Panel.swift; sourceTree = "<group>"; };
 		70B9275E2930A4F700F883A0 /* ShellHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellHelper.swift; sourceTree = "<group>"; };
 		70B927602930ADC100F883A0 /* Toast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Toast.swift; sourceTree = "<group>"; };
@@ -213,10 +205,8 @@
 			children = (
 				7047E80727D4DAEB00582E1B /* Sequence.extension.swift */,
 				70BED7CC27F4C23D00906E41 /* FileManager.extension.swift */,
-				700F266A29F50BF6002CA8F1 /* NSBezierPath.extension.swift */,
 				7042A2292815C06B00874743 /* NSColor.extension.swift */,
 				70E80B60294C71520094F1B5 /* NSImage.swift */,
-				700F266C29F52A25002CA8F1 /* CAGradiendLayer.swift */,
 			);
 			path = extensions;
 			sourceTree = "<group>";
@@ -235,8 +225,6 @@
 				70B927622930AEEA00F883A0 /* ToastView.swift */,
 				700F266629F501C8002CA8F1 /* BlurView.m */,
 				700F266829F5026B002CA8F1 /* BlurView.swift */,
-				70AAC11F29F7AB9B004AD3E7 /* GradientView.m */,
-				70AAC12129F7AC17004AD3E7 /* GradientView.swift */,
 			);
 			path = views;
 			sourceTree = "<group>";
@@ -312,7 +300,6 @@
 			buildConfigurationList = 5142015A2437B4B40078DB4F /* Build configuration list for PBXNativeTarget "macOS" */;
 			buildPhases = (
 				41F086C2CD5D35E46B64B9C8 /* [CP] Check Pods Manifest.lock */,
-				7052895C2D2724A500C2167C /* Run Script */,
 				381D8A6F24576A6C00465D17 /* Start Packager */,
 				514201452437B4B30078DB4F /* Sources */,
 				514201462437B4B30078DB4F /* Frameworks */,
@@ -445,24 +432,6 @@
 			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
 			showEnvVarsInLog = 0;
 		};
-		7052895C2D2724A500C2167C /* Run Script */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Run Script";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "echo $PATH\n";
-		};
 		706CD89E27EAF41D00EC5F35 /* Copy “Launch at Login Helper” */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -557,7 +526,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				70EA99EA2794967E008E54FD /* AppDelegate.swift in Sources */,
-				70AAC12229F7AC17004AD3E7 /* GradientView.swift in Sources */,
 				7008230D296A9D5800E8978A /* BookmarkHelper.swift in Sources */,
 				F09C0DE2309A000000000002 /* BrowserIcons.swift in Sources */,
 				70E15D0A293290E9007FFE5F /* JSIUtils.mm in Sources */,
@@ -567,13 +535,11 @@
 				70911D4E28BB22620005FD0E /* JSIBindings.mm in Sources */,
 				70969E1727966ECD00BE3F1C /* SolNative.swift in Sources */,
 				7071D43727B3211700F8A4DC /* DarkMode.swift in Sources */,
-				700F266D29F52A25002CA8F1 /* CAGradiendLayer.swift in Sources */,
 				70B927632930AEEA00F883A0 /* ToastView.swift in Sources */,
 				701EC4612822E33B00597D99 /* AccessibilityElement.swift in Sources */,
 				7047E80827D4DAEB00582E1B /* Sequence.extension.swift in Sources */,
 				700F266929F5026B002CA8F1 /* BlurView.swift in Sources */,
 				701086A727989798004C8CCD /* SolEmitter.swift in Sources */,
-				700F266B29F50BF6002CA8F1 /* NSBezierPath.extension.swift in Sources */,
 				7071D43827B3211700F8A4DC /* AppleScriptHelper.swift in Sources */,
 				700F266729F501C8002CA8F1 /* BlurView.m in Sources */,
 				70A25D452D33AF4500165270 /* PanelManager.swift in Sources */,
@@ -581,7 +547,6 @@
 				70969E192796719100BE3F1C /* SolNative.mm in Sources */,
 				70BED7CD27F4C23D00906E41 /* FileManager.extension.swift in Sources */,
 				7062E8332EA53319008A9B69 /* FolderWatcherJSI.mm in Sources */,
-				70AAC12029F7AB9B004AD3E7 /* GradientView.m in Sources */,
 				70A25D472D33B4D600165270 /* HotKeyManager.swift in Sources */,
 				700A18D8279DBBE40096C830 /* ApplicationSearcher.swift in Sources */,
 				70E80B61294C71520094F1B5 /* NSImage.swift in Sources */,

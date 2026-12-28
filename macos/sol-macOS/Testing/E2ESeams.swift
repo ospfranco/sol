@@ -62,7 +62,7 @@
 
   /// `NSWorkspace` is where every "open" ends up: React Native's `Linking.openURL`,
   /// `SolNative.openFile` (apps and files) and `openWithFinder`. Each is recorded and
-  /// reported as done.
+  /// reported as done; opening a file URL counts as `openFile`.
   enum E2EWorkspace {
     static func install() {
       let ws: AnyClass = NSWorkspace.self
@@ -84,7 +84,11 @@
 
   extension NSWorkspace {
     @objc func e2e_openURL(_ url: URL) -> Bool {
-      E2E.record("openURL", ["url": url.absoluteString])
+      if url.isFileURL {
+        E2E.record("openFile", ["path": url.path])
+      } else {
+        E2E.record("openURL", ["url": url.absoluteString])
+      }
       return true
     }
 
