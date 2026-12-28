@@ -1,10 +1,10 @@
 # Prepares a checkout for building Sol on a GitHub-hosted macOS runner, like
-# scripts/worktree-setup.sh does locally: bun, node_modules and CocoaPods (both cached),
-# and src/env.ts from the example (Sentry off). Needs DEVELOPER_DIR set by the job.
+# scripts/worktree-setup.sh does locally: bun, node_modules and CocoaPods (both cached).
+# Needs DEVELOPER_DIR set by the job.
 # node_modules and Pods (about 100 MB each) are saved from any branch: a new branch's first run
 # then sets up in under a minute; DerivedData is the jobs' own (e2e-jobs.yml).
 name: Set up Sol
-description: Bun, node_modules, CocoaPods and src/env.ts for building Sol (cached).
+description: Bun, node_modules and CocoaPods for building Sol (cached).
 outputs:
   xcode-build:
     description: The selected Xcode's build number (27C47 for 27.3), for cache keys.
@@ -28,10 +28,6 @@ runs:
         echo "bun $(bun --version), pod $(pod --version), node $(node --version)"
         echo "xcode-build=$(xcodebuild -version | awk '/Build version/ { print $3 }')" >> "$GITHUB_OUTPUT"
         echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
-
-    - name: src/env.ts (Sentry off)
-      shell: bash
-      run: cp src/env.example.ts src/env.ts
 
     - name: Restore node_modules
       id: node-modules

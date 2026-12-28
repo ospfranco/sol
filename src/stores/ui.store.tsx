@@ -1,4 +1,3 @@
-import * as Sentry from "@sentry/react-native";
 import { Assets } from "assets";
 import { canReadIcon, keepIcons } from "lib/bookmarkIcons";
 import { evaluateExpression } from "lib/calculator";
@@ -118,7 +117,7 @@ export const createUIStore = (root: IRootStore) => {
 		try {
 			writePersistedUIState(getPersistedUISnapshot());
 		} catch (e) {
-			Sentry.captureException(e);
+			console.error("Could not save the settings", e);
 		}
 	};
 

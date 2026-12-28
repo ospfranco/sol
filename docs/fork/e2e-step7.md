@@ -20,7 +20,7 @@ below. How tests are written and run locally: [`e2e-step3.md`](e2e-step3.md).
   | **OS smoke** | proves the OS smoke's guard (below), builds the Debug app with its JS bundled, grants it Accessibility, then `bun test e2e/os` (4 tests; by hand, `--rerun-each N` and random order: *OS smoke*) |
 
 - **Shared setup** in `.github/actions/setup-sol` (a composite action), like
-  `scripts/worktree-setup.sh`: bun 1.4.5, `src/env.ts` from the example (Sentry off),
+  `scripts/worktree-setup.sh`: bun 1.4.5,
   `node_modules` and `macos/Pods` from the cache, `pod install`, then `Podfile.lock` and
   `project.pbxproj` back as committed (the image's CocoaPods 1.17.0 rewrites the
   `COCOAPODS:` line and reorders the project, as brew's does locally).

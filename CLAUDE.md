@@ -76,7 +76,7 @@ means green affected e2e tests and, for features, the red→green proof (*Tests*
 - **Worktree** in `../sol-worktrees/<branch with / replaced by ->` (e.g.
   `../sol-worktrees/fork-01-calculator-separators`), never in the main checkout `../sol`, which
   stays on `main`.
-- **Setup** in the new worktree: `./scripts/worktree-setup.sh` (hooks, `src/env.ts`, bun, pods;
+- **Setup** in the new worktree: `./scripts/worktree-setup.sh` (hooks, bun, pods;
   about a minute). Each worktree has its own `node_modules`, `macos/Pods` and `build/`.
 - **Done means** `./scripts/check.sh` passes (tests, no new type errors, biome on changed files,
   debug build), the spec's acceptance criteria are met with tests where they can be, and the

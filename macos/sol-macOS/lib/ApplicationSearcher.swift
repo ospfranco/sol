@@ -1,6 +1,5 @@
 import Cocoa
 import CoreServices
-import Sentry
 
 class Application {
   public var name: String
@@ -181,11 +180,6 @@ class Application {
         isWatchingFolders = true
       }
     } catch {
-      //      let breadcrumb = Breadcrumb(level: .error, category: "custom")
-      //      breadcrumb.message =
-      //        "Failed to start watching application folders: \(error.localizedDescription)"
-      //      SentrySDK.addBreadcrumb(breadcrumb)
-      //      SentrySDK.capture(error: error)
       print("💔 COuld not watch applications")
     }
   }
@@ -275,10 +269,7 @@ class Application {
         appUrls.append(contentsOf: getApplicationUrlsAt(directory))
       }
     } catch {
-      let breadcrumb = Breadcrumb(level: .info, category: "custom")
-      breadcrumb.message = "Error getting all applications at localDomainMask"
-      SentrySDK.addBreadcrumb(breadcrumb)
-      SentrySDK.capture(error: error)
+      NSLog("Could not list the application folders: \(error.localizedDescription)")
     }
 
     var applications = [String: Application]()
@@ -297,7 +288,6 @@ class Application {
 
       do {
         // File doesn't exist but it was listed?! I don't know how this is happening but it does
-        // at least on sentry it is showing
         if !fileManager.fileExists(atPath: url.path) {
           continue
         }
@@ -319,11 +309,7 @@ class Application {
             name: name, localizedName: localizedName, url: urlStr, isRunning: false)
         }
       } catch {
-        let breadcrumb = Breadcrumb(level: .info, category: "custom")
-        breadcrumb.message =
-          "Error resolving info for application at \(url): \(error.localizedDescription)"
-        SentrySDK.addBreadcrumb(breadcrumb)
-        SentrySDK.capture(error: error)
+        NSLog("Could not read the application at \(url): \(error.localizedDescription)")
       }
     }
 
@@ -421,11 +407,7 @@ class Application {
         return []
       }
 
-      let breadcrumb = Breadcrumb(level: .info, category: "custom")
-      breadcrumb.message =
-        "Could not resolve apps url at \(url): \(error.localizedDescription)"
-      SentrySDK.addBreadcrumb(breadcrumb)
-      SentrySDK.capture(error: error)
+      NSLog("Could not list the applications in \(url): \(error.localizedDescription)")
       return []
     }
   }

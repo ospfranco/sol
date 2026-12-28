@@ -1,7 +1,7 @@
 # Sol (fork of ospfranco/sol): codebase analysis
 
 Written 2026-12-19, at fork time. Remotes: `origin` = `weaselandfox/sol`, `upstream` = `ospfranco/sol` (push disabled).
-Upstream base: `6b8ebd5` (2026-12-01, version 2.1.365 / build 574). The fork's own first commit is `7044206` "Fork setup" (FORK.md, gitleaks hooks, setup script). Where this describes Sparkle, Sentry uploads or the team id, it is upstream's state; what the fork changed is in `FORK.md` → *What the fork changes*. Window management, the calendar, the scratchpad, *Kill process*, the hyper key, *Hide/Restore Notch*, file search, the clipboard manager, media key forwarding, the flight lookup, a few commands and unused code were removed from the fork on 2026-12-23 ([spec 6](specs/06-lean.md)) and are left out below.
+Upstream base: `6b8ebd5` (2026-12-01, version 2.1.365 / build 574). The fork's own first commit is `7044206` "Fork setup" (FORK.md, gitleaks hooks, setup script). Where this describes Sparkle or the team id, it is upstream's state; what the fork changed is in `FORK.md` → *What the fork changes*. Window management, the calendar, the scratchpad, *Kill process*, the hyper key, *Hide/Restore Notch*, file search, the clipboard manager, media key forwarding, the flight lookup, a few commands and unused code were removed from the fork on 2026-12-23 ([spec 6](specs/06-lean.md)) and are left out below.
 
 Paths are relative to the repo root. Line numbers are from the tree at the time of analysis.
 
@@ -27,7 +27,7 @@ index.js -> src/app.tsx -> StoreProvider(root) -> containers/root.container.tsx 
 
 - **RN setup.** react-native-macos 0.81.7 with Fabric on (`macos/Podfile` `fabric_enabled => true`, Info.plist `RCTNewArchEnabled`), but **bridgeless is off** (`AppDelegate.swift` `bridgelessEnabled() -> false`). The JSI install relies on the old `RCTCxxBridge` (`SolNative.mm:12-27`). Hermes is on. Two local patches: `patches/react-native-macos@0.81.7.patch` (TextInput, Appearance, AnimatedScrollView) and `patches/react-native-restart-newarch@1.0.85.patch`, applied by bun's `patchedDependencies` (`package.json`).
 - **App boot (native).** `AppDelegate.applicationDidFinishLaunching` (`AppDelegate.swift`) starts React Native with an `RCTReactNativeFactory` (no window of its own), creates the RN root view, puts it inside the custom `Panel` via `PanelManager.shared.setRootView`, and shows the panel. Sparkle's `SPUStandardUpdaterController` is created in `init()` with `startingUpdater: false`, so it never looks for updates. The app is `LSUIElement` (no Dock icon).
-- **App boot (JS).** `index.js` registers `App` (`src/app.tsx`). `src/config.ts` is imported for its side effects: it sets up Sentry in release builds (DSN from gitignored `src/env.ts`). `src/store.ts:29-49` builds the root store eagerly at import time (`export const root = createRootStore()`). Each store sets up its own native listeners in its factory.
+- **App boot (JS).** `index.js` registers `App` (`src/app.tsx`). `src/config.ts` is imported for its side effects (which LogBox warnings to leave out). `src/store.ts:29-49` builds the root store eagerly at import time (`export const root = createRootStore()`). Each store sets up its own native listeners in its factory.
 
 ### 1.2 JS <-> native channels
 
@@ -193,7 +193,7 @@ Notes:
 - `mise.toml`: `bun = "latest"`, `ruby = "3.3"`, plus a `postinstall` hook running `bun install && gem install bundler && bundle install && bun pods` (needs `mise settings experimental=true`; README says `mise plugin add cocoapods`).
 - `Gemfile`: `fastlane`, `cocoapods` (unpinned in the Gemfile; `Gemfile.lock` pins them).
 - Xcode with a macOS 14 deployment target (`MACOSX_DEPLOYMENT_TARGET = 14.0` for the app target; the project-level 10.15 is overridden). Swift 5.
-- Pods (`macos/Podfile`): RN macOS, `Sparkle` (2.9.5), `HotKey` (0.2.1), RNSentry 8.7.0 / Sentry 9.8.0 (autolinked). SPM: `LaunchAtLogin-Legacy` pinned to one commit in the fork (upstream follows its branch `main`).
+- Pods (`macos/Podfile`): RN macOS, `Sparkle` (2.9.5), `HotKey` (0.2.1). SPM: `LaunchAtLogin-Legacy` pinned to one commit in the fork (upstream follows its branch `main`).
 
 ### 5.2 Scripts (`package.json`)
 - `bun start`: Metro.
@@ -212,17 +212,16 @@ Notes:
 - `CODE_SIGN_STYLE = Automatic`, `CODE_SIGN_IDENTITY = Apple Development`, `ENABLE_HARDENED_RUNTIME = YES`, `CODE_SIGN_ENTITLEMENTS = sol-macOS/sol-macOS.entitlements`. Upstream `DEVELOPMENT_TEAM = 24CMR7378R` (Oscar Franco). The fork uses its own team id.
 - Entitlements used (`sol-macOS.entitlements`): apple-events automation and location (the fork took out the ones that only count in a sandbox). **Not sandboxed** (no app-sandbox key), which is required for AX, reading browser bookmark files, etc.
 - Version: `CFBundleShortVersionString 2.1.365`, `CFBundleVersion 574` hard-coded in `Info.plist` (pbxproj `MARKETING_VERSION 1.1.0` is unused).
-- Build phases: Sentry `sentry-xcode.sh` around the bundle step (uses `$PROJECT_DIR/sentry.properties`, gitignored), `sentry-xcode-debug-files.sh` (dSYM upload), the LaunchAtLogin helper copy, and Metro packager start. Without `sentry.properties`, release builds may fail or warn at the upload step; set `SENTRY_DISABLE_AUTO_UPLOAD=true` for fork builds.
+- Build phases: the JS bundle step, the LaunchAtLogin helper copy, and Metro packager start.
 
-### 5.4 Sparkle and Sentry config
+### 5.4 Sparkle config
 - **In the fork `Info.plist` has no `SUFeedURL` and Sparkle is never started.** Upstream: `SUFeedURL = https://raw.githubusercontent.com/ospfranco/sol/main/releases/appcast.xml`, `SUPublicEDKey` (Oscar's EdDSA public key). `releases/appcast.xml` and `releases/old_updates/*.delta` are upstream's feed, committed in the repo. `scripts/appcast.js` rewrites enclosure URLs to `github.com/ospfranco/sol/releases/download/...`.
   - **Why:** a fork build with the feed keeps checking upstream's. When upstream ships a newer version, Sparkle will offer it, and because the EdDSA key matches, it will most likely install upstream's binary **over the fork** and erase local changes. Fix: point `SUFeedURL` at your own feed (or remove it and disable checks with `SUEnableAutomaticChecks=false`), generate your own EdDSA keypair with Sparkle's `generate_keys` (keep the private key in the login Keychain, never in the repo), and replace `SUPublicEDKey`.
-- Sentry: `src/config.ts:18-25` calls `Sentry.init({dsn: SentryDSN})` in release builds only. The DSN comes from gitignored `src/env.ts` (fork template: `src/env.example.ts`, empty DSN = off). In dev it calls `Sentry.setUser({email: 'ospfranco@gmail.com'})` (author email). The native Swift code calls `SentrySDK.capture` in `ApplicationSearcher.swift`; that is a no-op without init. `sentry.properties` (auth token for uploads) is gitignored and not present.
 
 ### 5.5 Everything tied to the original author
 - Bundle ids `com.ospfranco.sol(.debug)` (pbxproj 696, 735; `fastlane/Appfile:1`; `package.json` `permissions:reset`).
 - Team id `24CMR7378R` (pbxproj 680/720 upstream; `fastlane/Fastfile:38` `asc_provider`).
-- Emails: `ospfranco@protonmail.com` (`fastlane/Appfile:2`, `Fastfile:12,37`), `ospfranco@gmail.com` (`src/config.ts:24`).
+- Emails: `ospfranco@protonmail.com` (`fastlane/Appfile:2`, `Fastfile:12,37`).
 - Paths: `/Users/osp/Developer/sol/` (`Fastfile:22`).
 - Sparkle feed and key (`Info.plist:68-71`), `releases/` folder, `scripts/appcast.js:27`, `Fastfile:48,57` (`repository_name: "ospfranco/sol"`, which is where releases get published).
 - `pingme` CLI calls in the Fastfile (author's notifier).
@@ -303,7 +302,7 @@ Notes:
 ---
 
 ## 9. Suggested first moves for the fork (derived from the above)
-1. **Make builds independent of upstream:** your own bundle id (e.g. `com.weaselandfox.sol`), team id, Sparkle feed and EdDSA key (or Sparkle off), `SENTRY_DISABLE_AUTO_UPLOAD=true`, remove the dev Sentry email, fix or remove the `bun dev` script, and add `test`/`lint` scripts. Keep these edits small so upstream merges stay easy.
+1. **Make builds independent of upstream:** your own bundle id (e.g. `com.weaselandfox.sol`), team id, Sparkle feed and EdDSA key (or Sparkle off), fix or remove the `bun dev` script, and add `test`/`lint` scripts. Keep these edits small so upstream merges stay easy.
 2. **Quick bug fixes with high value:** down-arrow bounds (8.10), the `getWifiInfo` leak and crash (8.25).
 3. **Performance:** event-driven app list instead of a rescan per show (8.5).
 4. *Privacy: local favicons (8.9), done in the fork.*

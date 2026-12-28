@@ -12,8 +12,6 @@ fi
 git remote set-url --push upstream DISABLED
 echo "remote upstream: ospfranco/sol (fetch only)"
 
-[ -f src/env.ts ] || { cp src/env.example.ts src/env.ts; echo "created src/env.ts (Sentry off)"; }
-
 missing=""
 for tool in gitleaks bun pod xcodebuild; do
   command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
