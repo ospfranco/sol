@@ -74,6 +74,8 @@ describe("the global shortcut of a quick link", () => {
 		await sol().expectRow(0, { text: LINK.name });
 		const mark = await sol().effectsMark();
 		await sol().press("shift+backspace");
+		await sol().waitForText(QUESTION);
+		await sol().press("enter");
 		const { [LINK.id]: _, ...others } = SHORTCUTS;
 		const [registered] = await sol().expectEffects([{ kind: "updateHotkeys" }], { since: mark });
 		expect(registered.hotkeys).toEqual(others);

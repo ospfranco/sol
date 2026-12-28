@@ -6,6 +6,12 @@ import { now } from "lib/clock";
 import { getShortcodeQuery } from "lib/emojiSearch";
 import type { EmojiSkinTone } from "lib/emojiSkinTones";
 import { type Item, ItemType, Widget } from "lib/item";
+import {
+	fillInQuickLink,
+	QUICK_LINK_COLORS,
+	type QuickLinkFields,
+	type QuickLinkForm,
+} from "lib/quickLink";
 import { solNative } from "lib/SolNative";
 import { getWebSearchLabel, type SearchEngine } from "lib/searchEngines";
 import { lastSearches } from "lib/searchHistory";
@@ -36,6 +42,7 @@ import {
 } from "react-native";
 import RNRestart from "react-native-restart-newarch";
 import type { IRootStore } from "store";
+import { v4 as uuidv4 } from "uuid";
 import { createBaseItems } from "./items";
 import {
 	loadSaved,
@@ -186,7 +193,9 @@ export const createUIStore = (root: IRootStore) => {
 		query: "",
 		selectedIndex: 0,
 		focusedWidget: Widget.SEARCH,
-		editingCustomItem: null as Item | null,
+		// The quick-link form and what is typed in it, until it is saved or closed: also while Sol is
+		// hidden, so an address can be copied elsewhere. Never saved to a file.
+		quickLinkForm: null as QuickLinkForm | null,
 		isLoading: false,
 		translationResults: [] as string[],
 		translationFailed: false,
@@ -366,9 +375,47 @@ export const createUIStore = (root: IRootStore) => {
 		deleteCustomItem: (itemId: string) => {
 			store.customItems = store.customItems.filter((i) => i.id !== itemId);
 			store.removeShortcut(itemId);
+			if (store.quickLinkForm?.itemId === itemId) store.quickLinkForm = null;
 		},
-		setEditingCustomItem: (item: Item | null) => {
-			store.editingCustomItem = item;
+		/** Opens the form for a new quick link or, given one, to edit it. */
+		openQuickLinkForm: (item?: Item) => {
+			const itemId = item?.id ?? null;
+			// One that is still open for the same link goes on
+			if (store.quickLinkForm?.itemId !== itemId) {
+				store.quickLinkForm = {
+					itemId,
+					name: item?.name ?? "",
+					text: item?.text ?? "",
+					icon: item?.icon || "Apple",
+					color: item?.color || QUICK_LINK_COLORS[store.isDarkMode ? 1 : 0],
+				};
+			}
+			store.focusWidget(Widget.CREATE_ITEM);
+		},
+		fillQuickLinkForm: (fields: Partial<QuickLinkFields>) => {
+			if (store.quickLinkForm) Object.assign(store.quickLinkForm, fields);
+		},
+		closeQuickLinkForm: () => {
+			store.quickLinkForm = null;
+			store.setQuery("");
+			store.focusWidget(Widget.SEARCH);
+		},
+		saveQuickLink: () => {
+			if (!store.quickLinkForm) return;
+			const { itemId, ...fields } = store.quickLinkForm;
+			const edited = store.customItems.find(({ id }) => id === itemId);
+			const link = fillInQuickLink(
+				edited ?? { id: itemId ?? uuidv4(), type: ItemType.CUSTOM },
+				fields,
+			);
+			if (!link) {
+				solNative.showToast("A quick link needs a name and a link", "error");
+				return;
+			}
+
+			if (edited) store.updateCustomItem(link);
+			else store.createCustomItem(link);
+			store.closeQuickLinkForm();
 		},
 		disableItem: (itemId: string) => {
 			if (!store.disabledItemIds.includes(itemId)) {
@@ -589,8 +636,9 @@ export const createUIStore = (root: IRootStore) => {
 		onHide: () => {
 			store.isVisible = false;
 			store.closeConfirm(); // Enter must not answer a question nobody sees
-			store.focusedWidget = Widget.SEARCH;
-			store.editingCustomItem = null;
+			store.focusedWidget = store.quickLinkForm
+				? Widget.CREATE_ITEM
+				: Widget.SEARCH;
 			if (store.temporaryResult == null) {
 				store.setQuery("");
 			}

@@ -118,7 +118,7 @@ const handlers: Record<string, (args: Args) => Promise<unknown>> = {
 			ui.closeConfirm();
 			ui.closeKeyboardRecorder();
 			ui.clearShortcutSearch();
-			ui.setEditingCustomItem(null);
+			ui.closeQuickLinkForm();
 			ui.setQuery("");
 			ui.focusWidget("SEARCH" as Widget);
 			ui.frequencies = {};
@@ -130,7 +130,6 @@ const handlers: Record<string, (args: Args) => Promise<unknown>> = {
 			ui.bookmarks = [];
 			ui.translationResults = [];
 			keystroke.commandPressed = false;
-			keystroke.shiftPressed = false;
 			keystroke.controlPressed = false;
 			emoji.frequentlyUsedEmojis = {};
 		});

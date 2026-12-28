@@ -270,7 +270,7 @@ Notes:
 7. **Bookmarks refresh only while Full Disk Access is missing.** On show, `getFullDiskAccessStatus` (which calls `getBookmarks`) runs only `if (!store.hasFullDiskAccess)` (`ui.store.tsx:908-910`). After FDA is granted, bookmarks never refresh until restart. Only the `Default` Chromium profile is read (lines 997-1002); Arc and Firefox are not supported.
 8. *The flight lookup: removed (spec 6).*
 9. **Bookmark icons from Google: fixed in the fork.** Upstream asks `google.com/s2/favicons`, then the site itself (`components/Favicon.tsx`). The fork reads the icons the browsers have on disk (`BrowserIcons.swift`): Chromium's `Favicons` database next to `Bookmarks`, Safari's `~/Library/Safari/Favicon Cache/` (`favicons.db`, and files named after the MD5 of the icon's id). It reads a copy of the database, since a running browser may hold it locked. Icons are read once per bookmark while Sol runs (`ui.getBookmarkIcons`), so an icon the browser gets later shows after a restart. Files that couldn't be read are tried again after ten minutes. Quick links only ever show the icon chosen for them.
-10. **Down-arrow bounds use the wrong list:** SEARCH uses `root.ui.items.length` instead of `searchItems.length` (`keystroke.store.ts:719`), so the selection can run past the end when items are disabled.
+10. **Down-arrow bounds used the wrong list: fixed in the fork.** Upstream uses `root.ui.items.length` instead of `searchItems.length` (`keystroke.store.ts:719`), so the selection can run past the end when items are disabled.
 11. **Ranking: fixed in the fork** (spec 4). One accidental selection could stick an item above better matches, and `hydrate` rounded small counts down to 0 when it rescaled counts above 100.
 
 ### Hotkeys / keyboard

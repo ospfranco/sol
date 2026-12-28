@@ -18,7 +18,6 @@ export type KeystrokeStore = ReturnType<typeof createKeystrokeStore>;
 export const createKeystrokeStore = (root: IRootStore) => {
 	const store = makeAutoObservable({
 		commandPressed: false,
-		shiftPressed: false,
 		controlPressed: false,
 
 		simulateEnter: () => {
@@ -39,6 +38,14 @@ export const createKeystrokeStore = (root: IRootStore) => {
 			alt?: boolean; // Fork
 			repeat?: boolean; // the key is held down
 		}) => {
+			// Only Enter and Escape answer a question; what is behind it stays as it is.
+			if (
+				root.ui.confirmDialogShown &&
+				![36, 53, 55, 59].includes(keyCode) // Enter, Escape, ⌘ and ⌃
+			) {
+				return;
+			}
+
 			switch (keyCode) {
 				// "j" / "n" keys - simulate a down key press
 				case 38:
@@ -58,14 +65,23 @@ export const createKeystrokeStore = (root: IRootStore) => {
 				}
 				// delete key
 				case 51: {
+					// Without a query no list shows, so there is nothing selected to delete.
+					const item = root.ui.query ? root.ui.currentItem : undefined;
 					if (
-						store.shiftPressed &&
+						shift &&
 						root.ui.focusedWidget === Widget.SEARCH &&
-						root.ui.currentItem != null &&
-						root.ui.currentItem.type === ItemType.CUSTOM
+						item?.type === ItemType.CUSTOM
 					) {
-						root.ui.deleteCustomItem(root.ui.currentItem.id);
-						return;
+						root.ui.confirm(`Delete "${item.name}"`, () => {
+							root.ui.deleteCustomItem(item.id);
+							// The last row may be gone
+							root.ui.setSelectedIndex(
+								Math.min(
+									root.ui.selectedIndex,
+									Math.max(0, root.ui.searchItems.length - 1),
+								),
+							);
+						});
 					}
 					break;
 				}
@@ -77,8 +93,7 @@ export const createKeystrokeStore = (root: IRootStore) => {
 						root.ui.currentItem != null &&
 						root.ui.currentItem.type === ItemType.CUSTOM
 					) {
-						root.ui.setEditingCustomItem(root.ui.currentItem);
-						root.ui.focusWidget(Widget.CREATE_ITEM);
+						root.ui.openQuickLinkForm(root.ui.currentItem);
 					}
 					break;
 				}
@@ -125,10 +140,9 @@ export const createKeystrokeStore = (root: IRootStore) => {
 						}
 
 						case Widget.TRANSLATION: {
-							if (root.ui.translationResults) {
-								Clipboard.setString(
-									root.ui.translationResults[root.ui.selectedIndex],
-								);
+							// Not while loading, nor after a failure
+							if (root.ui.selectedTranslation) {
+								Clipboard.setString(root.ui.selectedTranslation);
 								solNative.hideWindow();
 								root.ui.translationResults = [];
 							}
@@ -300,6 +314,10 @@ export const createKeystrokeStore = (root: IRootStore) => {
 							solNative.hideWindow();
 							break;
 
+						case Widget.CREATE_ITEM:
+							root.ui.closeQuickLinkForm();
+							return;
+
 						default:
 							root.ui.setQuery("");
 							break;
@@ -466,11 +484,10 @@ export const createKeystrokeStore = (root: IRootStore) => {
 						}
 
 						case Widget.SEARCH: {
-							// Fork: without results the web-search row stays selected (`items` can
-							// still hold disabled matches).
+							// Fork: without results the web-search row stays selected.
 							if (!root.ui.searchItems.length) break;
 							root.ui.selectedIndex = Math.min(
-								root.ui.items.length - 1,
+								root.ui.searchItems.length - 1,
 								root.ui.selectedIndex + 1,
 							);
 							break;
@@ -540,12 +557,6 @@ export const createKeystrokeStore = (root: IRootStore) => {
 					break;
 				}
 
-				// shift key
-				case 60: {
-					store.shiftPressed = true;
-					break;
-				}
-
 				// control key
 				case 59: {
 					store.controlPressed = true;
@@ -564,11 +575,6 @@ export const createKeystrokeStore = (root: IRootStore) => {
 				case 55:
 					store.commandPressed = false;
 					break;
-
-				case 60: {
-					store.shiftPressed = false;
-					break;
-				}
 
 				case 59: {
 					store.controlPressed = false;

@@ -96,7 +96,11 @@ Kept small, so upstream merges stay easy:
     one wrong value costs only that setting, edits by hand survive until *Reload Config*, and a file
     that is a symbolic link stays one ([analysis](docs/fork/analysis.md) § 4);
   - hiding Sol takes back the question of *Shut Down*, *Restart* and *Empty Trash*, holding Enter
-    doesn't answer it, and their global shortcuts show it.
+    doesn't answer it, and their global shortcuts show it;
+  - deleting a quick link (⇧⌫) and *Restore Defaults* of the shortcuts ask first. While a question
+    shows, only Enter and Escape do something.
+- **The quick-link form stays open** with its text while Sol is hidden, so an address can be copied
+  elsewhere. Saving or Escape ends it; the text is only in memory (`ui.quickLinkForm`).
 - **Small fixes the tests needed**, useful in every build: time comes from `src/lib/clock.ts`;
   the home directory comes from native instead of `/Users/<name>` (bookmarks,
   preference panes); the scripts settings page shows the real scripts folder.

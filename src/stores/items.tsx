@@ -130,7 +130,7 @@ export function createBaseItems(store: IRootStore) {
 			name: "Create Quick Link",
 			type: ItemType.CONFIGURATION,
 			callback: () => {
-				store.ui.focusWidget(Widget.CREATE_ITEM);
+				store.ui.openQuickLinkForm();
 			},
 			preventClose: true,
 		},
