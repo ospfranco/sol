@@ -17,8 +17,8 @@ the original's [feature list](https://github.com/ospfranco/sol#features) and
 
 ## Install this fork
 
-You need macOS 14 or later, [Homebrew](https://brew.sh), Xcode, and an Apple account added in Xcode
-(Settings → Accounts) to sign the app. The build takes about 6 GB of disk space, and the first one
+You need a Mac with Apple silicon, macOS 14 or later, [Homebrew](https://brew.sh), Xcode, and an
+Apple account added in Xcode (Settings → Accounts) to sign the app. The build takes about 6 GB of disk space, and the first one
 several minutes.
 
 1. **Install the tools.** Node must be 20.19.4 or later.

@@ -1,5 +1,6 @@
 #import <AppKit/AppKit.h>
-#import <RCTAppDelegate.h>
+#import <RCTDefaultReactNativeFactoryDelegate.h>
+#import <RCTReactNativeFactory.h>
 #import <React/RCTBridge.h>
 #import <React/RCTBridgeModule.h>
 #import <React/RCTBundleURLProvider.h>
