@@ -17,7 +17,6 @@ import {
 } from "react-native";
 import { useStore } from "store";
 import { ItemType } from "stores/ui.store";
-import { v4 as uuidv4 } from "uuid";
 
 interface Props {
 	style?: ViewStyle;
@@ -40,6 +39,10 @@ export const USER_COLOR_PALETTE = [
 	"#eb5757",
 	"#c52828",
 ];
+
+/** Unique among the user's quick links. Hermes has no crypto.randomUUID. */
+const newItemId = () =>
+	`${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
 export const CreateItemWidget: FC<Props> = observer(({ style }) => {
 	const store = useStore();
@@ -83,7 +86,7 @@ export const CreateItemWidget: FC<Props> = observer(({ style }) => {
 
 	const commit = () => {
 		const item = {
-			id: isEditing ? editingItem.id : uuidv4(),
+			id: isEditing ? editingItem.id : newItemId(),
 			name,
 			icon,
 			color,

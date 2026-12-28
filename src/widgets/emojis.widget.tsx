@@ -89,6 +89,7 @@ export const EmojisWidget: FC<Props> = observer(({style}) => {
     }
   }, [])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the selection moves
   useEffect(() => {
     if (emojis.length) {
       listRef.current?.scrollToIndex({
