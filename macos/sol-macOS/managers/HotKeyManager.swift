@@ -2,6 +2,7 @@ import Cocoa
 import Foundation
 import HotKey
 
+/// Main thread only: the HotKey library keeps its hotkeys in a dictionary without a lock.
 final class HotKeyManager {
   let handledKeys: [UInt16] = [53, 123, 124, 126, 125, 36, 48]
   // j, k, n, p - used as vim/emacs-style up/down aliases when control is held
@@ -153,7 +154,20 @@ final class HotKeyManager {
     NSEvent.addLocalMonitorForEvents(matching: .flagsChanged, handler: onFlagsChanged)
   }
 
+  /// The hotkey that shows and hides Sol: `key` ("command", "option" or "control") with Space.
+  func setMainHotKey(_ key: String) {
+    dispatchPrecondition(condition: .onQueue(.main))
+    mainHotKey?.isPaused = true
+    let modifiers: [String: NSEvent.ModifierFlags] = [
+      "command": .command, "option": .option, "control": .control,
+    ]
+    guard let modifier = modifiers[key] else { return }
+    mainHotKey = HotKey(
+      key: .space, modifiers: modifier, keyDownHandler: PanelManager.shared.toggle)
+  }
+
   func updateHotkeys(hotkeyMap: [String: String]) {
+    dispatchPrecondition(condition: .onQueue(.main))
     hotkeys.removeAll()
 
     for (key, value) in hotkeyMap {

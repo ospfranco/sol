@@ -1,5 +1,4 @@
 import Foundation
-import HotKey
 import LaunchAtLogin
 
 @objc(SolNative)
@@ -129,25 +128,8 @@ class SolNative: RCTEventEmitter {
 
   @objc func setGlobalShortcut(_ key: String) {
     if E2E.intercept("setGlobalShortcut", ["key": key]) { return }  // Fork: E2E records it
-    HotKeyManager.shared.mainHotKey?.isPaused = true
-    if key == "command" {
-      HotKeyManager.shared.mainHotKey = HotKey(
-        key: .space,
-        modifiers: [.command],
-        keyDownHandler: PanelManager.shared.toggle
-      )
-    } else if key == "option" {
-      HotKeyManager.shared.mainHotKey = HotKey(
-        key: .space,
-        modifiers: [.option],
-        keyDownHandler: PanelManager.shared.toggle
-      )
-    } else if key == "control" {
-      HotKeyManager.shared.mainHotKey = HotKey(
-        key: .space,
-        modifiers: [.control],
-        keyDownHandler: PanelManager.shared.toggle
-      )
+    DispatchQueue.main.async {
+      HotKeyManager.shared.setMainHotKey(key)
     }
   }
 
@@ -234,13 +216,8 @@ class SolNative: RCTEventEmitter {
   }
 
   @objc func setShowWindowOn(_ on: String) {
-    switch on {
-    case "screenWithFrontmost":
-      PanelManager.shared.setPreferredScreen(.frontmost)
-      break
-    default:
-      PanelManager.shared.setPreferredScreen(.withMouse)
-      break
+    DispatchQueue.main.async {
+      PanelManager.shared.setPreferredScreen(on == "screenWithFrontmost" ? .frontmost : .withMouse)
     }
   }
 
@@ -330,7 +307,9 @@ class SolNative: RCTEventEmitter {
   @objc func updateHotkeys(_ hotkeys: NSDictionary) {
     if E2E.intercept("updateHotkeys", ["hotkeys": hotkeys]) { return }  // Fork: E2E records it
     guard let hotkeys = hotkeys as? [String: String] else { return }
-    HotKeyManager.shared.updateHotkeys(hotkeyMap: hotkeys)
+    DispatchQueue.main.async {
+      HotKeyManager.shared.updateHotkeys(hotkeyMap: hotkeys)
+    }
   }
 
   // Fork: the JS side of the E2E test bridge (src/testing/); no-ops outside the E2E build.
