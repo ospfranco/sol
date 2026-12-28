@@ -107,12 +107,9 @@ First time after cloning:
 ./scripts/setup.sh
 ```
 
-It turns on the git hooks (secret scan) and adds the `upstream` remote. Then install the toolchain the upstream project expects
-(`mise.toml`: bun and Ruby 3.3; CocoaPods through Bundler) and build; see *Build and run* in
+It turns on the git hooks (secret scan) and adds the `upstream` remote. Then install bun (the version
+in `mise.toml`, which mise reads), Node and CocoaPods, and build; see *Build and run* in
 [`CLAUDE.md`](CLAUDE.md).
-
-**Don't use** `bun release` / `fastlane release`: that lane is Oscar's (his Apple ID, team, paths
-and GitHub release on `ospfranco/sol`).
 
 ## Keeping it safe in public
 
@@ -146,7 +143,7 @@ Commits in this clone use the GitHub noreply address, so they expose no email.
   image is updated by hand. When that pull request
   changes `e2e*.yml` or `.github/actions/setup-sol/`, which are locked, the E2E gates fail until a
   commit on its branch has `[acceptance-change]` in its message: review the update, then add one.
-- **npm packages and Ruby gems** follow upstream, without version updates from Dependabot. When bun resolves a
+- **npm packages** get no version updates from Dependabot. When bun resolves a
   new version it leaves out releases younger than 7 days (`minimumReleaseAge` in `bunfig.toml`);
   what `bun.lock` already holds installs as before.
 

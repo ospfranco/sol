@@ -158,7 +158,7 @@ Add a parser in `ui.store.helpers.ts` returning a `TemporaryResult` (see `create
 - **Async method** (simplest): add `@objc func foo(...)` in `SolNative.swift`, export it with `RCT_EXTERN_METHOD(foo : ...)` in `SolNative.mm`, declare and assign it in `src/lib/SolNative.ts` (both the field and the constructor assignment). Use `DispatchQueue.main.async` for UI/AX work.
 - **Sync or high-frequency method**: add a `HOSTFN("foo", [...])` in `JSIBindings.mm` (the macro is in `SolMacros.h`), register it with `module.setProperty(rt, "foo", ...)` (around line 785), type it in `src/globals.d.ts` `__SolProxy`, and wire it in `SolNative.ts`. For async work use `makePromise(rt, callInvoker, ...)` as in `getApplications` (`JSIBindings.mm`). Swift classes must be `@objc` to be visible through `sol-Swift.h` / `sol_debug-Swift.h` (`JSIBindings.mm:13-17`).
 - **New event**: add a method to `SolEmitter.swift`, add the name to `supportedEvents` (`SolNative.swift:47-60`), and `solNative.addListener("name", ...)` in a store (remove it in `cleanUp`).
-- **New pod or SPM dependency**: `macos/Podfile` then `bun pods`.
+- **New pod**: `macos/Podfile`, then `pod install` in `macos/`.
 - **New entitlement or usage string**: `macos/sol-macOS/sol-macOS.entitlements` (the one actually used by both configs, pbxproj lines 674/714) and `Info.plist`. `sol.entitlements` is unused.
 
 ### 3.7 New user script (no code change)
@@ -189,8 +189,7 @@ Notes:
 ## 5. Build & dev
 
 ### 5.1 Tooling
-- `mise.toml`: `bun = "latest"`, `ruby = "3.3"`, plus a `postinstall` hook running `bun install && gem install bundler && bundle install && bun pods` (needs `mise settings experimental=true`; README says `mise plugin add cocoapods`).
-- `Gemfile`: `fastlane`, `cocoapods` (unpinned in the Gemfile; `Gemfile.lock` pins them).
+- `mise.toml`: pins bun to the version CI uses.
 - Xcode with a macOS 14 deployment target (`MACOSX_DEPLOYMENT_TARGET = 14.0` for the app target; the project-level 10.15 is overridden). Swift 5.
 - Pods (`macos/Podfile`): RN macOS, `HotKey` (0.2.1).
 
@@ -198,10 +197,6 @@ Notes:
 - `bun start`: Metro.
 - `bun macos`: `react-native run-macos --scheme debug` (builds the `sol-debug` product, bundle id `com.ospfranco.sol.debug`, JS from Metro).
 - `bun typecheck`: `tsc --noEmit` (**4 errors** at fork time, 2 now: `widgets/emojis.widget.tsx` and `widgets/settings/items.tsx`, LegendList `className` typing).
-- `bun pods`: deletes Podfile.lock (!), runs `pod install`, resolves SPM.
-- `bun dev`: runs `bundle exec fastlane dev`, but **there is no `dev` lane** in `fastlane/Fastfile`, so this is broken.
-- `bun release`: `fastlane release` (author-specific, see 5.4).
-- `bun bump`: `scripts/bump-version.sh` (npm version patch, PlistBuddy bump of `CFBundleVersion`, then **git commit + push + tag + push tags**; dangerous to run casually).
 - `bun permissions:reset`: `tccutil reset` for `com.ospfranco.sol`.
 - No `test` or `lint` script. Tests run with `bun test src/lib` (63 pass, 3 files).
 
@@ -214,11 +209,8 @@ Notes:
 - Build phases: the JS bundle step and Metro packager start.
 
 ### 5.4 Everything tied to the original author
-- Bundle ids `com.ospfranco.sol(.debug)` (pbxproj 696, 735; `fastlane/Appfile:1`; `package.json` `permissions:reset`).
-- Team id `24CMR7378R` (pbxproj 680/720 upstream; `fastlane/Fastfile:38` `asc_provider`).
-- Emails: `ospfranco@protonmail.com` (`fastlane/Appfile:2`, `Fastfile:12,37`).
-- Paths: `/Users/osp/Developer/sol/` (`Fastfile:22`).
-- `pingme` CLI calls in the Fastfile (author's notifier).
+- Bundle ids `com.ospfranco.sol(.debug)` (pbxproj 696, 735; `package.json` `permissions:reset`).
+- Team id `24CMR7378R` (pbxproj 680/720 upstream).
 - URLs in the UI: getting-started page `https://sol.ospfranco.com/getting_started` (`keystroke.store.ts:287-290`, opened on the first empty Enter), About page (`widgets/settings/about.tsx:25-38`: name, x.com, site), README links, `.github/FUNDING.yml`.
 - `LICENSE` (MIT, Oscar Franco): keep it. It is required by the license.
 
@@ -296,7 +288,7 @@ Notes:
 ---
 
 ## 9. Suggested first moves for the fork (derived from the above)
-1. **Make builds independent of upstream:** your own bundle id (e.g. `com.weaselandfox.sol`), team id, fix or remove the `bun dev` script, and add `test`/`lint` scripts. Keep these edits small so upstream merges stay easy.
+1. **Make builds independent of upstream:** your own bundle id (e.g. `com.weaselandfox.sol`), team id, add `test`/`lint` scripts. Keep these edits small so upstream merges stay easy.
 2. **Quick bug fixes with high value:** down-arrow bounds (8.10), the `getWifiInfo` leak and crash (8.25).
 3. **Performance:** event-driven app list instead of a rescan per show (8.5).
 4. *Privacy: local favicons (8.9), done in the fork.*

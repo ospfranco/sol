@@ -14,8 +14,6 @@ rough edges.
 - **Stay mergeable with upstream.** Keep fork changes small and local; don't reformat files you
   don't otherwise change (upstream mixes prettier and biome styles). Mark fork-only behaviour with a
   short `// Fork:` comment.
-- Don't run `bun release`, `bun bump` (commits, tags and pushes) or `bun pods` (deletes
-  `Podfile.lock`); `bun dev` is broken upstream (no such fastlane lane).
 
 ## Build and run
 

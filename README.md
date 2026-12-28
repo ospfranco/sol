@@ -97,9 +97,6 @@ here is welcome.
 - [`FORK.md`](FORK.md): how the fork relates to the original, and syncing with it.
 - [`docs/fork/analysis.md`](docs/fork/analysis.md): the architecture.
 
-Skip the original's `mise install`, `bun pods`, `bun dev` and `bun release`: they delete the
-`Podfile.lock`, don't work, or belong to the original's release process.
-
 A change that would help every Sol user is better sent to
 [the original](https://github.com/ospfranco/sol).
 
