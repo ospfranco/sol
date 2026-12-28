@@ -48,14 +48,6 @@ declare const global: {
 		>;
 		mkdir: (path: string) => boolean;
 		cp: (sourcePath: string, destPath: string) => boolean;
-		createFolderWatcher: (
-			path: string,
-			callback: (
-				path: string,
-				changeType: "modified" | "created" | "deleted",
-			) => void,
-			// biome-ignore lint/complexity/noBannedTypes: reason
-		) => Object;
 	};
 };
 

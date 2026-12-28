@@ -10,7 +10,6 @@
 #else
 #import <sol-Swift.h>
 #endif
-#import "FolderWatcherJSI.h"
 
 extern "C" {
 #import <CoreLocation/CoreLocation.h>
@@ -406,12 +405,6 @@ void install(jsi::Runtime &rt,
     return jsi::Value(static_cast<bool>(success));
   });
 
-  auto createFolderWatcher = HOSTFN("createFolderWatcher", [callInvoker]) {
-    auto path = jsiValueToString(rt, arguments[0]);
-    auto folderWatcher = std::make_shared<FolderWatcherJSI>(rt, callInvoker, path, arguments[1]);
-    return jsi::Object::createFromHostObject(rt, folderWatcher);
-  });
-
   jsi::Object module = jsi::Object(rt);
 
   module.setProperty(rt, "setHeight", std::move(setHeight));
@@ -434,7 +427,6 @@ void install(jsi::Runtime &rt,
   module.setProperty(rt, "getApplications", std::move(getApplications));
   module.setProperty(rt, "mkdir", std::move(mkdir));
   module.setProperty(rt, "cp", std::move(cp));
-  module.setProperty(rt, "createFolderWatcher", std::move(createFolderWatcher));
 
   rt.global().setProperty(rt, "__SolProxy", std::move(module));
 }

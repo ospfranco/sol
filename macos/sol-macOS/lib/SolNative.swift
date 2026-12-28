@@ -12,6 +12,8 @@ class SolNative: RCTEventEmitter {
         withName: "applicationsChanged",
         body: [])
     }
+    ScriptsWatcher.shared.start(
+      folder: E2E.configRoot.appendingPathComponent("scripts", isDirectory: true))
   }
 
   @objc override func constantsToExport() -> [AnyHashable: Any]! {
@@ -56,6 +58,7 @@ class SolNative: RCTEventEmitter {
       "onHide",
       "hotkey",
       "applicationsChanged",
+      "scriptsChanged",
       "e2eRequest",  // Fork: the E2E test bridge's requests to JS (src/testing/)
     ]
   }

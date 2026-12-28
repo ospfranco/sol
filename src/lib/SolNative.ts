@@ -59,7 +59,6 @@ class SolNative extends NativeEventEmitter {
 	getApplications: typeof global.__SolProxy.getApplications;
 	mkdir: typeof global.__SolProxy.mkdir;
 	cp: typeof global.__SolProxy.cp;
-	createFolderWatcher: typeof global.__SolProxy.createFolderWatcher;
 
 	// Constants
 	accentColor: string;
@@ -155,7 +154,6 @@ class SolNative extends NativeEventEmitter {
 		this.updateHotkeys = module.updateHotkeys;
 		this.log = global.__SolProxy.log;
 		this.getApplications = global.__SolProxy.getApplications;
-		this.createFolderWatcher = global.__SolProxy.createFolderWatcher;
 	}
 }
 
