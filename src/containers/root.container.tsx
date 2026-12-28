@@ -18,7 +18,8 @@ export const RootContainer = observer(() => {
   let subWindow = (
     <View
       className={clsx('dark:bg-gray-900/10', {
-        fullWindow: !!store.ui.query,
+        // The question needs the height too: a global shortcut asks it on an empty search.
+        fullWindow: !!store.ui.query || store.ui.confirmDialogShown,
       })}>
       <SearchWidget />
 

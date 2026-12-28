@@ -1,6 +1,6 @@
 # Sol test protocol
 
-**Version 8.** The contract between the e2e tests and any implementation of
+**Version 9.** The contract between the e2e tests and any implementation of
 Sol. The tests in `e2e/` drive Sol only through this protocol (via `e2e/driver/`), so a
 rewrite (for example a native Swift app) passes the same suite by implementing it. Spec:
 [`docs/fork/specs/00-e2e-test-suite.md`](../docs/fork/specs/00-e2e-test-suite.md).
@@ -29,6 +29,8 @@ Version 7 (spec 0, step 7) adds a deadline to that wait (see *Settled*) and the 
 Version 8 adds the launch knob `SOL_E2E_INPUT_AT_ONCE`, for tests of what the app itself does with
 input that arrives before it has caught up.
 
+Version 9 adds `hotkey`, and `repeat` for `key`.
+
 ## Launching
 
 The implementation is an app binary started directly (not through `open`, so several run at
@@ -47,7 +49,7 @@ once) with these arguments:
 | env `SOL_E2E_INPUT_DEADLINE_MS` | Optional, for `e2e/settled.test.ts`; default `4000`. How long `key`, `type`, `show` and `hide` wait for the app to catch up before they fail, counted from their arrival (see *Settled*). |
 | env `SOL_E2E_BLOCK_AFTER_INPUT_MS` | Optional, for `e2e/settled.test.ts`; default `0`. After each `key` and `type` has been delivered, the main thread is blocked for this many milliseconds: it runs nothing, the bridge's own work on it included. The deadline must hold all the same (see *Settled*). |
 | env `SOL_E2E_BLOCK_BEFORE_INPUT_MS` | Optional, likewise. The main thread is blocked that long while each `key` and `type` waits for the app to catch up, once the app's logic has been asked. |
-| env `SOL_E2E_INPUT_AT_ONCE` | Optional; default off. With `1`, `key`, `type`, `show` and `hide` act when they arrive and reply at once, as a user's input does not wait for the app either: the order rules and the settling of *Settled* don't apply to them, so the app itself must cope with what overtakes what. `settled`, `click` and `reset` still wait. `SOL_E2E_BUSY_LOGIC_AFTER_INPUT_MS` works with it, counted from the input's arrival at the app's logic. |
+| env `SOL_E2E_INPUT_AT_ONCE` | Optional; default off. With `1`, `key`, `type`, `show`, `hide` and `hotkey` act when they arrive and reply at once, as a user's input does not wait for the app either: the order rules and the settling of *Settled* don't apply to them, so the app itself must cope with what overtakes what. `settled`, `click` and `reset` still wait. `SOL_E2E_BUSY_LOGIC_AFTER_INPUT_MS` works with it, counted from the input's arrival at the app's logic. |
 
 The driver copies the fixture (by default `default`, below) into the config root before
 launching, so the app starts from the same state `reset` gives, and fails the launch if the
@@ -86,7 +88,7 @@ depend on:
 - JS `WebSocket` connections, which bypass the network replay (Sol opens none).
 
 Once listening, the app writes `<configRoot>/e2e-bridge.json`:
-`{"port": 51234, "pid": 4242, "protocol": 8}`.
+`{"port": 51234, "pid": 4242, "protocol": 9}`.
 
 ## Transport
 
@@ -110,13 +112,14 @@ app doesn't speak fails with an error.
 
 | Command | Arguments | Result |
 |---|---|---|
-| `hello` | `token`, `protocol` | `{"protocol": 8, "app": "sol", "pid": n}` |
+| `hello` | `token`, `protocol` | `{"protocol": 9, "app": "sol", "pid": n}` |
 | `reset` | optional `fixture` (absolute path of a fixture directory), optional `files` (`{relativePath: content}`) | `{"ms": n, "lateErrors": [...]}`, once the app is back in the ready state. See *Reset*. |
 | `settled` | | `{"ms": n}`, once the app has handled everything sent before and shows the result. See *Settled*. |
 | `show` | | `{}`. Shows the panel as the global hotkey would, once the app has caught up with what came before (see *Settled*), and replies once settled: the app has handled the show and shows the result. |
 | `hide` | | `{}`. Hides the panel, likewise. |
-| `key` | `code` (macOS virtual key code), `mods` (`cmd`, `shift`, `ctrl`, `alt`), optional `chars` | `{}`. Delivers one key press the way AppKit would for the panel: modifier changes first (as `flagsChanged`), then the app's key handling (its local key monitor), and if that passes the key on: with ⌘, the window's key equivalents and then the main menu (so ⌘A, ⌘C, ⌘V, ⌘Z work in the field); otherwise, or if none took it, the focused view. |
+| `key` | `code` (macOS virtual key code), `mods` (`cmd`, `shift`, `ctrl`, `alt`), optional `chars`, optional `repeat` (bool: one of the presses a held key sends) | `{}`. Delivers one key press the way AppKit would for the panel: modifier changes first (as `flagsChanged`), then the app's key handling (its local key monitor), and if that passes the key on: with ⌘, the window's key equivalents and then the main menu (so ⌘A, ⌘C, ⌘V, ⌘Z work in the field); otherwise, or if none took it, the focused view. |
 | `type` | `text`, optional `via` (`keys`, default, or `insert`) | `{}`. Types text into the focused field: key by key through the app's key handling (`keys`), or as one text input (`insert`). |
+| `hotkey` | `item` (an item's id) | `{}`. What pressing the item's global shortcut does, once the app has caught up with what came before. Works while the panel is hidden, as the shortcut does. Fails if the app's last `updateHotkeys` has no shortcut for the item. |
 | `click` | `element` (an identifier) or `text` (an exact text) | `{}`. Once settled (see *Settled*: what came before, typed text included, has been handled and rendered), clicks the first visible element with that identifier or text (a button's label, say), at its centre, as a left mouse click on the panel would; a text field (or text view) instead takes the keyboard focus. The panel stays non-activating and never becomes key, so the user's focus is untouched. Fails if there is no such element, if something else still covers its centre after a second of settling, or if it is a native AppKit control (`NSControl`: button, switch, slider, pop-up menu), whose mouse tracking would block the app. React Native views (`Pressable`, `Touchable…`) work; React Native macOS's `Switch` is an `NSSwitch` and is refused. |
 | `tree` | | Visible view tree as a flat list in document order: `[{"id"?: string, "text"?: string, "class": string, "hidden": bool, "parent": n}]`. `parent` is the index of the nearest listed ancestor, `-1` for none. |
 | `clipboard` | | `{"string": string \| null}`: the string on the app's (private) clipboard. |
@@ -169,7 +172,7 @@ whatever its UI framework queues.) The same holds for `click`, which settles fir
 Work that waits on something outside the app (a network
 response, a timer, a file watcher) may finish later: wait for its result instead.
 
-Commands that deliver input or change the panel (`key`, `type`, `show`, `hide`, and `click`,
+Commands that deliver input or change the panel (`key`, `type`, `show`, `hide`, `hotkey`, and `click`,
 which settles first) act only once the app's logic has caught up with everything that came
 before them: the input of commands that replied before them (the app's logic handles a key
 only after the text typed before it, even where the app gets keys by a faster path than text
@@ -189,7 +192,7 @@ from a fast typist, and the order of its keys and its text changes isn't guarant
 that needs the app to react between keys sends them as separate commands.
 
 That wait has a deadline, counted from the command's arrival: if the app hasn't caught up within
-4 s (`SOL_E2E_INPUT_DEADLINE_MS`), `key`, `type`, `show` and `hide` answer with an error that says
+4 s (`SOL_E2E_INPUT_DEADLINE_MS`), `key`, `type`, `show`, `hide` and `hotkey` answer with an error that says
 the command was not delivered and what the app was still waiting for. From then on the command
 is dropped: its input, or the panel's change, must never happen later, when it would land in
 another step or test. Both hold while the main thread is blocked too, so the clock and the answer
@@ -270,7 +273,7 @@ them (`expectErrors`):
 | `relaunch` | `path` | Quitting and opening the app again; `path` is the bundle it would open, its own |
 | `setGlobalShortcut` | `key` | Registering the global shortcut |
 | `setLaunchAtLogin` | `enabled` | Adding a login item |
-| `updateHotkeys` | `hotkeys` | Registering item hotkeys |
+| `updateHotkeys` | `hotkeys` | Registering item hotkeys (`hotkey` presses one) |
 
 ## Fixtures
 

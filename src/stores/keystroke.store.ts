@@ -22,6 +22,8 @@ export const createKeystrokeStore = (root: IRootStore) => {
 		controlPressed: false,
 
 		simulateEnter: () => {
+			// A click on a row runs it; it never answers the question of the click before.
+			if (root.ui.confirmDialogShown) return;
 			store.keyDown({ keyCode: 36, meta: false, shift: false });
 		},
 		keyDown: async ({
@@ -29,11 +31,13 @@ export const createKeystrokeStore = (root: IRootStore) => {
 			meta,
 			shift,
 			alt,
+			repeat,
 		}: {
 			keyCode: number;
 			meta: boolean;
 			shift: boolean;
 			alt?: boolean; // Fork
+			repeat?: boolean; // the key is held down
 		}) => {
 			switch (keyCode) {
 				// "j" / "n" keys - simulate a down key press
@@ -82,7 +86,8 @@ export const createKeystrokeStore = (root: IRootStore) => {
 				// enter key
 				case 36: {
 					if (root.ui.confirmDialogShown) {
-						root.ui.executeConfirmCallback();
+						// Holding the Enter that asked must not answer too.
+						if (!repeat) root.ui.executeConfirmCallback();
 						return;
 					}
 

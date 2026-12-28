@@ -349,6 +349,7 @@ export const createUIStore = (root: IRootStore) => {
 		},
 		deleteCustomItem: (itemId: string) => {
 			store.customItems = store.customItems.filter((i) => i.id !== itemId);
+			store.removeShortcut(itemId);
 		},
 		setEditingCustomItem: (item: Item | null) => {
 			store.editingCustomItem = item;
@@ -356,10 +357,7 @@ export const createUIStore = (root: IRootStore) => {
 		disableItem: (itemId: string) => {
 			if (!store.disabledItemIds.includes(itemId)) {
 				store.disabledItemIds.push(itemId);
-				// Remove shortcut if present
-				if (store.shortcuts[itemId]) {
-					delete store.shortcuts[itemId];
-				}
+				store.removeShortcut(itemId);
 			}
 		},
 		enableItem: (itemId: string) => {
@@ -577,6 +575,7 @@ export const createUIStore = (root: IRootStore) => {
 		},
 		onHide: () => {
 			store.isVisible = false;
+			store.closeConfirm(); // Enter must not answer a question nobody sees
 			store.focusedWidget = Widget.SEARCH;
 			store.editingCustomItem = null;
 			if (store.temporaryResult == null) {
@@ -852,7 +851,11 @@ export const createUIStore = (root: IRootStore) => {
 				solNative.openFile(item.url);
 			}
 
-			if (itemsThatShouldShowWindow.includes(item.id)) {
+			// Also for an item that asks to be confirmed first.
+			if (
+				itemsThatShouldShowWindow.includes(item.id) ||
+				store.confirmDialogShown
+			) {
 				setTimeout(solNative.showWindow, 0);
 			}
 		},
@@ -872,6 +875,12 @@ export const createUIStore = (root: IRootStore) => {
 			}
 
 			store.shortcuts[id] = normalizedShortcut;
+			solNative.updateHotkeys(toJS(store.shortcuts));
+		},
+
+		removeShortcut(id: string) {
+			if (store.shortcuts[id] === undefined) return;
+			delete store.shortcuts[id];
 			solNative.updateHotkeys(toJS(store.shortcuts));
 		},
 
