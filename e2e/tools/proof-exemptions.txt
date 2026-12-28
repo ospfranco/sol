@@ -41,3 +41,4 @@ e2e/characterization/ask-first.test.ts > ⇧⌫ on a quick link > without a quer
 e2e/characterization/typed-and-pasted.test.ts > web addresses > "Open URL" opens example.com:8080/a # recognised already, which replacing the pattern must not break
 e2e/characterization/typed-and-pasted.test.ts > emoji > the first search right after launch finds them @relaunch # what building the index later must not break
 e2e/characterization/scripts.test.ts > an AppleScript that takes long > Sol opens apps while one runs and the switch to dark mode waits for it # the base has no SOL_E2E_APPLESCRIPT_MS, so no script takes long there; with only that added it fails
+e2e/characterization/first-launch.test.ts > onboarding picks a global shortcut and leads to the search; it doesn't come back @relaunch # that apps are found right after the onboarding was fixed before (14d9180), without a test

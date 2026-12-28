@@ -113,11 +113,11 @@ const handlers: Record<string, (args: Args) => Promise<unknown>> = {
 
 	/** Forgets in-memory state, before native replaces the config root's files. */
 	async resetBegin() {
-		const { ui, keystroke, emoji } = root();
+		const { ui, keystroke, emoji, bookmarks, shortcuts } = root();
 		runInAction(() => {
 			ui.closeConfirm();
-			ui.closeKeyboardRecorder();
-			ui.clearShortcutSearch();
+			shortcuts.closeKeyboardRecorder();
+			shortcuts.clearShortcutSearch();
 			ui.closeQuickLinkForm();
 			ui.setQuery("");
 			ui.focusWidget("SEARCH" as Widget);
@@ -127,7 +127,7 @@ const handlers: Record<string, (args: Args) => Promise<unknown>> = {
 			ui.history = [];
 			ui.historyPointer = 0;
 			ui.apps = [];
-			ui.bookmarks = [];
+			bookmarks.forget();
 			ui.translationResults = [];
 			ui.launchAtLoginStatus = null;
 			keystroke.commandPressed = false;
@@ -141,14 +141,14 @@ const handlers: Record<string, (args: Args) => Promise<unknown>> = {
 	/** Loads the fixture native has written, as the app does at launch. */
 	async resetLoad({ clock }) {
 		freezeFixtureClock(clock, "e2e/clock.json at reset");
-		const { ui, emoji, scripts } = root();
+		const { ui, emoji, scripts, bookmarks } = root();
 		const { solNative } = require("lib/SolNative");
 		await ui.hydrate();
 		await emoji.hydrate();
 		scripts.loadScripts();
 		ui.updateApps(await solNative.getApplications());
 		await ui.readPermissions(); // e2e/permissions.json
-		await ui.getBookmarks();
+		await bookmarks.getBookmarks();
 		ui.setQuery("");
 		await settle();
 		return {};
@@ -170,7 +170,7 @@ const handlers: Record<string, (args: Args) => Promise<unknown>> = {
 
 	/** For debugging failures only: tests must not assert on it (scripts/check.sh). */
 	async state() {
-		const { ui } = root();
+		const { ui, bookmarks } = root();
 		return {
 			query: ui.query,
 			focusedWidget: ui.focusedWidget,
@@ -181,7 +181,7 @@ const handlers: Record<string, (args: Args) => Promise<unknown>> = {
 				.slice(0, 20)
 				.map((item) => ({ id: item.id, name: item.name, type: item.type })),
 			apps: ui.apps.length,
-			bookmarks: ui.bookmarks.length,
+			bookmarks: bookmarks.bookmarks.length,
 			now: new Date(now()).toISOString(),
 		};
 	},

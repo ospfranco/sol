@@ -179,7 +179,8 @@ full run on that base (105 tests, random order). Earlier runs had the same count
 | `usage-not-ranked` | How often and how recently an item was opened no longer counts in the order of the results (`rankItems` in `lib/searchRanking.ts`; added with spec 4, 2026-12-22, 161 tests) | 5 | app search: the much-used app with only the letters in order, earlier openings after a restart, prefix matches…; spec 4: `cal`, opened once yesterday against every day |
 | `emoji-mode-missing` | A `:shortcode` in the search bar no longer starts emoji mode (`isEmojiMode` in `ui.store.tsx`; added with spec 5, 2026-12-22, 200 tests) | 14 | emoji mode: all seven; spec 5: all seven |
 | `confirm-skipped` | Shut Down, Restart and Empty Trash run at once, without asking (`confirm` in `ui.store.tsx`; added 2026-12-28; the E2E build records their AppleScripts) | | commands that ask first |
-| `item-shortcut-ignored` | Pressing an item's global shortcut does nothing (`onHotKey` in `ui.store.tsx`; added 2026-12-28) | | pressing an item's shortcut while Sol is hidden |
+| `item-shortcut-ignored` | Pressing an item's global shortcut does nothing (`onHotKey` in `shortcuts.store.ts`; added 2026-12-28) | | pressing an item's shortcut while Sol is hidden |
+| `bookmark-ids-by-place` | A bookmark's id is its place in the browser's list again, not the browser's own id (`bookmarkIds` in `lib/bookmarks.ts`; added 2026-12-28) | 3 | bookmarks: a shortcut from before stays with its bookmark (chrome, edge, safari) |
 
 Choices the task left open:
 
