@@ -1,8 +1,6 @@
 import clsx from "clsx";
 import { MainInput } from "components/MainInput";
-import { useFullSize } from "hooks/useFullSize";
 import { solNative } from "lib/SolNative";
-import { languages } from "lib/languages";
 import { observer } from "mobx-react-lite";
 import { type FC, useEffect } from "react";
 import { type StyleProp, Text, View, type ViewStyle } from "react-native";
@@ -24,7 +22,12 @@ export const TranslationWidget: FC<Props> = observer(({ style }) => {
 		};
 	}, []);
 
-	const index = store.ui.selectedIndex;
+	const {
+		selectedIndex,
+		translationFailed,
+		translationLanguages,
+		translationResults,
+	} = store.ui;
 
 	return (
 		<View className="flex-1" style={style}>
@@ -32,66 +35,40 @@ export const TranslationWidget: FC<Props> = observer(({ style }) => {
 				<MainInput placeholder="Translate..." showBackButton />
 			</View>
 
-			{!store.ui.translationResults.length && (
+			{!translationResults.length && (
 				<View className="flex-1 p-3 items-center justify-center">
-					<Text className="text-xs darker-text">Translating...</Text>
+					<Text className="text-xs darker-text">
+						{translationFailed
+							? "Couldn't get a translation from Google Translate. Check your internet connection and press Enter to try again."
+							: "Translating..."}
+					</Text>
 				</View>
 			)}
 
-			{!!store.ui.translationResults.length && (
+			{!!translationResults.length && (
 				<View className="flex-1">
-					<View
-						className={clsx(
-							"flex-1 p-3 m-2 flex-row items rounded overflow-hidden",
-							{
-								highlight: index === 0,
-							},
-						)}
-					>
-						<Text className="flex-1 text" style={{ fontFamily: "Andale Mono" }}>
-							{store.ui.translationResults[0]}
-						</Text>
-						<Text className="absolute bottom-2 right-2 opacity-50">
-							{store.ui.firstTranslationLanguage}
-						</Text>
-					</View>
-
-					<View
-						className={clsx(
-							"flex-1 p-3 m-2 flex-row items rounded overflow-hidden",
-							{
-								highlight: index === 1,
-							},
-						)}
-					>
-						<Text className="flex-1 text" style={{ fontFamily: "Andale Mono" }}>
-							{store.ui.translationResults[1]}
-						</Text>
-						<Text className="absolute bottom-2 right-2 opacity-50">
-							{store.ui.secondTranslationLanguage}
-						</Text>
-					</View>
-
-					{!!store.ui.thirdTranslationLanguage && (
+					{translationResults.map((translation, index) => (
 						<View
+							// biome-ignore lint/suspicious/noArrayIndexKey: two languages can be the same
+							key={index}
 							className={clsx(
 								"flex-1 p-3 m-2 flex-row items rounded overflow-hidden",
 								{
-									highlight: index === 2,
+									highlight: index === selectedIndex,
 								},
 							)}
 						>
 							<Text
-								className="flex-1 text "
+								className="flex-1 text"
 								style={{ fontFamily: "Andale Mono" }}
 							>
-								{store.ui.translationResults[2]}
+								{translation}
 							</Text>
 							<Text className="absolute bottom-2 right-2 opacity-50">
-								{store.ui.thirdTranslationLanguage}
+								{translationLanguages[index]}
 							</Text>
 						</View>
-					)}
+					))}
 				</View>
 			)}
 		</View>

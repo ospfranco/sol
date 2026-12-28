@@ -3,10 +3,15 @@ import { Assets } from "assets";
 import { canReadIcon, keepIcons } from "lib/bookmarkIcons";
 import { evaluateExpression } from "lib/calculator";
 import { now } from "lib/clock";
-import { CONSTANTS } from "lib/constants";
 import { getShortcodeQuery } from "lib/emojiSearch";
 import type { EmojiSkinTone } from "lib/emojiSkinTones";
 import { type Item, ItemType, Widget } from "lib/item";
+import {
+	fillInQuickLink,
+	QUICK_LINK_COLORS,
+	type QuickLinkFields,
+	type QuickLinkForm,
+} from "lib/quickLink";
 import { solNative } from "lib/SolNative";
 import { getWebSearchLabel, type SearchEngine } from "lib/searchEngines";
 import { lastSearches } from "lib/searchHistory";
@@ -18,7 +23,8 @@ import {
 	type SearchEntry,
 } from "lib/searchRanking";
 import { defaultShortcuts, normalizeShortcut } from "lib/shortcuts";
-import { googleTranslate } from "lib/translator";
+import { translate } from "lib/translator";
+import { isWebAddress, toUrl } from "lib/webAddress";
 import {
 	autorun,
 	computed,
@@ -36,6 +42,7 @@ import {
 } from "react-native";
 import RNRestart from "react-native-restart-newarch";
 import type { IRootStore } from "store";
+import { v4 as uuidv4 } from "uuid";
 import { createBaseItems } from "./items";
 import {
 	filesChanged,
@@ -54,6 +61,7 @@ import {
 	parseTimezoneConversion,
 	parseUnitConversion,
 	type TemporaryResult,
+	toSingleLine,
 	traverse,
 } from "./ui.store.helpers";
 
@@ -63,6 +71,8 @@ let onHotkeyListener: EmitterSubscription | undefined;
 let onAppsChangedListener: EmitterSubscription | undefined;
 let appareanceListener: NativeEventSubscription | undefined;
 let restartTimer: number | undefined;
+// Closes the shortcut recorder a moment after a shortcut was recorded.
+let recorderTimer = 0;
 // How long the appearance must stay put before Sol restarts to pick it up.
 const RESTART_AFTER_MS = 1000;
 // The scheme this JS runtime started (and rendered) with.
@@ -77,6 +87,9 @@ export type UIStore = ReturnType<typeof createUIStore>;
 const itemsThatShouldShowWindow = ["emoji_picker"];
 
 export const createUIStore = (root: IRootStore) => {
+	// The number of the last translation asked for: only its answer counts
+	let lastTranslation = 0;
+
 	// Each saved value as JSON, made again only when that value changes.
 	const savedJson = UI_KEYS.map(({ file, keys }) => ({
 		file,
@@ -100,7 +113,7 @@ export const createUIStore = (root: IRootStore) => {
 
 	/**
 	 * Takes over what the files hold: at launch (with defaults for the rest), when the user asks, or
-	 * because they have changed when Sol opens.
+	 * because they have changed when Sol opens or an item's global shortcut is pressed.
 	 */
 	const load = (when: "launch" | "asked" | "changed") => {
 		const isLaunch = when === "launch";
@@ -156,6 +169,11 @@ export const createUIStore = (root: IRootStore) => {
 			),
 		);
 
+	/** Loads edits by hand, before anything here changes. */
+	const loadIfChanged = () => {
+		if (filesChanged()) load("changed");
+	};
+
 	const hydrate = () => {
 		load("launch");
 		store.username = solNative.userName();
@@ -202,9 +220,12 @@ export const createUIStore = (root: IRootStore) => {
 		query: "",
 		selectedIndex: 0,
 		focusedWidget: Widget.SEARCH,
-		editingCustomItem: null as Item | null,
+		// The quick-link form and what is typed in it, until it is saved or closed: also while Sol is
+		// hidden, so an address can be copied elsewhere. Never saved to a file.
+		quickLinkForm: null as QuickLinkForm | null,
 		isLoading: false,
 		translationResults: [] as string[],
+		translationFailed: false,
 		temporaryResult: null as TemporaryResult | null,
 		hasFullDiskAccess: false,
 		bookmarks: [] as Item[],
@@ -277,7 +298,7 @@ export const createUIStore = (root: IRootStore) => {
 				: [];
 
 			const finalResults: Item[] = [
-				...(CONSTANTS.LESS_VALID_URL.test(store.query)
+				...(isWebAddress(store.query)
 					? [
 							{
 								id: "open_url",
@@ -285,11 +306,7 @@ export const createUIStore = (root: IRootStore) => {
 								name: "Open URL",
 								icon: "🌎",
 								callback: () => {
-									if (store.query.startsWith("https://")) {
-										Linking.openURL(store.query);
-									} else {
-										Linking.openURL(`https://${store.query}`);
-									}
+									Linking.openURL(toUrl(store.query));
 								},
 							},
 						]
@@ -307,8 +324,29 @@ export const createUIStore = (root: IRootStore) => {
 		get isMissingAccess(): boolean {
 			return !store.isAccessibilityTrusted;
 		},
+		get translationLanguages(): string[] {
+			return [
+				store.firstTranslationLanguage,
+				store.secondTranslationLanguage,
+				store.thirdTranslationLanguage,
+			].filter((language) => !!language) as string[];
+		},
+		/** Undefined while there is no translation to use: still loading, or failed. */
+		get selectedTranslation(): string | undefined {
+			return store.selectedIndex < store.translationResults.length
+				? store.translationResults[store.selectedIndex]
+				: undefined;
+		},
 		get currentItem(): Item | undefined {
 			return store.searchItems[store.selectedIndex];
+		},
+		/** Undefined on an empty query too: no list shows then, so no row is selected. */
+		get selectedQuickLink(): Item | undefined {
+			const item =
+				store.focusedWidget === Widget.SEARCH && store.query
+					? store.currentItem
+					: undefined;
+			return item?.type === ItemType.CUSTOM ? item : undefined;
 		},
 		// Fork: the row shown when a query has no results. Not in `items` or `searchItems`: those
 		// stay empty, which is what makes Enter search the web (keystroke.store).
@@ -372,9 +410,47 @@ export const createUIStore = (root: IRootStore) => {
 		deleteCustomItem: (itemId: string) => {
 			store.customItems = store.customItems.filter((i) => i.id !== itemId);
 			store.removeShortcut(itemId);
+			if (store.quickLinkForm?.itemId === itemId) store.quickLinkForm = null;
 		},
-		setEditingCustomItem: (item: Item | null) => {
-			store.editingCustomItem = item;
+		/** Opens the form for a new quick link or, given one, to edit it. */
+		openQuickLinkForm: (item?: Item) => {
+			const itemId = item?.id ?? null;
+			// One that is still open for the same link goes on
+			if (store.quickLinkForm?.itemId !== itemId) {
+				store.quickLinkForm = {
+					itemId,
+					name: item?.name ?? "",
+					text: item?.text ?? "",
+					icon: item?.icon || "Apple",
+					color: item?.color || QUICK_LINK_COLORS[store.isDarkMode ? 1 : 0],
+				};
+			}
+			store.focusWidget(Widget.CREATE_ITEM);
+		},
+		fillQuickLinkForm: (fields: Partial<QuickLinkFields>) => {
+			if (store.quickLinkForm) Object.assign(store.quickLinkForm, fields);
+		},
+		closeQuickLinkForm: () => {
+			store.quickLinkForm = null;
+			store.setQuery("");
+			store.focusWidget(Widget.SEARCH);
+		},
+		saveQuickLink: () => {
+			if (!store.quickLinkForm) return;
+			const { itemId, ...fields } = store.quickLinkForm;
+			const edited = store.customItems.find(({ id }) => id === itemId);
+			const link = fillInQuickLink(
+				edited ?? { id: itemId ?? uuidv4(), type: ItemType.CUSTOM },
+				fields,
+			);
+			if (!link) {
+				solNative.showToast("A quick link needs a name and a link", "error");
+				return;
+			}
+
+			if (edited) store.updateCustomItem(link);
+			else store.createCustomItem(link);
+			store.closeQuickLinkForm();
 		},
 		disableItem: (itemId: string) => {
 			if (!store.disabledItemIds.includes(itemId)) {
@@ -392,28 +468,25 @@ export const createUIStore = (root: IRootStore) => {
 			return store.disabledItemIds.includes(itemId);
 		},
 		translateQuery: async () => {
+			const translation = ++lastTranslation;
 			store.isLoading = true;
 			store.translationResults = [];
+			store.translationFailed = false;
 			store.focusedWidget = Widget.TRANSLATION;
 			store.selectedIndex = 0;
 
-			try {
-				const translations = await googleTranslate(
-					store.firstTranslationLanguage,
-					store.secondTranslationLanguage,
-					store.thirdTranslationLanguage,
-					store.query,
-				);
+			const results = await translate(
+				store.query,
+				store.translationLanguages,
+			).catch(() => null);
 
-				runInAction(() => {
-					store.translationResults = translations;
-					store.isLoading = false;
-				});
-			} catch (_) {
-				runInAction(() => {
-					store.isLoading = false;
-				});
-			}
+			// Late: another one was asked for since, or Sol was hidden
+			if (translation !== lastTranslation) return;
+			runInAction(() => {
+				store.translationResults = results ?? [];
+				store.translationFailed = results == null;
+				store.isLoading = false;
+			});
 		},
 		openKeyboardSettings: () => {
 			try {
@@ -428,7 +501,7 @@ export const createUIStore = (root: IRootStore) => {
 		setSecondTranslationLanguage: (l: string) => {
 			store.secondTranslationLanguage = l;
 		},
-		setThirdTranslationLanguage: (l: string) => {
+		setThirdTranslationLanguage: (l: string | null) => {
 			store.thirdTranslationLanguage = l;
 		},
 		setOnboardingStep: (step: OnboardingStep) => {
@@ -451,7 +524,7 @@ export const createUIStore = (root: IRootStore) => {
 			store.focusedWidget = widget;
 		},
 		setQuery: (query: string) => {
-			store.query = query.replace("\n", " ");
+			store.query = toSingleLine(query);
 			store.selectedIndex = 0;
 			store.temporaryResult = null;
 			// Fork: once edited, a recalled query is the user's own text
@@ -566,8 +639,7 @@ export const createUIStore = (root: IRootStore) => {
 			});
 		},
 		onShow: ({ target }: { target?: string }) => {
-			// Edits by hand, before the user can change anything here.
-			if (filesChanged()) load("changed");
+			loadIfChanged();
 			store.getApps();
 			store.isVisible = true;
 			setImmediate(store.readPermissions); // Fork: on every show, also with a target
@@ -601,12 +673,15 @@ export const createUIStore = (root: IRootStore) => {
 		onHide: () => {
 			store.isVisible = false;
 			store.closeConfirm(); // Enter must not answer a question nobody sees
-			store.focusedWidget = Widget.SEARCH;
-			store.editingCustomItem = null;
+			store.focusedWidget = store.quickLinkForm
+				? Widget.CREATE_ITEM
+				: Widget.SEARCH;
 			if (store.temporaryResult == null) {
 				store.setQuery("");
 			}
 			store.selectedIndex = 0;
+			lastTranslation++; // one still on its way no longer counts
+			store.isLoading = false;
 			store.translationResults = [];
 			store.historyPointer = 0;
 			store.recalledQuery = null; // Fork: a kept calculation is left alone
@@ -834,6 +909,7 @@ export const createUIStore = (root: IRootStore) => {
 		},
 
 		onHotKey: async ({ id }: { id: string }) => {
+			loadIfChanged();
 			const item = [
 				...store.apps,
 				...baseItems,
@@ -929,16 +1005,19 @@ export const createUIStore = (root: IRootStore) => {
 			store.getApps();
 		},
 		closeKeyboardRecorder: () => {
+			clearTimeout(recorderTimer);
 			store.showKeyboardRecorder = false;
 			store.keyboardRecorderSelectedItem = null;
 			store.shortcutSearchMode = false;
 		},
 		setShowKeyboardRecorderForItem: (show: boolean, itemId: string) => {
+			clearTimeout(recorderTimer); // it was for the item before
 			store.showKeyboardRecorder = show;
 			store.keyboardRecorderSelectedItem = itemId;
 			store.shortcutSearchMode = false;
 		},
 		startShortcutSearch: () => {
+			clearTimeout(recorderTimer);
 			store.showKeyboardRecorder = true;
 			store.shortcutSearchMode = true;
 			store.keyboardRecorderSelectedItem = null;
@@ -952,11 +1031,12 @@ export const createUIStore = (root: IRootStore) => {
 		},
 		setShortcutFromUI: (shortcut: string[]) => {
 			const normalizedShortcut = normalizeShortcut(shortcut.join("+"));
+			clearTimeout(recorderTimer);
 
 			// Check if we're in shortcut search mode
 			if (store.shortcutSearchMode) {
 				store.shortcutSearchFilter = normalizedShortcut;
-				setTimeout(() => {
+				recorderTimer = setTimeout(() => {
 					runInAction(() => {
 						store.showKeyboardRecorder = false;
 						store.shortcutSearchMode = false;
@@ -965,7 +1045,7 @@ export const createUIStore = (root: IRootStore) => {
 				return;
 			}
 
-			setTimeout(() => {
+			recorderTimer = setTimeout(() => {
 				runInAction(() => {
 					store.showKeyboardRecorder = false;
 				});

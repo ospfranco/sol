@@ -1,6 +1,7 @@
 // What Sol keeps between launches: the settings in config.json, which the user may edit by hand,
 // and what Sol remembers by itself in state.json.
 
+import { v5 as uuidv5 } from "uuid";
 import {
 	type EmojiSkinTone,
 	emojiSkinToneOptions,
@@ -72,6 +73,21 @@ const isItem = (value: unknown): value is Item =>
 	);
 const items = listOf(isItem);
 
+/**
+ * Old quick links, and those added by hand, may have no id. It comes from what is in them, so it is
+ * the same at every load until Sol writes it.
+ */
+function withIds(links?: Item[]) {
+	const ids = new Set(links?.map(({ id }) => id));
+	return links?.map((link) => {
+		if (link.id) return link;
+		let id = uuidv5(JSON.stringify(link), uuidv5.URL);
+		while (ids.has(id)) id = uuidv5(id, uuidv5.URL); // the same link twice
+		ids.add(id);
+		return { ...link, id };
+	});
+}
+
 const setting = <T>(fallback: T, parse: Parser<T>): Saved<T> => ({
 	file: "config.json",
 	fallback,
@@ -115,10 +131,7 @@ const UI_VALUES = {
 	showInAppBrowserBookMarks: setting(true, flag),
 	hasDismissedGettingStarted: setting(false, flag),
 	customItems: setting<Item[]>([], (value, drop) =>
-		// Old ones, and those added by hand, may have no id.
-		items(value, drop)?.map((item) =>
-			item.id ? item : { ...item, id: Math.random().toString() },
-		),
+		withIds(items(value, drop)),
 	),
 	disabledItemIds: setting<string[]>([], listOf(isText)),
 
@@ -237,17 +250,25 @@ function openFile(file: FileName, problems: string[]) {
 	return { text, contents };
 }
 
+const cantWrite = (file: FileName) =>
+	`${file} can't be written, so Sol's changes aren't saved.`;
+
 function write(file: FileName, contents: Contents) {
 	const text = writeJsonFile(file, contents);
-	if (text !== null) lastText.set(file, text);
-	return text !== null;
+	if (text === null) return false;
+	lastText.set(file, text);
+	told.delete(cantWrite(file)); // that's over
+	return true;
 }
 
 /** Whether a file is not as Sol last read or wrote it. */
 export const filesChanged = () =>
 	FILES.some((file) => readText(file) !== lastText.get(file));
 
-/** Sol once kept everything in config.json: what belongs in state.json moves there. */
+/**
+ * Sol once kept everything in config.json: what belongs in state.json moves there. What state.json
+ * has wins; if that drops another value, only after a copy of config.json.
+ */
 function moveOldState(
 	config: Contents | "missing" | "unreadable",
 	state: Contents | "missing" | "unreadable",
@@ -265,7 +286,13 @@ function moveOldState(
 		moved[key] = config[key];
 		delete settings[key];
 	}
-	const all = { ...moved, ...(isRecord(state) ? state : {}) };
+	const newer = isRecord(state) ? state : {};
+	const all = { ...moved, ...newer };
+	const isDropping = old.some(
+		(key) =>
+			key in newer && JSON.stringify(newer[key]) !== JSON.stringify(moved[key]),
+	);
+	if (isDropping && !keepCopy("config.json")) return { config, state: all };
 	if (!write("state.json", all)) return { config, state: all };
 	write("config.json", settings);
 	return { config: settings, state: all };
@@ -275,7 +302,8 @@ function moveOldState(
  * Reads both files. A value that isn't set gets its default, and so does one of the wrong type,
  * after a copy of the file. What a file that isn't there or can't be read would hold comes from
  * `current`; without it, at launch, those are the defaults too. `isAsked`: tell the user about
- * every problem, also those already told. Not asked: Sol opened, which by itself writes nothing.
+ * every problem, also those already told. Not asked: Sol opened, which by itself writes nothing
+ * but such a move.
  */
 export function loadSaved(current?: SavedUI, isAsked = true) {
 	isLoaded = true;
@@ -393,8 +421,8 @@ export function save(file: FileName, json: Partial<Record<Key, string>>) {
 	if (contents !== "unreadable") {
 		const isMissing = contents === "missing";
 		const values: Contents = isMissing ? {} : { ...contents };
-		const changes = isMissing
-			? [...latest].filter(([key]) => VALUES[key].file === file)
+		const { changes, clash } = isMissing
+			? { changes: [...latest].filter(([key]) => VALUES[key].file === file) }
 			: changesFor(file, values, mine, problems);
 		for (const [key, value] of changes) values[key] = JSON.parse(value);
 
@@ -407,23 +435,25 @@ export function save(file: FileName, json: Partial<Record<Key, string>>) {
 				}
 				// It also has what was changed by hand: the next time Sol opens, it loads that.
 				if (!isAsLoaded && !isMissing) lastText.delete(file);
+				if (clash) problems.push(clash);
 			} else {
-				problems.push(
-					`${file} can't be written, so Sol's changes aren't saved.`,
-				);
+				problems.push(cantWrite(file));
 			}
 		}
 	}
 	tell(problems);
 }
 
-/** Which of Sol's values must go into the file, which now holds `values`. */
+/**
+ * Which of Sol's values must go into the file, which now holds `values`, and what to tell once they
+ * are in it.
+ */
 function changesFor(
 	file: FileName,
 	values: Contents,
 	mine: [Key, string][],
 	problems: string[],
-) {
+): { changes: [Key, string][]; clash?: string } {
 	const changes: [Key, string][] = [];
 	const clashes: [Key, string][] = [];
 	for (const [key, value] of mine) {
@@ -436,7 +466,7 @@ function changesFor(
 			clashes.push([key, value]);
 		} // else only the file changed
 	}
-	if (clashes.length === 0) return changes;
+	if (clashes.length === 0) return { changes };
 
 	const names = clashes.map(([key]) => key).join(", ");
 	const copy = keepCopy(file);
@@ -444,10 +474,10 @@ function changesFor(
 		problems.push(
 			`${file} was changed outside Sol and can't be copied, so Sol didn't save ${names}.`,
 		);
-		return changes;
+		return { changes };
 	}
-	problems.push(
-		`${file} was changed outside Sol, and so was ${names} in Sol. Sol's is saved; the file as it was is in ${copy}.`,
-	);
-	return [...changes, ...clashes];
+	return {
+		changes: [...changes, ...clashes],
+		clash: `${file} was changed outside Sol, and so was ${names} in Sol. Sol's is saved; the file as it was is in ${copy}.`,
+	};
 }

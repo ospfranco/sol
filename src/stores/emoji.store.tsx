@@ -1,5 +1,4 @@
 import { solNative } from "lib/SolNative";
-import MiniSearch from "minisearch";
 import { autorun, makeAutoObservable, runInAction, toJS } from "mobx";
 import { Clipboard, Platform } from "react-native";
 import type { IRootStore } from "store";
@@ -11,7 +10,8 @@ import {
 	recordEmojiUse,
 	serializeFrequentlyUsedEmojis,
 } from "../lib/emojiCompatibility";
-import { prepareEmojis, searchEmojis } from "../lib/emojiSearch";
+import { createEmojiIndex } from "../lib/emojiIndex";
+import { searchEmojis } from "../lib/emojiSearch";
 import { applyEmojiSkinTone } from "../lib/emojiSkinTones";
 import { emojis as rawEmojis_ } from "../lib/emojis";
 import { slackShortcodes } from "../lib/slackShortcodes";
@@ -50,18 +50,20 @@ const supportedEmojis = knownEmojis
 	.map((emoji, id) => ({ ...emoji, baseEmoji: emoji.emoji, id }));
 const supportedEmojiChars = new Set(supportedEmojis.map((emoji) => emoji.emoji));
 
-const minisearch = new MiniSearch<Emoji & { id: number }>({
-	fields: ["description", "category", "aliases", "tags"],
-	searchOptions: {
-		prefix: true,
-		fuzzy: 0.2,
-		boost: { description: 2, aliases: 1.5, tags: 1 },
-	},
-});
+const emojiIndex = createEmojiIndex(supportedEmojis);
+// Once Sol has started, the index is built in steps of a few milliseconds, with room for other
+// work in between. By timers: idle callbacks don't fire on macOS, where React Native takes the
+// app to be in the background.
+const BUILD_INDEX_AFTER_MS = 2000;
+const BUILD_INDEX_PAUSE_MS = 50;
+const BUILD_INDEX_STEP = 40;
 
-minisearch.addAll(supportedEmojis);
+function buildIndexInSteps() {
+	if (emojiIndex.buildStep(BUILD_INDEX_STEP)) {
+		setTimeout(buildIndexInSteps, BUILD_INDEX_PAUSE_MS);
+	}
+}
 
-const searchableEmojis = prepareEmojis(supportedEmojis); // Fork
 const shortcodesByEmoji = new Map(
 	supportedEmojis.map(({ emoji, shortcodes }) => [emoji, shortcodes]),
 );
@@ -142,7 +144,7 @@ export const createEmojiStore = (root: IRootStore) => {
 		// Fork: what the query finds by shortcode or keyword, best first (lib/emojiSearch)
 		get matches(): DisplayEmoji[] {
 			const { preferredEmojis } = store;
-			return searchEmojis(searchableEmojis, root.ui.query, {
+			return searchEmojis(emojiIndex.entries(), root.ui.query, {
 				...store.frequentlyUsedEmojis,
 			}).map(({ index, shortcode }) => ({
 				...preferredEmojis[index],
@@ -161,9 +163,9 @@ export const createEmojiStore = (root: IRootStore) => {
 				// Fork: the better matches first, then what only MiniSearch finds (categories, typos)
 				const { matches } = store;
 				const found = new Set(matches.map(({ baseEmoji }) => baseEmoji));
-				const others = minisearch
+				const others = emojiIndex
 					.search(query)
-					.map(({ id }) => preferredEmojis[id])
+					.map((id) => preferredEmojis[id])
 					.filter(({ baseEmoji }) => !found.has(baseEmoji));
 				searchResults = groupEmojis([...matches, ...others]);
 			} else {
@@ -243,6 +245,7 @@ export const createEmojiStore = (root: IRootStore) => {
 
 	hydrate();
 	autorun(persist);
+	setTimeout(buildIndexInSteps, BUILD_INDEX_AFTER_MS);
 
 	return store;
 };

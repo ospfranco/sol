@@ -50,12 +50,15 @@ export const Translate = observer(() => {
 						className="w-40"
 						value={store.ui.thirdTranslationLanguage ?? ""}
 						onValueChange={(v) =>
-							store.ui.setThirdTranslationLanguage(v as string)
+							store.ui.setThirdTranslationLanguage((v as string) || null)
 						}
-						options={Object.values(languages).map((v) => ({
-							label: v.name,
-							value: v.code,
-						}))}
+						options={[
+							{ label: "None", value: "" },
+							...Object.values(languages).map((v) => ({
+								label: v.name,
+								value: v.code,
+							})),
+						]}
 					/>
 				</View>
 			</View>
