@@ -133,8 +133,12 @@
 
   /// Every AppleScript Sol runs (`executeAppleScript`, user scripts, system commands like
   /// sleep or dark mode) goes through `-[NSAppleScript executeAndReturnError:]`; it is
-  /// recorded and succeeds with an empty result.
+  /// recorded and succeeds with an empty result, after `SOL_E2E_APPLESCRIPT_MS` milliseconds on
+  /// the thread that runs it, as a script that waits for another app would.
   enum E2EAppleScript {
+    static let seconds =
+      Double(ProcessInfo.processInfo.environment["SOL_E2E_APPLESCRIPT_MS"] ?? "").map { $0 / 1000 } ?? 0
+
     static func install() {
       E2ESeams.exchange(
         NSAppleScript.self, "executeAndReturnError:",
@@ -147,6 +151,7 @@
       _ errorInfo: AutoreleasingUnsafeMutablePointer<NSDictionary?>?
     ) -> NSAppleEventDescriptor {
       E2E.record("appleScript", ["source": source ?? ""])
+      if E2EAppleScript.seconds > 0 { Thread.sleep(forTimeInterval: E2EAppleScript.seconds) }
       return NSAppleEventDescriptor.null()
     }
   }
