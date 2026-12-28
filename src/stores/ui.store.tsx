@@ -7,6 +7,7 @@ import { CONSTANTS } from "lib/constants";
 import { getShortcodeQuery } from "lib/emojiSearch";
 import type { EmojiSkinTone } from "lib/emojiSkinTones";
 import { normalizeEmojiSkinTone } from "lib/emojiSkinTones";
+import { type Item, ItemType, Widget } from "lib/item";
 import { withoutRemovedCommands } from "lib/removedCommands";
 import { solNative } from "lib/SolNative";
 import { getWebSearchLabel, type SearchEngine } from "lib/searchEngines";
@@ -71,27 +72,6 @@ const RESTART_AFTER_MS = 1000;
 // The scheme this JS runtime started (and rendered) with.
 const startedDark = Appearance.getColorScheme() === "dark";
 let configDisposer: IReactionDisposer | undefined;
-
-export enum Widget {
-	ONBOARDING = "ONBOARDING",
-	SEARCH = "SEARCH",
-	TRANSLATION = "TRANSLATION",
-	SETTINGS = "SETTINGS",
-	CREATE_ITEM = "CREATE_ITEM",
-	GOOGLE_MAP = "GOOGLE_MAP",
-	EMOJIS = "EMOJIS",
-}
-
-export enum ItemType {
-	APPLICATION = "APPLICATION",
-	CONFIGURATION = "CONFIGURATION",
-	CUSTOM = "CUSTOM",
-	USER_SCRIPT = "USER_SCRIPT",
-	TEMPORARY_RESULT = "TEMPORARY_RESULT",
-	BOOKMARK = "BOOKMARK",
-	PREFERENCE_PANE = "PREFERENCE_PANE",
-	EMOJI = "EMOJI", // Fork
-}
 
 // Fork: the home directory from native, not /Users/<name> (a fixture's in the E2E build).
 const home = solNative.homeDirectory;

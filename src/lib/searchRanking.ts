@@ -4,6 +4,8 @@
 // Strong matches (exact, prefix, word start, initials) come before loose ones (letters in
 // order). Within each group: frecency, then the kind of match, then the alphabet.
 
+import type { Item } from "./item";
+
 export type SearchableItem = Pick<
 	Item,
 	"id" | "name" | "localizedName" | "alias"

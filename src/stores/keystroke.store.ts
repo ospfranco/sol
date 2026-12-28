@@ -1,11 +1,13 @@
-import { getSearchUrl } from "lib/searchEngines";
+import { ItemType, Widget } from "lib/item";
+import {
+	getSearchUrl,
+	isValidCustomSearchEngineUrl,
+} from "lib/searchEngines";
 import { solNative } from "lib/SolNative";
 import { makeAutoObservable } from "mobx";
 import { Clipboard, type EmitterSubscription, Linking } from "react-native";
 import type { IRootStore } from "store";
-import { isValidCustomSearchEngineUrl } from "widgets/settings/general";
 import { EMOJI_ROW_SIZE } from "./emoji.store";
-import { ItemType, Widget } from "./ui.store";
 import { formatTemporaryResultForClipboard } from "./ui.store.helpers";
 
 let keyDownListener: EmitterSubscription | undefined;

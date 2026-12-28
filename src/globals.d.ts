@@ -89,32 +89,6 @@ interface ITrackingProject {
 	periods: IPeriod[];
 }
 
-type Item = {
-	id: string;
-	icon?: string;
-	iconImage?: any;
-	faviconFallback?: any;
-	favicon?: string | null; // Fork: a data URI; null: the browser has none, undefined: not read yet
-	iconFolder?: string; // Fork: where the browser of a bookmark keeps its icons
-	iconFailedAt?: number; // Fork: when these could not be read
-	IconComponent?: FC<any>;
-	color?: string;
-	url?: string;
-	preventClose?: boolean;
-	type: ItemType;
-	name: string;
-	localizedName?: string;
-	alias?: string;
-	subName?: string;
-	callback?: () => void;
-	metaCallback?: () => void;
-	isApplescript?: boolean;
-	text?: string;
-	isFavorite?: boolean; // injected in UI array
-	isRunning?: boolean; // only apps have this
-	bookmarkFolder?: null | string; // only bookmarks have this
-};
-
 type OnboardingStep =
 	| "v1_start"
 	| "v1_shortcut"
