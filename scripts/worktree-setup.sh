@@ -17,7 +17,7 @@ bun install --frozen-lockfile >/dev/null
 echo "bun install: ok"
 
 (cd macos && pod install >/dev/null)
-# brew's CocoaPods may rewrite the COCOAPODS line: keep upstream's lock, sync the manifest.
+# Another CocoaPods version rewrites the COCOAPODS line: keep the committed lock, sync the manifest.
 if ! git diff --quiet -- macos/Podfile.lock; then
   git checkout -- macos/Podfile.lock
 fi

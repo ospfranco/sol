@@ -20,8 +20,9 @@ rough edges.
 ## Build and run
 
 One time: `./scripts/setup.sh`, then `bun install` and `cd macos && LANG=en_US.UTF-8 pod install`
-(CocoaPods fails under a non-UTF-8 locale). If pod install bumps the `COCOAPODS:` line in
-`Podfile.lock`, keep upstream's line and run `cp macos/Podfile.lock macos/Pods/Manifest.lock`.
+(CocoaPods fails under a non-UTF-8 locale). It leaves `Podfile.lock` and `project.pbxproj` as they
+are; if another CocoaPods version changes only the `COCOAPODS:` line in `Podfile.lock`, put the line
+back and run `cp macos/Podfile.lock macos/Pods/Manifest.lock`.
 
 - **Dev:** `bun start` (Metro) and `bun macos`, or build the `debug` scheme in Xcode
   (`macos/sol.xcworkspace`). The debug app is `sol-debug` (`com.ospfranco.sol.debug`).

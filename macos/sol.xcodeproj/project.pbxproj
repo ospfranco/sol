@@ -9,11 +9,9 @@
 /* Begin PBXBuildFile section */
 		3919C725599C8DA45324A5C6 /* libPods-macOS.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 1194CEEB2780EBB1CE91CBEB /* libPods-macOS.a */; };
 		4063E3EEE796D6A93FFD4395 /* E2E.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5083ED3FD21D4184A8069E5C /* E2E.swift */; };
-		875D6B89A4531E9094E60A6D /* E2ESeams.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0593ADAAD760AA641C82672C /* E2ESeams.swift */; };
-		537F61E464F18C74F038C682 /* E2ECoverage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A6DB46DC97B527170AB7647 /* E2ECoverage.swift */; };
 		514201522437B4B40078DB4F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 514201512437B4B40078DB4F /* Assets.xcassets */; };
 		514201552437B4B40078DB4F /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 514201532437B4B40078DB4F /* Main.storyboard */; };
-		F09C0DE2309A000000000002 /* BrowserIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = F09C0DE1309A000000000001 /* BrowserIcons.swift */; };
+		537F61E464F18C74F038C682 /* E2ECoverage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A6DB46DC97B527170AB7647 /* E2ECoverage.swift */; };
 		7008230D296A9D5800E8978A /* BookmarkHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7008230C296A9D5800E8978A /* BookmarkHelper.swift */; };
 		700A18D8279DBBE40096C830 /* ApplicationSearcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 700A18D7279DBBE40096C830 /* ApplicationSearcher.swift */; };
 		700A18DA279DC17F0096C830 /* FileIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 700A18D9279DC17F0096C830 /* FileIcon.swift */; };
@@ -56,24 +54,25 @@
 		70E15D0A293290E9007FFE5F /* JSIUtils.mm in Sources */ = {isa = PBXBuildFile; fileRef = 70E15D09293290E9007FFE5F /* JSIUtils.mm */; };
 		70E80B61294C71520094F1B5 /* NSImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70E80B60294C71520094F1B5 /* NSImage.swift */; };
 		70EA99EA2794967E008E54FD /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70EA99E92794967E008E54FD /* AppDelegate.swift */; };
+		875D6B89A4531E9094E60A6D /* E2ESeams.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0593ADAAD760AA641C82672C /* E2ESeams.swift */; };
 		AA45E5A772F1EC270ADCC02C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 8893925B66AC7320A4EB378E /* PrivacyInfo.xcprivacy */; };
+		F09C0DE2309A000000000002 /* BrowserIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = F09C0DE1309A000000000001 /* BrowserIcons.swift */; };
 		F5DF38DBEEAA8FF8CDF4E5C3 /* E2EBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B64C3AFD372DE916C263887 /* E2EBridge.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		0593ADAAD760AA641C82672C /* E2ESeams.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = E2ESeams.swift; sourceTree = "<group>"; };
 		1194CEEB2780EBB1CE91CBEB /* libPods-macOS.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-macOS.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		1A6DB46DC97B527170AB7647 /* E2ECoverage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = E2ECoverage.swift; sourceTree = "<group>"; };
 		1B64C3AFD372DE916C263887 /* E2EBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = E2EBridge.swift; sourceTree = "<group>"; };
 		40146ED57281CB0A2F3B4D6E /* Pods-macOS.e2e.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-macOS.e2e.xcconfig"; path = "Target Support Files/Pods-macOS/Pods-macOS.e2e.xcconfig"; sourceTree = "<group>"; };
 		434AA4134E3E6A10DF347D75 /* Pods-macOS.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-macOS.debug.xcconfig"; path = "Target Support Files/Pods-macOS/Pods-macOS.debug.xcconfig"; sourceTree = "<group>"; };
 		5083ED3FD21D4184A8069E5C /* E2E.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = E2E.swift; sourceTree = "<group>"; };
-		0593ADAAD760AA641C82672C /* E2ESeams.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = E2ESeams.swift; sourceTree = "<group>"; };
-		1A6DB46DC97B527170AB7647 /* E2ECoverage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = E2ECoverage.swift; sourceTree = "<group>"; };
 		514201492437B4B30078DB4F /* sol-debug.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "sol-debug.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		514201512437B4B40078DB4F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		514201542437B4B40078DB4F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		514201562437B4B40078DB4F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		514201592437B4B40078DB4F /* sol.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = sol.entitlements; sourceTree = "<group>"; };
-		F09C0DE1309A000000000001 /* BrowserIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserIcons.swift; sourceTree = "<group>"; };
 		7008230C296A9D5800E8978A /* BookmarkHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookmarkHelper.swift; sourceTree = "<group>"; };
 		700A18D7279DBBE40096C830 /* ApplicationSearcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationSearcher.swift; sourceTree = "<group>"; };
 		700A18D9279DC17F0096C830 /* FileIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileIcon.swift; sourceTree = "<group>"; };
@@ -123,6 +122,7 @@
 		70EA99E92794967E008E54FD /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		8893925B66AC7320A4EB378E /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		95E8C102E7DEC7DFB286A43C /* Pods-macOS.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-macOS.release.xcconfig"; path = "Target Support Files/Pods-macOS/Pods-macOS.release.xcconfig"; sourceTree = "<group>"; };
+		F09C0DE1309A000000000001 /* BrowserIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserIcons.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -598,7 +598,6 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = NO;
 				DEVELOPMENT_TEAM = 2A87TSD535;
-				SENTRY_DISABLE_AUTO_UPLOAD = true;
 				ENABLE_HARDENED_RUNTIME = YES;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = "i386 arm64";
 				INFOPLIST_FILE = "sol-macos/Info.plist";
@@ -618,6 +617,7 @@
 				PRODUCT_NAME = "sol-debug";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = macosx;
+				SENTRY_DISABLE_AUTO_UPLOAD = true;
 				SWIFT_ACTIVE_COMPILATION_SETTINGS = DEBUG;
 				SWIFT_OBJC_BRIDGING_HEADER = "sol-macOS/sol-macOS-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -640,7 +640,6 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = NO;
 				DEVELOPMENT_TEAM = 2A87TSD535;
-				SENTRY_DISABLE_AUTO_UPLOAD = true;
 				ENABLE_HARDENED_RUNTIME = YES;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = "i386 arm64";
 				INFOPLIST_FILE = "sol-macos/Info.plist";
@@ -659,6 +658,7 @@
 				PRODUCT_NAME = sol;
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = macosx;
+				SENTRY_DISABLE_AUTO_UPLOAD = true;
 				SWIFT_ACTIVE_COMPILATION_SETTINGS = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "sol-macOS/sol-macOS-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
