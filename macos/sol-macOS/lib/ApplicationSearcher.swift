@@ -26,8 +26,8 @@ struct Application {
   /// What the last scan found. Only used on `queue`.
   private var lastScan: Scan?
 
-  /// How long after an app was installed or renamed its display name is asked again: Spotlight gives
-  /// the untranslated one until it has indexed the app.
+  /// How long after an app was installed, renamed or updated its display name is asked again:
+  /// Spotlight gives the untranslated or the old one until it has indexed the app.
   private static let indexingTime: TimeInterval = 60 * 60
 
   var fixedUrls: [URL] = [
@@ -101,9 +101,12 @@ struct Application {
     return scan.sortedApplications
   }
 
+  /// Installed, renamed or updated a short while ago; an update can leave the app's folder as it was.
   private func isNew(_ application: Application) -> Bool {
-    guard let file = Scan.look(at: application.url.path) else { return false }
-    return Date().timeIntervalSince1970 - TimeInterval(file.st_ctimespec.tv_sec) < Self.indexingTime
+    let now = Date().timeIntervalSince1970
+    return [application.url, application.url.appendingPathComponent("Contents/Info.plist")]
+      .compactMap { Scan.look(at: $0.path) }
+      .contains { now - TimeInterval($0.st_ctimespec.tv_sec) < Self.indexingTime }
   }
 
   private func displayName(of url: URL) -> String {
