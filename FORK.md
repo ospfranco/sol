@@ -89,7 +89,7 @@ Kept small, so upstream merges stay easy:
   - bookmark icons come from the files of the browsers (`BrowserIcons.swift`), a generic one
     otherwise, never from the network;
   - the search history keeps the last 500 searches, and a longer saved one is cut when it loads;
-  - the LaunchAtLogin package is pinned to one commit instead of following a branch.
+  - launch at login goes through macOS' own `SMAppService`, not a package and its helper app.
 - **Small fixes the tests needed**, useful in every build: time comes from `src/lib/clock.ts`;
   the home directory comes from native instead of `/Users/<name>` (bookmarks,
   preference panes); the scripts settings page shows the real scripts folder.

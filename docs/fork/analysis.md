@@ -26,7 +26,7 @@ index.js -> src/app.tsx -> StoreProvider(root) -> containers/root.container.tsx 
 ```
 
 - **RN setup.** react-native-macos 0.81.7 with Fabric on (`macos/Podfile` `fabric_enabled => true`, Info.plist `RCTNewArchEnabled`), but **bridgeless is off** (`AppDelegate.swift` `bridgelessEnabled() -> false`). The JSI install relies on the old `RCTCxxBridge` (`SolNative.mm:12-27`). Hermes is on. Two local patches: `patches/react-native-macos@0.81.7.patch` (TextInput, Appearance, AnimatedScrollView) and `patches/react-native-restart-newarch@1.0.85.patch`, applied by bun's `patchedDependencies` (`package.json`).
-- **App boot (native).** `AppDelegate.applicationDidFinishLaunching` (`AppDelegate.swift`) starts React Native with an `RCTReactNativeFactory` (no window of its own), creates the RN root view, puts it inside the custom `Panel` via `PanelManager.shared.setRootView`, and shows the panel. Sparkle's `SPUStandardUpdaterController` is created in `init()` with `startingUpdater: false`, so it never looks for updates. The app is `LSUIElement` (no Dock icon).
+- **App boot (native).** `AppDelegate.applicationDidFinishLaunching` (`AppDelegate.swift`) starts React Native with an `RCTReactNativeFactory` (no window of its own), creates the RN root view, puts it inside the custom `Panel` via `PanelManager.shared.setRootView`, and shows the panel. The app is `LSUIElement` (no Dock icon).
 - **App boot (JS).** `index.js` registers `App` (`src/app.tsx`). `src/config.ts` is imported for its side effects (which LogBox warnings to leave out). `src/store.ts:29-49` builds the root store eagerly at import time (`export const root = createRootStore()`). Each store sets up its own native listeners in its factory.
 
 ### 1.2 JS <-> native channels
@@ -110,7 +110,7 @@ There is no router. `ui.focusedWidget` (enum `Widget`, `ui.store.tsx:70-83`) sel
 | System commands: Sleep, Restart, Shut Down (confirm), Lock, AirDrop, Empty Trash, toggle dark mode | `items.tsx`, `DarkMode.swift` |
 | "Paste as JSON" | `items.tsx:617-679` |
 | Wi-Fi password copy/reveal (QR toast; needs Location permission) | `items.tsx:712-752`, `JSIBindings.mm:96-150`, `QRGenerator.swift` |
-| Launch at login | `LaunchAtLogin` SPM (Legacy), `SolNative.swift:203-207` |
+| Launch at login | `SMAppService.mainApp`, `SolNative.swift` `setLaunchAtLogin` |
 | Onboarding (choose Opt/Ctrl/Cmd+Space) and permissions bar (the fork: one bar for all needed access, `ui.isMissingAccess`, which opens Settings → Access) | `widgets/onboarding.widget.tsx`, `components/PermissionsBar.tsx`, `settings/access.tsx` |
 | Quit (command, ⌘Q) and restart Sol (fork) | `items.tsx`, `Main.storyboard`, `SolNative.swift` (`quit`, `relaunch`) |
 | Toasts | `ToastManager.swift`, `ToastView.swift` |
@@ -158,7 +158,7 @@ Add a parser in `ui.store.helpers.ts` returning a `TemporaryResult` (see `create
 - **Async method** (simplest): add `@objc func foo(...)` in `SolNative.swift`, export it with `RCT_EXTERN_METHOD(foo : ...)` in `SolNative.mm`, declare and assign it in `src/lib/SolNative.ts` (both the field and the constructor assignment). Use `DispatchQueue.main.async` for UI/AX work.
 - **Sync or high-frequency method**: add a `HOSTFN("foo", [...])` in `JSIBindings.mm` (the macro is in `SolMacros.h`), register it with `module.setProperty(rt, "foo", ...)` (around line 785), type it in `src/globals.d.ts` `__SolProxy`, and wire it in `SolNative.ts`. For async work use `makePromise(rt, callInvoker, ...)` as in `getApplications` (`JSIBindings.mm`). Swift classes must be `@objc` to be visible through `sol-Swift.h` / `sol_debug-Swift.h` (`JSIBindings.mm:13-17`).
 - **New event**: add a method to `SolEmitter.swift`, add the name to `supportedEvents` (`SolNative.swift:47-60`), and `solNative.addListener("name", ...)` in a store (remove it in `cleanUp`).
-- **New pod or SPM dependency**: `macos/Podfile` then `bun pods`. LaunchAtLogin comes from SPM in the pbxproj.
+- **New pod or SPM dependency**: `macos/Podfile` then `bun pods`.
 - **New entitlement or usage string**: `macos/sol-macOS/sol-macOS.entitlements` (the one actually used by both configs, pbxproj lines 674/714) and `Info.plist`. `sol.entitlements` is unused.
 
 ### 3.7 New user script (no code change)
@@ -175,7 +175,7 @@ Drop `foo.sh` or `foo.applescript` into `~/.config/sol/scripts/` with `# name: F
 | User config (portable: languages, global shortcut, showWindowOn, launchAtLogin, searchEngine, emojiSkinTone, customSearchUrl, shortcuts, bookmarks toggle, customItems, disabledItemIds, ...) | `~/.config/sol/config.json` | `src/stores/config.ts:6-28,68-70`, `persisted-config.ts:146-166` |
 | Runtime state: frequencies, selectionTimestamps, openingTimestamps (the last 10 openings per item, fork spec 4), history (the last 500 searches in the fork), onboardingStep, cached apps list, plus the sub-object `emoji` (frequently used) | `~/.config/sol/state.json` | `config.ts:30-38,72-74`, `persisted-config.ts:181-188` |
 | User scripts | `~/.config/sol/scripts/` | `config.ts:4`, `scripts.store.tsx` |
-| Launch at login | LaunchAtLogin-Legacy helper (SMLoginItem) | `SolNative.swift:203-207` |
+| Launch at login | macOS (`SMAppService.mainApp`, keyed by bundle id) | `SolNative.swift` `setLaunchAtLogin` |
 | TCC permissions (Accessibility, Location, Full Disk Access, Automation) | keyed by bundle id: `com.ospfranco.sol` (release) / `com.ospfranco.sol.debug` (debug) | pbxproj lines 696, 735 |
 
 Notes:
@@ -192,7 +192,7 @@ Notes:
 - `mise.toml`: `bun = "latest"`, `ruby = "3.3"`, plus a `postinstall` hook running `bun install && gem install bundler && bundle install && bun pods` (needs `mise settings experimental=true`; README says `mise plugin add cocoapods`).
 - `Gemfile`: `fastlane`, `cocoapods` (unpinned in the Gemfile; `Gemfile.lock` pins them).
 - Xcode with a macOS 14 deployment target (`MACOSX_DEPLOYMENT_TARGET = 14.0` for the app target; the project-level 10.15 is overridden). Swift 5.
-- Pods (`macos/Podfile`): RN macOS, `HotKey` (0.2.1). SPM: `LaunchAtLogin-Legacy` pinned to one commit in the fork (upstream follows its branch `main`).
+- Pods (`macos/Podfile`): RN macOS, `HotKey` (0.2.1).
 
 ### 5.2 Scripts (`package.json`)
 - `bun start`: Metro.
@@ -211,7 +211,7 @@ Notes:
 - `CODE_SIGN_STYLE = Automatic`, `CODE_SIGN_IDENTITY = Apple Development`, `ENABLE_HARDENED_RUNTIME = YES`, `CODE_SIGN_ENTITLEMENTS = sol-macOS/sol-macOS.entitlements`. Upstream `DEVELOPMENT_TEAM = 24CMR7378R` (Oscar Franco). The fork uses its own team id.
 - Entitlements used (`sol-macOS.entitlements`): apple-events automation and location (the fork took out the ones that only count in a sandbox). **Not sandboxed** (no app-sandbox key), which is required for AX, reading browser bookmark files, etc.
 - Version: `CFBundleShortVersionString 2.1.365`, `CFBundleVersion 574` hard-coded in `Info.plist` (pbxproj `MARKETING_VERSION 1.1.0` is unused).
-- Build phases: the JS bundle step, the LaunchAtLogin helper copy, and Metro packager start.
+- Build phases: the JS bundle step and Metro packager start.
 
 ### 5.4 Everything tied to the original author
 - Bundle ids `com.ospfranco.sol(.debug)` (pbxproj 696, 735; `fastlane/Appfile:1`; `package.json` `permissions:reset`).

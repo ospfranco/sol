@@ -28,7 +28,6 @@
 		7042A22A2815C06B00874743 /* NSColor.extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7042A2292815C06B00874743 /* NSColor.extension.swift */; };
 		7047E80827D4DAEB00582E1B /* Sequence.extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7047E80727D4DAEB00582E1B /* Sequence.extension.swift */; };
 		7062E8332EA53319008A9B69 /* FolderWatcherJSI.mm in Sources */ = {isa = PBXBuildFile; fileRef = 7062E8322EA53311008A9B69 /* FolderWatcherJSI.mm */; };
-		7065EBBF2CDB8C2B008C0A74 /* LaunchAtLogin in Frameworks */ = {isa = PBXBuildFile; productRef = 7065EBBE2CDB8C2B008C0A74 /* LaunchAtLogin */; };
 		706ABFAB2E059FC2000C0F30 /* KeyboardShortcutRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 706ABFAA2E059FC2000C0F30 /* KeyboardShortcutRecorder.swift */; };
 		706ABFAE2E059FCF000C0F30 /* KeyboardShortcutRecorderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 706ABFAD2E059FCF000C0F30 /* KeyboardShortcutRecorderView.swift */; };
 		706ABFAF2E059FCF000C0F30 /* KeyboardShortcutRecorderView.m in Sources */ = {isa = PBXBuildFile; fileRef = 706ABFAC2E059FCF000C0F30 /* KeyboardShortcutRecorderView.m */; };
@@ -132,7 +131,6 @@
 			files = (
 				706D6D572B3894E200941026 /* CoreLocation.framework in Frameworks */,
 				706D6D532B388C1700941026 /* CoreWLAN.framework in Frameworks */,
-				7065EBBF2CDB8C2B008C0A74 /* LaunchAtLogin in Frameworks */,
 				3919C725599C8DA45324A5C6 /* libPods-macOS.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -304,7 +302,6 @@
 				514201452437B4B30078DB4F /* Sources */,
 				514201462437B4B30078DB4F /* Frameworks */,
 				514201472437B4B30078DB4F /* Resources */,
-				706CD89E27EAF41D00EC5F35 /* Copy “Launch at Login Helper” */,
 				381D8A6E24576A4E00465D17 /* Bundle React Native code and images */,
 				EB2AEAA133CC364FEFDF3BFD /* [CP] Embed Pods Frameworks */,
 				9ACD38329CAF517BAD27034C /* [CP] Copy Pods Resources */,
@@ -314,9 +311,6 @@
 			dependencies = (
 			);
 			name = macOS;
-			packageProductDependencies = (
-				7065EBBE2CDB8C2B008C0A74 /* LaunchAtLogin */,
-			);
 			productName = sol;
 			productReference = 514201492437B4B30078DB4F /* sol-debug.app */;
 			productType = "com.apple.product-type.application";
@@ -344,9 +338,6 @@
 				Base,
 			);
 			mainGroup = 83CBB9F61A601CBA00E9B192;
-			packageReferences = (
-				7065EBBD2CDB8C2B008C0A74 /* XCRemoteSwiftPackageReference "LaunchAtLogin-Legacy" */,
-			);
 			productRefGroup = 83CBBA001A601CBA00E9B192 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -430,25 +421,6 @@
 			shellPath = /bin/sh;
 			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
 			showEnvVarsInLog = 0;
-		};
-		706CD89E27EAF41D00EC5F35 /* Copy “Launch at Login Helper” */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Copy “Launch at Login Helper”";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${BUILT_PRODUCTS_DIR}/LaunchAtLogin_LaunchAtLogin.bundle/Contents/Resources/copy-helper-swiftpm.sh\"\n";
 		};
 		9ACD38329CAF517BAD27034C /* [CP] Copy Pods Resources */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -915,25 +887,6 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
-
-/* Begin XCRemoteSwiftPackageReference section */
-		7065EBBD2CDB8C2B008C0A74 /* XCRemoteSwiftPackageReference "LaunchAtLogin-Legacy" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/sindresorhus/LaunchAtLogin-Legacy";
-			requirement = {
-				kind = revision;
-				revision = 9a894d799269cb591037f9f9cb0961510d4dca81;
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
-
-/* Begin XCSwiftPackageProductDependency section */
-		7065EBBE2CDB8C2B008C0A74 /* LaunchAtLogin */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 7065EBBD2CDB8C2B008C0A74 /* XCRemoteSwiftPackageReference "LaunchAtLogin-Legacy" */;
-			productName = LaunchAtLogin;
-		};
-/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 83CBB9F71A601CBA00E9B192 /* Project object */;
 }
