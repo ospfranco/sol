@@ -24,7 +24,7 @@ import {
 	normalizeShortcut,
 	normalizeShortcutMap,
 } from "lib/shortcuts";
-import { googleTranslate } from "lib/translator";
+import { translate } from "lib/translator";
 import { isWebAddress, toUrl } from "lib/webAddress";
 import {
 	autorun,
@@ -104,6 +104,8 @@ const itemsThatShouldShowWindow = ["emoji_picker"];
 export const createUIStore = (root: IRootStore) => {
 	// Guards against spurious writes during hydrate/reload
 	let isHydrating = false;
+	// The number of the last translation asked for: only its answer counts
+	let lastTranslation = 0;
 
 	const getPersistedUISnapshot = () => {
 		const snapshot: Record<string, any> = {};
@@ -304,6 +306,7 @@ export const createUIStore = (root: IRootStore) => {
 		apps: [] as Item[],
 		isLoading: false,
 		translationResults: [] as string[],
+		translationFailed: false,
 		frequencies: {} as Record<string, number>,
 		selectionTimestamps: {} as Record<string, number>,
 		openingTimestamps: {} as Record<string, number[]>, // Fork: the last 10 per item
@@ -413,6 +416,19 @@ export const createUIStore = (root: IRootStore) => {
 		get isMissingAccess(): boolean {
 			return !store.isAccessibilityTrusted;
 		},
+		get translationLanguages(): string[] {
+			return [
+				store.firstTranslationLanguage,
+				store.secondTranslationLanguage,
+				store.thirdTranslationLanguage,
+			].filter((language) => language != null);
+		},
+		/** Undefined while there is no translation to use: still loading, or failed. */
+		get selectedTranslation(): string | undefined {
+			return store.selectedIndex < store.translationResults.length
+				? store.translationResults[store.selectedIndex]
+				: undefined;
+		},
 		get currentItem(): Item | undefined {
 			return store.searchItems[store.selectedIndex];
 		},
@@ -499,28 +515,25 @@ export const createUIStore = (root: IRootStore) => {
 			return store.disabledItemIds.includes(itemId);
 		},
 		translateQuery: async () => {
+			const translation = ++lastTranslation;
 			store.isLoading = true;
 			store.translationResults = [];
+			store.translationFailed = false;
 			store.focusedWidget = Widget.TRANSLATION;
 			store.selectedIndex = 0;
 
-			try {
-				const translations = await googleTranslate(
-					store.firstTranslationLanguage,
-					store.secondTranslationLanguage,
-					store.thirdTranslationLanguage,
-					store.query,
-				);
+			const results = await translate(
+				store.query,
+				store.translationLanguages,
+			).catch(() => null);
 
-				runInAction(() => {
-					store.translationResults = translations;
-					store.isLoading = false;
-				});
-			} catch (_) {
-				runInAction(() => {
-					store.isLoading = false;
-				});
-			}
+			// Late: another one was asked for since, or Sol was hidden
+			if (translation !== lastTranslation) return;
+			runInAction(() => {
+				store.translationResults = results ?? [];
+				store.translationFailed = results == null;
+				store.isLoading = false;
+			});
 		},
 		openKeyboardSettings: () => {
 			try {
@@ -711,6 +724,8 @@ export const createUIStore = (root: IRootStore) => {
 				store.setQuery("");
 			}
 			store.selectedIndex = 0;
+			lastTranslation++; // one still on its way no longer counts
+			store.isLoading = false;
 			store.translationResults = [];
 			store.historyPointer = 0;
 			store.recalledQuery = null; // Fork: a kept calculation is left alone
