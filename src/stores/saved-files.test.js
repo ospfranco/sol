@@ -1071,6 +1071,7 @@ describe("shortcuts of quick links that are deleted", () => {
 		"chrome:0a000000-0000-4000-8000-000000000001": "command+5",
 		Docs_chrome_3: "command+6",
 		"my-wiki": "command+7",
+		0.7234501928374651: "command+0", // as Sol once made them for quick links
 		"meetings-standup": "command+8", // reads as a time, but not one Sol made ids at
 	};
 	const config = (values) =>

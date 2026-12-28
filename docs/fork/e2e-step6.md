@@ -7,13 +7,14 @@ session.
 
 ## Result
 
-- **Sabotage set** (`e2e/sabotage/*.patch`, 11 patches): each breaks one critical behaviour
-  in a few lines. **9 of 11 turn the suite red; 2 are known survivors** (below), races that
+- **Sabotage set** (`e2e/sabotage/*.patch`, 11 patches then, 15 on 2026-12-28): each breaks one
+  critical behaviour in a few lines. **9 of those 11 turned the suite red; 2 were known survivors**
+  (below), races that
   no black-box test can catch deterministically: `loadingbar-js-driver` (a rare crash) and
   `reset-skips-index-wait` (a search can't get ahead of the indexing). The runner marks them
   as such and reports them on every run. (Spec 6 has since removed `reset-skips-index-wait` and
-  `clipboard-history-not-recorded` with their features; `loadingbar-js-driver` is the only known
-  survivor left.)
+  `clipboard-history-not-recorded` with their features, and `loadingbar-js-driver` went on
+  2026-12-28: no known survivor is left.)
 - **Runner** (`scripts/sabotage.sh`): builds the unpatched app and requires a green suite,
   then for each patch applies it, builds, runs the suite the way the gate does
   (`scripts/e2e-run.sh`: random order, quarantined tests apart and non-gating, acceptance

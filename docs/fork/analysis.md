@@ -56,7 +56,7 @@ All key logic lives in one large switch in `src/stores/keystroke.store.ts` (862 
 
 | Store | File | Owns |
 |---|---|---|
-| `ui` | `ui.store.tsx` (837 lines) | `focusedWidget`, `query`, `selectedIndex`, apps, custom items, translation results, temporary results (calculator, units, timezones, IP), all settings, frequencies and selection timestamps (ranking), query history, confirm dialog, persistence to config.json/state.json, appearance-change restart. |
+| `ui` | `ui.store.tsx` | `focusedWidget`, `query`, `selectedIndex`, apps, custom items, translation results, temporary results (calculator, units, timezones, IP), all settings, frequencies and selection timestamps (ranking), query history, confirm dialog, persistence to config.json/state.json, appearance-change restart. |
 | `keystroke` | `keystroke.store.ts` (862) | Global key dispatch (see 1.3), Enter actions per widget, modifier state. |
 | `emoji` | `emoji.store.tsx` (187) | Emoji catalog (`lib/emojis.ts`, 17.6k lines) + symbols, macOS-version filtering, skin tone, frequently used, 7-column grid. Search by Slack shortcode and keyword (`lib/emojiSearch.ts`, fork spec 5), and what Enter does with an emoji (paste, or copy with ⌘ or ⌥), for the picker and the main search. |
 | `scripts` | `scripts.store.tsx` (77) | Loads `~/.config/sol/scripts/*.sh|*.applescript` with `# name:` / `# icon:` metadata, again on every `scriptsChanged` event. |
@@ -231,7 +231,7 @@ Notes:
   - Best candidates for new tests: `ui.store.helpers.ts` (pure), `lib/shortcuts.tsx` normalization, `persisted-config.ts` (with a mocked `solNative`).
 - **TypeScript:** extends `@react-native/typescript-config` (`strict: true`). `paths: {"*": ["./src/*"]}` plus babel `module-resolver` give bare imports (`import {useStore} from 'store'`). Liberal use of `any` (biome `noExplicitAny` is off).
 - **Lint/format:** `biome.json` (only 2 rule tweaks) **and** `.prettierrc` (no semicolons, single quotes) coexist. Files are mixed: older ones in prettier style (`root.container.tsx`, `shortcuts.tsx`, `translator.ts`), newer ones in biome style (tabs, double quotes). `biome lint src`: 27 errors, 55 warnings (mostly unused imports, `useImportType`, `noTsIgnore`). `biome format src`: 41 files not formatted. Pick one formatter (biome) and do a single formatting commit, ideally upstream-compatible to keep merges cheap.
-- **Large files / hotspots:** `lib/emojis.ts` 17,665 (data), `ui.store.tsx` 1,394 (god store; 837 since the fork took bookmarks and shortcuts out), `keystroke.store.ts` 862 (big switch with a lot of commented-out code), `items.tsx` 842, `JSIBindings.mm` 822.
+- **Large files / hotspots:** `lib/emojis.ts` 17,665 (data), `ui.store.tsx` 1,394 (god store; smaller since the fork took bookmarks and shortcuts out), `keystroke.store.ts` 862 (big switch with a lot of commented-out code), `items.tsx` 842, `JSIBindings.mm` 822.
 - **TODO/FIXME:** none (upstream has one, on Enter and `onHotKey` running items each in their own way: `stores/runItem.ts` in the fork).
 - **Dead code:** `Widget.GOOGLE_MAP` branches.
 - **Duplication:** item-list assembly and running an item were each there twice; fixed in the fork (`ui.allItems`, `runItem.ts`).

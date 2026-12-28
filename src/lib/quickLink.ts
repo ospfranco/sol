@@ -48,6 +48,8 @@ const FIRST_NEW_ITEM_ID = Date.parse("2026-12-27T00:00:00Z");
 /**
  * Whether Sol made this id for a quick link: `newItemId`, which starts with the time, or a uuid
  * before that and for a link without an id (persisted-config). Nothing else in Sol has such ids.
+ * Left out on purpose: the ids that were once `Math.random().toString()`, such as "0.7234…". Their
+ * shortcuts stay.
  */
 function isQuickLinkId(id: string) {
 	if (UUID.test(id)) return true;
