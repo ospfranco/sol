@@ -196,7 +196,7 @@ Notes:
 ### 5.2 Scripts (`package.json`)
 - `bun start`: Metro.
 - `bun macos`: `react-native run-macos --scheme debug` (builds the `sol-debug` product, bundle id `com.ospfranco.sol.debug`, JS from Metro).
-- `bun typecheck`: `tsc --noEmit` (**4 errors** at fork time, 2 now: `widgets/emojis.widget.tsx` and `widgets/settings/items.tsx`, LegendList `className` typing).
+- `bun typecheck`: `tsc --noEmit` (4 errors at fork time, 0 now).
 - `bun permissions:reset`: `tccutil reset` for `com.ospfranco.sol`.
 - No `test` or `lint` script. Tests run with `bun test src/lib` (63 pass, 3 files).
 
@@ -223,7 +223,7 @@ Notes:
   - `tests/screen-selection/{main.swift,Stubs.swift}` is a standalone Swift harness for `ScreenDetector` with stubbed `NSScreen` (compiled together with the production file; no script wires it up). Upstream removed its runner script in Nov 2026 (`Remove screen selection test script`).
   - No Jest config despite `babel-jest`/`@types/jest`. No UI or E2E tests. No CI upstream (the fork added `.github/workflows/secret-scan.yml`).
   - Best candidates for new tests: `ui.store.helpers.ts` (pure), `lib/shortcuts.tsx` normalization, `persisted-config.ts` (with a mocked `solNative`).
-- **TypeScript:** extends `@react-native/typescript-config` (`strict: true`). `paths: {"*": ["./src/*"]}` plus babel `module-resolver` give bare imports (`import {useStore} from 'store'`). 4 current errors (section 5.2). Liberal use of `any` (biome `noExplicitAny` is off).
+- **TypeScript:** extends `@react-native/typescript-config` (`strict: true`). `paths: {"*": ["./src/*"]}` plus babel `module-resolver` give bare imports (`import {useStore} from 'store'`). Liberal use of `any` (biome `noExplicitAny` is off).
 - **Lint/format:** `biome.json` (only 2 rule tweaks) **and** `.prettierrc` (no semicolons, single quotes) coexist. Files are mixed: older ones in prettier style (`root.container.tsx`, `shortcuts.tsx`, `translator.ts`), newer ones in biome style (tabs, double quotes). `biome lint src`: 27 errors, 55 warnings (mostly unused imports, `useImportType`, `noTsIgnore`). `biome format src`: 41 files not formatted. Pick one formatter (biome) and do a single formatting commit, ideally upstream-compatible to keep merges cheap.
 - **Large files / hotspots:** `lib/emojis.ts` 17,665 (data), `ui.store.tsx` 1,394 (god store), `keystroke.store.ts` 862 (big switch with a lot of commented-out code), `items.tsx` 842, `JSIBindings.mm` 822.
 - **TODO/FIXME:** only 1. `ui.store.tsx:1198` (onHotKey duplicates keystroke Enter logic). The real debt is undocumented (section 8).

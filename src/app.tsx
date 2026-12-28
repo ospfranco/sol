@@ -17,7 +17,6 @@ LogBox.ignoreLogs(["Sending ", "[legend-list]"]);
 
 remapProps(LegendList, {
 	className: "style",
-	contentContainerClassName: "contentContainerStyle",
 });
 
 export const App = () => {

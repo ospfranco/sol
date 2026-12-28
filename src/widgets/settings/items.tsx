@@ -1,4 +1,4 @@
-import { LegendList } from '@legendapp/list'
+import { LegendList } from '@legendapp/list/react-native'
 import { Assets, Icons } from 'assets'
 import clsx from 'clsx'
 import Favicon from 'components/Favicon'
@@ -221,7 +221,7 @@ export const Items = observer(() => {
         )}
         <LegendList
           className="flex-1"
-          contentContainerClassName="px-4 pb-4"
+          contentContainerStyle={{ paddingHorizontal: 14, paddingBottom: 14 }}
           data={filteredItems}
           extraData={filteredItems} // Fork: else a moved row keeps its old index (see search.widget)
           keyExtractor={item => item.id}
