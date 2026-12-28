@@ -4,7 +4,8 @@ import Sparkle
 
 @NSApplicationMain
 @objc
-class AppDelegate: RCTAppDelegate {
+class AppDelegate: RCTDefaultReactNativeFactoryDelegate, NSApplicationDelegate {
+  private var reactNativeFactory: RCTReactNativeFactory!
   private var updaterController: SPUStandardUpdaterController!
 
   override init() {
@@ -27,7 +28,7 @@ class AppDelegate: RCTAppDelegate {
     return false
   }
 
-  override func applicationShouldHandleReopen(
+  func applicationShouldHandleReopen(
     _: NSApplication,
     hasVisibleWindows _: Bool
   ) -> Bool {
@@ -53,14 +54,10 @@ class AppDelegate: RCTAppDelegate {
     rootView.layer?.backgroundColor = .clear
   }
 
-  override func applicationDidFinishLaunching(_ notification: Notification) {
-    self.moduleName = "sol"
-    self.initialProps = [:]
-    self.automaticallyLoadReactNativeWindow = false
+  func applicationDidFinishLaunching(_: Notification) {
+    reactNativeFactory = RCTReactNativeFactory(delegate: self)
 
-    super.applicationDidFinishLaunching(notification)
-
-    let rootView = self.rootViewFactory().view(withModuleName: "sol")
+    let rootView = reactNativeFactory.rootViewFactory.view(withModuleName: "sol")
 
     PanelManager.shared.setRootView(rootView)
 

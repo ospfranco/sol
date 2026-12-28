@@ -60,9 +60,9 @@
 
   // MARK: - Opening URLs, files and apps
 
-  /// `NSWorkspace` is where every "open" ends up: React Native's `Linking.openURL`,
-  /// `SolNative.openFile` (apps and files) and `openWithFinder`. Each is recorded and
-  /// reported as done.
+  /// `NSWorkspace` is where every "open" ends up: React Native's `Linking.openURL` (also for
+  /// folders) and `openWithFinder`. Each is recorded and reported as done. `SolNative.openFile`
+  /// (apps and files) records itself, as `openFile`, before it gets here.
   enum E2EWorkspace {
     static func install() {
       let ws: AnyClass = NSWorkspace.self

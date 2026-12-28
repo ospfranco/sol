@@ -8,7 +8,10 @@ export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
 ./scripts/setup.sh
 
 # gh must open PRs on the fork, never on upstream (ospfranco/sol is public).
-gh repo set-default weaselandfox/sol >/dev/null 2>&1 || echo "warning: run 'gh repo set-default weaselandfox/sol'"
+# It needs a sign-in, so without gh or a token there is nothing to set yet.
+if gh auth token --hostname github.com >/dev/null 2>&1; then
+  gh repo set-default weaselandfox/sol >/dev/null 2>&1 || echo "warning: run 'gh repo set-default weaselandfox/sol'"
+fi
 
 bun install --frozen-lockfile >/dev/null
 echo "bun install: ok"
