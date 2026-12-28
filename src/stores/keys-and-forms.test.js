@@ -13,11 +13,14 @@ import {
 	CONFIG,
 	callsOf,
 	emit,
+	failOnErrors,
 	files,
 	STATE,
 	settle,
 	startSol,
 } from "./stores.harness";
+
+failOnErrors();
 
 const KEYS = {
 	backspace: 51,

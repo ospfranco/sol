@@ -1,7 +1,8 @@
 // The stores in a unit test: the real ones, on a fake native side whose files are in memory.
-// Import this before any store; `startSol()` then starts them as Sol's launch does.
+// Import this before any store and call `failOnErrors()`; `startSol()` then starts them as Sol's
+// launch does.
 
-import { mock } from "bun:test";
+import { afterEach, beforeEach, expect, mock, spyOn } from "bun:test";
 
 export const CONFIG = "/config/config.json";
 export const STATE = "/config/state.json";
@@ -16,6 +17,31 @@ export const writes = [];
 export const calls = [];
 /** What the app scan finds. */
 export const applications = [];
+
+let errors = null;
+/** What was logged with console.error since the last call: a test that expects some takes it. */
+export const takeErrors = () => errors.splice(0);
+
+/**
+ * Fails a test that logs an error it doesn't take: the stores catch what goes wrong and log it, so
+ * a test could pass all the same. Every file that starts Sol calls this first; the hooks can't be
+ * registered here, since the files share this module.
+ */
+export function failOnErrors() {
+	let spy;
+	beforeEach(() => {
+		errors = [];
+		spy = spyOn(console, "error").mockImplementation((...args) => {
+			errors.push(args.map(String).join(" "));
+		});
+	});
+	afterEach(() => {
+		const unexpected = takeErrors();
+		errors = null;
+		spy.mockRestore();
+		expect(unexpected).toEqual([]);
+	});
+}
 
 const listeners = new Map();
 
@@ -111,11 +137,6 @@ mock.module("react-native", () => ({
 	requireNativeComponent: (name) => name,
 }));
 mock.module("nativewind", () => ({ cssInterop: () => {} }));
-mock.module("@sentry/react-native", () => ({
-	captureException: (error) => {
-		throw error;
-	},
-}));
 mock.module("react-native-restart-newarch", () => ({ default: {} }));
 
 let running;
@@ -125,6 +146,7 @@ export const settle = () => new Promise((done) => setTimeout(done, 0));
 
 /** Launches Sol on the files as they are; one that ran before quits first, without a trace. */
 export async function startSol() {
+	if (!errors) throw new Error("Call failOnErrors() first in the test file");
 	running?.cleanUp();
 	calls.length = 0;
 	writes.length = 0;

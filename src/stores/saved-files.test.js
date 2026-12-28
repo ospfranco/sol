@@ -8,13 +8,17 @@ import {
 	calls,
 	callsOf,
 	emit,
+	failOnErrors,
 	files,
 	locked,
 	STATE,
 	settle,
 	startSol,
+	takeErrors,
 	writes,
 } from "./stores.harness";
+
+failOnErrors();
 
 const json = (path) => JSON.parse(files.get(path));
 const save = (path, contents) => files.set(path, JSON.stringify(contents));
@@ -23,6 +27,8 @@ const copies = (name) =>
 	[...files]
 		.filter(([path]) => path.startsWith(`/config/${name}.backup-`))
 		.map(([, text]) => text);
+/** The errors Sol logged, each once; the test expects them. */
+const logged = () => [...new Set(takeErrors())].sort();
 const toasts = () => callsOf("showToast").map(([text]) => text);
 
 const DEFAULT_SHORTCUTS = {
@@ -331,6 +337,10 @@ describe("a file that can't be read", () => {
 		expect(toasts()).toHaveLength(1);
 		expect(toasts()[0]).toContain("config.json");
 		expect(toasts()[0]).toContain("state.json");
+		expect(logged()).toEqual([
+			"Failed to copy config.json",
+			"Failed to copy state.json",
+		]);
 	});
 });
 
@@ -611,14 +621,16 @@ describe("saving", () => {
 		}
 		expect(json(CONFIG)).toEqual(EDITED);
 		expect(toasts()).toEqual([expect.stringContaining("customItems")]);
+		expect(logged()).toEqual(["Failed to copy config.json"]);
 	});
 
-	for (const [what, breakIt, comeBack] of [
-		["broken", () => files.set(CONFIG, "{ oops"), () => {}],
+	for (const [what, breakIt, comeBack, errors] of [
+		["broken", () => files.set(CONFIG, "{ oops"), () => {}, []],
 		[
 			"missing, and can't be written,",
 			() => locked.add(CONFIG),
 			() => locked.clear(),
+			["Failed to write config.json"],
 		],
 	]) {
 		const start = async () => {
@@ -626,6 +638,7 @@ describe("saving", () => {
 			save(STATE, STATE_IN_USE);
 			const root = await startSol();
 			expect(toasts()).toEqual([expect.stringContaining("config.json")]);
+			expect(logged()).toEqual(errors);
 			save(CONFIG, EDITED);
 			comeBack();
 			return root;
@@ -659,10 +672,33 @@ describe("saving", () => {
 		ui.setSearchEngine("bing");
 		ui.setSearchEngine("google");
 		expect(toasts()).toEqual([expect.stringContaining("config.json")]);
+		expect(logged()).toEqual(["Failed to write config.json"]);
 		locked.clear();
 		ui.setFirstTranslationLanguage("it");
 		expect(json(CONFIG)).toMatchObject({
 			searchEngine: "google",
+			firstTranslationLanguage: "it",
+		});
+	});
+
+	test("an error while saving is logged, and the next save works", async () => {
+		const { ui } = await startInUse();
+		const { solNative } = await import("../lib/SolNative");
+		const { writeFile } = solNative;
+		solNative.writeFile = () => {
+			throw new Error("disk on fire");
+		};
+		try {
+			ui.setSearchEngine("bing");
+		} finally {
+			solNative.writeFile = writeFile;
+		}
+		expect(logged()).toEqual([
+			"Could not save the settings Error: disk on fire",
+		]);
+		ui.setFirstTranslationLanguage("it");
+		expect(json(CONFIG)).toMatchObject({
+			searchEngine: "bing",
 			firstTranslationLanguage: "it",
 		});
 	});
@@ -678,6 +714,7 @@ describe("saving", () => {
 		locked.add(CONFIG);
 		ui.setSearchEngine("bing");
 		expect(toasts()).toEqual([cantWrite, cantWrite]);
+		expect(logged()).toEqual(["Failed to write config.json"]);
 	});
 
 	test("a clash says Sol's value is saved only once it is", async () => {
@@ -691,6 +728,7 @@ describe("saving", () => {
 		expect(toasts()).toEqual([
 			"config.json can't be written, so Sol's changes aren't saved.",
 		]);
+		expect(logged()).toEqual(["Failed to write config.json"]);
 
 		locked.clear();
 		ui.setSearchEngine("bing");
@@ -748,6 +786,7 @@ describe("saving", () => {
 			}
 			expect(files.get(CONFIG)).toBe(old);
 			expect(inStore(ui, ["history"]).history).toEqual(STATE_IN_USE.history);
+			expect(logged()).toEqual(["Failed to copy config.json"]);
 		});
 	});
 
@@ -763,6 +802,7 @@ describe("saving", () => {
 			ui.addToHistory("new");
 			expect(json(STATE).history).toContain("new");
 			expect(json(STATE).emoji).toEqual(emoji);
+			expect(logged()).toEqual(["Failed to copy state.json"]);
 		} finally {
 			solNative.keepCopy = keepCopy;
 		}
