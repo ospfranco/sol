@@ -29,7 +29,7 @@ back and run `cp macos/Podfile.lock macos/Pods/Manifest.lock`.
 - **Install for daily use:** `./scripts/install-local.sh` builds Release and replaces
   `/Applications/Sol.app` (old one to the Trash). `--build-only` builds and checks it without
   installing (log: `build/install-local.log`).
-- **Tests and checks:** `bun test src/lib`, `bun typecheck` (0 errors), `bunx biome lint src`.
+- **Tests and checks:** `bun test src`, `bun typecheck` (0 errors), `bunx biome lint src`.
 - **E2E tests** (spec 0): see *Tests* below. Building the app they drive:
   `./scripts/e2e-build.sh` makes `sol-e2e.app` (own bundle id, JS bundled, never key, never
   active, private pasteboard, temp config root). It records what would act outside it (URLs,

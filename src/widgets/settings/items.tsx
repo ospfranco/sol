@@ -14,7 +14,7 @@ import {
   View,
 } from 'react-native'
 import { useStore } from 'store'
-import { ItemType } from 'stores/ui.store'
+import { ItemType } from 'lib/item'
 import { useState, useEffect, useMemo } from 'react'
 import { Input } from 'components/Input'
 
@@ -172,7 +172,13 @@ export const Items = observer(() => {
           <View className="flex-1">
             <Text className="text">Global Shortcuts</Text>
           </View>
-          <TouchableOpacity onPress={store.ui.restoreDefaultShorcuts}>
+          <TouchableOpacity
+            onPress={() =>
+              store.ui.confirm(
+                'Restore Default Shortcuts',
+                store.ui.restoreDefaultShorcuts,
+              )
+            }>
             <Text className="text-blue-500 text-sm">Restore Defaults</Text>
           </TouchableOpacity>
         </View>

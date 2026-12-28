@@ -21,7 +21,8 @@ class SolEmitter {
   // You can add more typesafety here if you want to
   // Fork: alt
   func keyDown(
-    key: String?, keyCode: UInt16, meta: Bool, shift: Bool, control: Bool, alt: Bool = false
+    key: String?, keyCode: UInt16, meta: Bool, shift: Bool, control: Bool, alt: Bool = false,
+    isRepeat: Bool = false
   ) {
     dispatch(
       name: "keyDown",
@@ -32,6 +33,7 @@ class SolEmitter {
         "shift": shift,
         "control": control,
         "alt": alt,
+        "repeat": isRepeat,
       ])
   }
 
@@ -65,5 +67,9 @@ class SolEmitter {
 
   func onHide() {
     dispatch(name: "onHide", body: [])
+  }
+
+  func scriptsChanged() {
+    dispatch(name: "scriptsChanged", body: [])
   }
 }

@@ -5,7 +5,7 @@ index 8704b02..deb9e90 100644
 --- a/src/stores/keystroke.store.ts
 +++ b/src/stores/keystroke.store.ts
 @@ -719,3 +719,3 @@ export const createKeystrokeStore = (root: IRootStore) => {
- 								root.ui.items.length - 1,
+ 								root.ui.searchItems.length - 1,
 -								root.ui.selectedIndex + 1,
 +								root.ui.selectedIndex,
  							);

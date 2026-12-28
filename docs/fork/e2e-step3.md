@@ -239,12 +239,12 @@ Two kinds:
 
 | Bug | Where | Pinned by |
 |---|---|---|
-| Tab in the Create Quick Link form doesn't move to the Link field: `Input` doesn't forward its ref, so `textInputRef.current` is null. | `createItem.widget.tsx`, `components/Input.tsx` | quick-links "Today: Tab…" |
-| ⇧⌫ deletes a quick link without asking, and the key also deletes a query character. | `keystroke.store.ts` (key 51) | quick-links "Today: ⇧⌫…" |
+| Tab in the Create Quick Link form doesn't move to the Link field: NativeWind drops the ref of a `TextInput`, so `textInputRef.current` is null. **Fixed.** | `createItem.widget.tsx`, `components/Input.tsx` | quick-links "Tab in the create form…" |
+| ⇧⌫ deletes a quick link without asking, and the key also deletes a query character. **Fixed:** it asks first. | `keystroke.store.ts` (key 51) | quick-links "⇧⌫ asks…", ask-first |
 | Clipboard ⇧⌫ on a filtered list deletes the unfiltered list's item at that index (the newest copy), and a query character. | `keystroke.store.ts` → `clipboard.deleteItem(selectedIndex)` | clipboard "Today: ⇧⌫…" |
-| Down is bounded by all matches, disabled items included, so the selection can pass the last row; Enter then does nothing (analysis § 8.10). | `keystroke.store.ts` | search "Today: with a disabled item…" |
+| Down is bounded by all matches, disabled items included, so the selection can pass the last row; Enter then does nothing (analysis § 8.10). **Fixed.** | `keystroke.store.ts` | search "with a disabled item…" |
 | ⌘1–⌘9 do nothing: native swallows them and the JS handling is commented out. | `HotKeyManager.swift`, `keystroke.store.ts` | search "Today: ⌘1–⌘9…" |
-| Scripts added or edited while Sol runs are never picked up: the folder watcher's host object isn't kept, so it is garbage-collected and its FSEvents stream stops. Keeping a reference (tried, not committed) made a new script appear within a second. Likely in every build, not only E2E. | `scripts.store.tsx` (`createFolderWatcher`) | not pinned: an absence needs a wait. A fix comes with a test that waits for the new script's row. |
+| Scripts added or edited while Sol runs are never picked up: the folder watcher's host object isn't kept, so it is garbage-collected and its FSEvents stream stops. Likely in every build, not only E2E. **Fixed**: `ScriptsWatcher.swift` watches the folder as long as the app runs. | `scripts.store.tsx` (`createFolderWatcher`, gone since) | scripts "a script added, edited and deleted while Sol runs…" |
 | Sol could crash (SIGABRT) when the panel laid out while `LoadingBar` animated: a data race in React Native 0.81's `setNativeProps_DEPRECATED` (above). **Fixed in the fork** (`LoadingBar` on the native driver); the race itself stays in React Native for any future JS-driven animation. | `components/LoadingBar.tsx`; React Native `UIManager.cpp` | the burn-in (a race, not a single test) |
 | Number formats (spec 1), copied text (spec 2), `[ ]` for no results (spec 3), ranking and typo matches (spec 4): known, specced. **All four are built** (2026-12-22). | | the specs' acceptance tests |
 
@@ -258,7 +258,6 @@ For step 4:
 
 - The coverage map and `test-affected.sh`. Its acceptance guard must let a spec's PR remove its
   line from `bunfig.toml`.
-- A test for the scripts folder watcher once the bug is fixed (it then waits for a row).
 - Native coverage: the E2E app exits with `_exit`, which skips `atexit` handlers, so the LLVM
   profile runtime never writes its `.profraw` at exit. Collect Swift coverage through the
   protocol (`__llvm_profile_write_file`), as spec 0 § D plans; the default at-exit dump would

@@ -6,6 +6,7 @@
 // uncaught exceptions reported as test errors. Feature code never imports this.
 
 import { freezeClock, now } from "lib/clock";
+import type { Widget } from "lib/item";
 import { Settings as LuxonSettings } from "luxon";
 import { runInAction, toJS } from "mobx";
 import {
@@ -16,7 +17,6 @@ import {
 } from "react-native";
 import RNRestart from "react-native-restart-newarch";
 import type { IRootStore } from "store";
-import type { Widget } from "stores/ui.store";
 import { coverage } from "./coverage";
 
 const native = NativeModules.SolNative;
@@ -118,7 +118,7 @@ const handlers: Record<string, (args: Args) => Promise<unknown>> = {
 			ui.closeConfirm();
 			ui.closeKeyboardRecorder();
 			ui.clearShortcutSearch();
-			ui.setEditingCustomItem(null);
+			ui.closeQuickLinkForm();
 			ui.setQuery("");
 			ui.focusWidget("SEARCH" as Widget);
 			ui.frequencies = {};
@@ -130,7 +130,6 @@ const handlers: Record<string, (args: Args) => Promise<unknown>> = {
 			ui.bookmarks = [];
 			ui.translationResults = [];
 			keystroke.commandPressed = false;
-			keystroke.shiftPressed = false;
 			keystroke.controlPressed = false;
 			emoji.frequentlyUsedEmojis = {};
 		});

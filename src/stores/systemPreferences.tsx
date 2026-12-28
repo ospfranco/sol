@@ -1,9 +1,9 @@
 import { Assets, Icons } from "assets";
 import { FileIcon } from "components/FileIcon";
 import { readInfoPlistString } from "lib/infoPlist";
+import { type Item, ItemType } from "lib/item";
 import { solNative } from "lib/SolNative";
 import { Image, type ImageSourcePropType, Linking } from "react-native";
-import { ItemType } from "./ui.store";
 
 const ignoreList = [
 	"ClassKitPreferencePane.prefPane",

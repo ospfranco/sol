@@ -1,0 +1,810 @@
+// What Sol does with config.json and state.json: loading, saving, and never losing what the user
+// has in them.
+
+import { beforeEach, describe, expect, test } from "bun:test";
+import {
+	applications,
+	CONFIG,
+	calls,
+	callsOf,
+	emit,
+	files,
+	locked,
+	STATE,
+	settle,
+	startSol,
+	writes,
+} from "./stores.harness";
+
+const json = (path) => JSON.parse(files.get(path));
+const save = (path, contents) => files.set(path, JSON.stringify(contents));
+/** The copies Sol made of `config` or `state`, by their text. */
+const copies = (name) =>
+	[...files]
+		.filter(([path]) => path.startsWith(`/config/${name}.backup-`))
+		.map(([, text]) => text);
+const toasts = () => callsOf("showToast").map(([text]) => text);
+
+const DEFAULT_SHORTCUTS = {
+	lock: "command+option+q",
+	emoji_picker: "command+control+space",
+};
+const DEFAULT_CONFIG = {
+	firstTranslationLanguage: "en",
+	secondTranslationLanguage: "de",
+	thirdTranslationLanguage: null,
+	globalShortcut: "option",
+	showWindowOn: "screenWithFrontmost",
+	launchAtLogin: true,
+	searchEngine: "google",
+	emojiSkinTone: "default",
+	customSearchUrl: "https://google.com/search?q=%s",
+	shortcuts: DEFAULT_SHORTCUTS,
+	showInAppBrowserBookMarks: true,
+	hasDismissedGettingStarted: false,
+	customItems: [],
+	disabledItemIds: [],
+};
+
+const SAFARI = {
+	name: "Safari",
+	localizedName: "Safari",
+	url: "file:///Applications/Safari.app/",
+	isRunning: true,
+};
+const WIKI = {
+	id: "wiki",
+	name: "Wiki",
+	icon: "Book",
+	color: "#5e6ad2",
+	text: "https://wiki.example.com",
+	type: "CUSTOM",
+};
+
+/** Settings as a user has them, nothing at its default. */
+const CONFIG_IN_USE = {
+	firstTranslationLanguage: "nl",
+	secondTranslationLanguage: "en",
+	thirdTranslationLanguage: "fr",
+	globalShortcut: "control",
+	showWindowOn: "screenWithCursor",
+	launchAtLogin: false,
+	searchEngine: "custom",
+	emojiSkinTone: "medium",
+	customSearchUrl: "https://search.example.com/?q=%s",
+	shortcuts: { lock: "command+shift+l", wiki: "command+option+w" },
+	showInAppBrowserBookMarks: false,
+	hasDismissedGettingStarted: true,
+	customItems: [WIKI],
+	disabledItemIds: ["airdrop"],
+};
+const STATE_IN_USE = {
+	frequencies: { lock: 3, [SAFARI.url]: 12.5 },
+	selectionTimestamps: { lock: 1000, [SAFARI.url]: 2000 },
+	openingTimestamps: { lock: [500, 1000], [SAFARI.url]: [2000] },
+	history: ["2+2", "wiki"],
+	onboardingStep: "v1_completed",
+	apps: [
+		{
+			id: SAFARI.url,
+			type: "APPLICATION",
+			url: "/Applications/Safari.app/",
+			name: "Safari",
+			localizedName: "Safari",
+			isRunning: true,
+			alias: "s",
+		},
+	],
+	emoji: { frequentlyUsedEmojis: { "cp:1f600": 4 } },
+};
+
+/** The values of these keys in the UI store. */
+const inStore = (ui, keys) =>
+	JSON.parse(
+		JSON.stringify(Object.fromEntries(keys.map((key) => [key, ui[key]]))),
+	);
+
+beforeEach(() => {
+	files.clear();
+	locked.clear();
+	applications.length = 0;
+	applications.push(SAFARI);
+});
+
+describe("loading", () => {
+	test("without files, Sol starts with its defaults and the onboarding", async () => {
+		const { ui } = await startSol();
+		expect(inStore(ui, Object.keys(DEFAULT_CONFIG))).toEqual(DEFAULT_CONFIG);
+		expect(ui.focusedWidget).toBe("ONBOARDING");
+		expect(json(CONFIG)).toEqual(DEFAULT_CONFIG);
+		expect(json(STATE).onboardingStep).toBe("v1_start");
+		expect(toasts()).toEqual([]);
+		expect(callsOf("setLaunchAtLogin")).toEqual([]); // from the next launch on
+	});
+
+	test("files in use load as they are", async () => {
+		save(CONFIG, CONFIG_IN_USE);
+		save(STATE, STATE_IN_USE);
+		const { ui, emoji } = await startSol();
+		expect(inStore(ui, Object.keys(CONFIG_IN_USE))).toEqual(CONFIG_IN_USE);
+		const { apps, emoji: savedEmoji, ...state } = STATE_IN_USE;
+		expect(inStore(ui, Object.keys(state))).toEqual(state);
+		expect(inStore(ui, ["apps"])).toEqual({ apps });
+		expect(emoji.frequentlyUsedEmojis).toEqual({ "😀": 4 });
+		expect(ui.focusedWidget).toBe("SEARCH");
+		expect(callsOf("setGlobalShortcut")).toEqual([["control"]]);
+		expect(callsOf("setShowWindowOn")).toEqual([["screenWithCursor"]]);
+		expect(callsOf("setLaunchAtLogin")).toEqual([[false]]);
+		expect(callsOf("updateHotkeys")).toEqual([[CONFIG_IN_USE.shortcuts]]);
+		expect(json(CONFIG)).toEqual(CONFIG_IN_USE);
+		expect(json(STATE)).toEqual(STATE_IN_USE);
+	});
+
+	test("an old config.json that holds everything is split, and its old values are read", async () => {
+		save(CONFIG, {
+			globalShortcut: "command",
+			showWindowOn: "screenWithCursor",
+			launchAtLogin: false,
+			note: "from a feature that is gone",
+			customItems: [
+				{ name: "No id yet", text: "https://example.com", type: "CUSTOM" },
+			],
+			shortcuts: {
+				lock: "⌘+⌥+l",
+				agenda: "cmd+shift+a", // a removed command
+				emoji_picker: "",
+			},
+			frequencies: { lock: 400, sleep: 100, broken: null },
+			history: Array.from({ length: 600 }, (_, i) => `search ${i}`),
+			onboardingStep: "v1_skipped",
+			emoji: { frequentlyUsedEmojis: { "😀": 2, "not an emoji": 1 } },
+		});
+		save(STATE, { frequencies: { lock: 200, sleep: 50, broken: null } });
+		const old = files.get(CONFIG);
+		const { ui, emoji } = await startSol();
+
+		expect(ui.globalShortcut).toBe("command");
+		expect(ui.searchEngine).toBe("google");
+		expect(inStore(ui, ["shortcuts"]).shortcuts).toEqual({
+			lock: "command+option+l",
+			emoji_picker: "",
+		});
+		expect(ui.customItems[0]).toMatchObject({ name: "No id yet" });
+		expect(ui.customItems[0].id).toBeTruthy();
+		// state.json wins over what is left in config.json; counts are scaled to 100
+		expect(ui.frequencies).toEqual({ lock: 100, sleep: 25, broken: null });
+		expect(ui.history).toHaveLength(500);
+		expect(ui.history.at(-1)).toBe("search 599");
+		expect(ui.onboardingStep).toBe("v1_completed");
+		expect(emoji.frequentlyUsedEmojis).toEqual({ "😀": 2 });
+
+		const config = json(CONFIG);
+		for (const key of ["frequencies", "history", "onboardingStep", "emoji"]) {
+			expect(config).not.toHaveProperty(key);
+			expect(json(STATE)).toHaveProperty(key);
+		}
+		expect(config.note).toBe("from a feature that is gone");
+		expect(config.customItems[0].id).toBe(ui.customItems[0].id);
+		expect(toasts()).toEqual([]);
+		expect(copies("config")).toEqual([old]); // its frequencies are dropped
+	});
+
+	test("the hotkeys are registered before state.json is written", async () => {
+		save(CONFIG, CONFIG_IN_USE);
+		await startSol(); // the OS smoke waits for that file (e2e/driver/os.ts)
+		const order = calls.map(([method, path]) => path ?? method);
+		const written = order.indexOf(STATE);
+		expect(written).toBeGreaterThan(-1);
+		const registered = calls.findIndex(([name]) => name === "updateHotkeys");
+		const main = calls.findIndex(([name]) => name === "setGlobalShortcut");
+		expect(registered).toBeLessThan(written);
+		expect(main).toBeLessThan(written);
+	});
+
+	test("a config without a global shortcut still gets a working one", async () => {
+		save(CONFIG, { launchAtLogin: false });
+		await startSol();
+		expect(callsOf("setGlobalShortcut")).toEqual([["option"]]);
+	});
+});
+
+describe("a file that can't be read", () => {
+	const BROKEN = '{ "searchEngine": "bing", "customItems": [ oops';
+
+	for (const [what, text] of [
+		["broken JSON", BROKEN],
+		["an empty file", ""],
+		["JSON that isn't an object", "[]"],
+	]) {
+		test(`config.json, ${what}: it stays, with a copy next to it, and Sol says so`, async () => {
+			files.set(CONFIG, text);
+			save(STATE, STATE_IN_USE);
+			const { ui } = await startSol();
+			expect(ui.searchEngine).toBe("google");
+			expect(ui.focusedWidget).toBe("SEARCH");
+			expect(ui.history).toEqual(STATE_IN_USE.history);
+			expect(files.get(CONFIG)).toBe(text);
+			expect(copies("config")).toEqual([text]);
+			expect(toasts()).toEqual([expect.stringContaining("config.json")]);
+
+			// Not later either, and what belongs in the other file is saved.
+			emit("onShow");
+			ui.setSearchEngine("duckduckgo");
+			ui.addToHistory("new");
+			await settle();
+			expect(files.get(CONFIG)).toBe(text);
+			expect(json(STATE).history).toContain("new");
+		});
+	}
+
+	test("without a state.json either, a broken config.json is no first launch", async () => {
+		files.set(CONFIG, BROKEN);
+		const { ui } = await startSol();
+		expect(ui.focusedWidget).toBe("SEARCH");
+		expect(files.get(CONFIG)).toBe(BROKEN);
+		expect(callsOf("setGlobalShortcut")).toEqual([["option"]]);
+		// Nobody asked for that: the setting is in the file.
+		expect(callsOf("setLaunchAtLogin")).toEqual([]);
+	});
+
+	test("the same broken file gets one copy, however often Sol starts", async () => {
+		files.set(CONFIG, BROKEN);
+		await startSol();
+		await startSol();
+		expect(copies("config")).toEqual([BROKEN]);
+		files.set(CONFIG, `${BROKEN}!`);
+		await startSol();
+		expect(copies("config").sort()).toEqual([BROKEN, `${BROKEN}!`].sort());
+	});
+
+	test("once repaired, config.json loads with Reload Config and is saved again", async () => {
+		files.set(CONFIG, BROKEN);
+		const { ui } = await startSol();
+		save(CONFIG, CONFIG_IN_USE);
+		await ui.reloadJsonConfig();
+		expect(inStore(ui, Object.keys(CONFIG_IN_USE))).toEqual(CONFIG_IN_USE);
+		ui.setSearchEngine("bing");
+		expect(json(CONFIG)).toEqual({ ...CONFIG_IN_USE, searchEngine: "bing" });
+	});
+
+	test("repaired but not reloaded, it only gets what was changed in Sol", async () => {
+		files.set(CONFIG, BROKEN);
+		const { ui } = await startSol();
+		save(CONFIG, CONFIG_IN_USE);
+		ui.setFirstTranslationLanguage("it");
+		expect(json(CONFIG)).toEqual({
+			...CONFIG_IN_USE,
+			firstTranslationLanguage: "it",
+		});
+	});
+
+	test("Reload Config with a mistake in the file keeps the settings, and says so", async () => {
+		save(CONFIG, CONFIG_IN_USE);
+		save(STATE, STATE_IN_USE);
+		const { ui } = await startSol();
+		files.set(CONFIG, BROKEN);
+		await ui.reloadJsonConfig();
+		expect(inStore(ui, Object.keys(CONFIG_IN_USE))).toEqual(CONFIG_IN_USE);
+		expect(files.get(CONFIG)).toBe(BROKEN);
+		expect(toasts()).toEqual([expect.stringContaining("config.json")]);
+	});
+
+	test("state.json is copied, then saved again", async () => {
+		save(CONFIG, CONFIG_IN_USE);
+		files.set(STATE, "{ half");
+		const { ui, emoji } = await startSol();
+		expect(inStore(ui, Object.keys(CONFIG_IN_USE))).toEqual(CONFIG_IN_USE);
+		expect(copies("state")).toEqual(["{ half"]);
+		expect(toasts()).toEqual([expect.stringContaining("state.json")]);
+		ui.addToHistory("again");
+		emoji.frequentlyUsedEmojis = { "😀": 1 };
+		await settle();
+		expect(json(STATE)).toMatchObject({
+			history: ["again"],
+			emoji: { frequentlyUsedEmojis: { "cp:1f600": 1 } },
+		});
+	});
+
+	test("state.json that breaks while Sol runs is written again with all Sol knows", async () => {
+		save(CONFIG, CONFIG_IN_USE);
+		save(STATE, STATE_IN_USE);
+		const { ui } = await startSol();
+		files.set(STATE, "{ half");
+		ui.addToHistory("new");
+		expect(copies("state")).toEqual(["{ half"]);
+		expect(json(STATE)).toEqual({
+			...STATE_IN_USE,
+			history: [...STATE_IN_USE.history, "new"],
+		});
+	});
+
+	test("one that can't even be copied is left alone", async () => {
+		files.set(CONFIG, null);
+		files.set(STATE, null);
+		const { ui } = await startSol();
+		ui.addToHistory("new");
+		ui.setSearchEngine("bing");
+		await settle();
+		expect(files.get(CONFIG)).toBeNull();
+		expect(files.get(STATE)).toBeNull();
+		expect(writes).toEqual([]);
+		expect(toasts()).toHaveLength(1);
+		expect(toasts()[0]).toContain("config.json");
+		expect(toasts()[0]).toContain("state.json");
+	});
+});
+
+describe("a value of the wrong type", () => {
+	const wrong = {
+		firstTranslationLanguage: 1,
+		thirdTranslationLanguage: false,
+		globalShortcut: "shift",
+		showWindowOn: "nowhere",
+		launchAtLogin: "yes",
+		searchEngine: "altavista",
+		emojiSkinTone: 3,
+		customSearchUrl: {},
+		shortcuts: ["command+l"],
+		showInAppBrowserBookMarks: 0,
+		hasDismissedGettingStarted: "no",
+		customItems: {},
+		disabledItemIds: [1],
+	};
+	for (const [key, value] of Object.entries(wrong)) {
+		test(`${key}: only that one gets its default, and the old file is kept`, async () => {
+			save(CONFIG, { ...CONFIG_IN_USE, [key]: value });
+			save(STATE, STATE_IN_USE);
+			const original = files.get(CONFIG);
+			const { ui } = await startSol();
+			const expected = { ...CONFIG_IN_USE, [key]: DEFAULT_CONFIG[key] };
+			expect(inStore(ui, Object.keys(expected))).toEqual(expected);
+			expect(inStore(ui, ["history"]).history).toEqual(STATE_IN_USE.history);
+			expect(copies("config")).toEqual([original]);
+			expect(toasts()).toEqual([expect.stringContaining(key)]);
+			expect(callsOf("setGlobalShortcut")).toEqual([[expected.globalShortcut]]);
+			// Saving works for the rest of the session.
+			ui.setSecondTranslationLanguage("es");
+			ui.addToHistory("new");
+			expect(json(CONFIG)).toEqual({
+				...expected,
+				secondTranslationLanguage: "es",
+			});
+			expect(json(STATE).history).toContain("new");
+		});
+	}
+
+	const wrongState = {
+		frequencies: [],
+		selectionTimestamps: "x",
+		openingTimestamps: 3,
+		history: [1],
+		onboardingStep: 5,
+		apps: [null],
+		emoji: { frequentlyUsedEmojis: 5 },
+	};
+	for (const [key, value] of Object.entries(wrongState)) {
+		test(`${key} in state.json: likewise`, async () => {
+			save(CONFIG, CONFIG_IN_USE);
+			save(STATE, { ...STATE_IN_USE, [key]: value });
+			const original = files.get(STATE);
+			const { ui } = await startSol();
+			expect(inStore(ui, Object.keys(CONFIG_IN_USE))).toEqual(CONFIG_IN_USE);
+			expect(copies("state")).toEqual([original]);
+			expect(toasts()).toEqual([expect.stringContaining(key)]);
+			ui.addToHistory("new");
+			await settle();
+			expect(json(STATE).history).toContain("new");
+			const { [key]: _, history, ...others } = STATE_IN_USE;
+			expect(json(STATE)).toMatchObject(others);
+		});
+	}
+
+	const MORE = { ...WIKI, id: "more", name: "More" };
+	for (const [key, value, kept] of [
+		[
+			"shortcuts",
+			{ lock: null, wiki: "command+option+w" },
+			{ wiki: "command+option+w" },
+		],
+		["customItems", [WIKI, null, { ...WIKI, name: 7 }, MORE], [WIKI, MORE]],
+		["disabledItemIds", ["airdrop", 1], ["airdrop"]],
+	]) {
+		test(`one wrong entry in ${key}: only that one is left out, and the old file is kept`, async () => {
+			save(CONFIG, { ...CONFIG_IN_USE, [key]: value });
+			save(STATE, STATE_IN_USE);
+			const original = files.get(CONFIG);
+			const { ui } = await startSol();
+			expect(inStore(ui, [key])).toEqual({ [key]: kept });
+			expect(copies("config")).toEqual([original]);
+			expect(toasts()).toEqual([expect.stringContaining(key)]);
+			expect(json(CONFIG)).toEqual({ ...CONFIG_IN_USE, [key]: kept });
+		});
+	}
+
+	test("one wrong entry in the history or the openings: likewise", async () => {
+		save(CONFIG, CONFIG_IN_USE);
+		save(STATE, {
+			...STATE_IN_USE,
+			history: ["2+2", 1, "wiki"],
+			openingTimestamps: { ...STATE_IN_USE.openingTimestamps, sleep: "x" },
+		});
+		const original = files.get(STATE);
+		await startSol();
+		expect(json(STATE)).toEqual({ ...STATE_IN_USE });
+		expect(copies("state")).toEqual([original]);
+	});
+
+	test("a quick link with a name that isn't text doesn't stop the search", async () => {
+		save(CONFIG, { ...CONFIG_IN_USE, customItems: [{ ...WIKI, name: 7 }] });
+		const { ui } = await startSol();
+		ui.setQuery("lock");
+		expect(ui.searchItems[0].id).toBe("lock");
+	});
+
+	test("null means not set, as before: the default, without a copy", async () => {
+		save(CONFIG, { ...CONFIG_IN_USE, customSearchUrl: null, shortcuts: null });
+		save(STATE, STATE_IN_USE);
+		const { ui } = await startSol();
+		expect(ui.customSearchUrl).toBe(DEFAULT_CONFIG.customSearchUrl);
+		expect(ui.shortcuts).toEqual(DEFAULT_SHORTCUTS);
+		expect(toasts()).toEqual([]);
+	});
+});
+
+describe("saving", () => {
+	/** Sol with everything saved; from here on `writes` holds only new ones. */
+	async function startInUse() {
+		save(CONFIG, CONFIG_IN_USE);
+		save(STATE, STATE_IN_USE);
+		const root = await startSol();
+		writes.length = 0;
+		return root;
+	}
+
+	test("starting on files in use and opening the panel write nothing", async () => {
+		save(CONFIG, CONFIG_IN_USE);
+		save(STATE, STATE_IN_USE);
+		await startSol();
+		// Whether apps run is not kept from the last time, so the scan may save state.json.
+		expect(writes).not.toContain(CONFIG);
+		writes.length = 0;
+		emit("onShow");
+		await settle();
+		emit("onHide");
+		emit("onShow");
+		await settle();
+		expect(writes).toEqual([]);
+	});
+
+	test("each file is written only when something in it changed", async () => {
+		const { ui, emoji } = await startInUse();
+		ui.addToHistory("new");
+		expect(writes).toEqual([STATE]);
+		ui.setSearchEngine("bing");
+		expect(writes).toEqual([STATE, CONFIG]);
+		ui.setSearchEngine("bing");
+		ui.setQuery("saf");
+		expect(writes).toEqual([STATE, CONFIG]);
+		emoji.frequentlyUsedEmojis["😀"] = 5;
+		expect(writes).toEqual([STATE, CONFIG, STATE]);
+	});
+
+	const BY_HAND = { ...WIKI, id: "hand", name: "By hand" };
+	const NEW = { ...WIKI, id: "new", name: "New" };
+	const EDITED = {
+		...CONFIG_IN_USE,
+		globalShortcut: "command",
+		customItems: [WIKI, BY_HAND],
+		shortcuts: { ...CONFIG_IN_USE.shortcuts, hand: "command+option+h" },
+	};
+
+	test("opening Sol loads a hand edit and writes nothing; the next change keeps it", async () => {
+		const { ui } = await startInUse();
+		calls.length = 0;
+		save(CONFIG, EDITED);
+		emit("onShow");
+		ui.setQuery("typed at once");
+		await settle();
+		expect(inStore(ui, Object.keys(EDITED))).toEqual(EDITED);
+		expect(ui.query).toBe("typed at once");
+		expect(callsOf("setGlobalShortcut")).toEqual([["command"]]);
+		expect(callsOf("updateHotkeys")).toEqual([[EDITED.shortcuts]]);
+		expect(writes).toEqual([]);
+
+		ui.createCustomItem(NEW);
+		ui.setShortcut("new", "command+option+n");
+		expect(json(CONFIG)).toEqual({
+			...EDITED,
+			customItems: [WIKI, BY_HAND, NEW],
+			shortcuts: { ...EDITED.shortcuts, new: "command+option+n" },
+		});
+		expect(copies("config")).toEqual([]);
+		expect(toasts()).toEqual([]);
+	});
+
+	test("opening Sol leaves a file as the user wrote it, also if Sol would complete it", async () => {
+		const { ui } = await startInUse();
+		save(CONFIG, {
+			customItems: [{ name: "No id", text: "https://example.com" }, 5],
+		});
+		const text = files.get(CONFIG);
+		emit("onShow");
+		await settle();
+		expect(files.get(CONFIG)).toBe(text);
+		expect(writes).toEqual([]);
+		ui.setSearchEngine("bing");
+		expect(json(CONFIG)).toMatchObject({
+			firstTranslationLanguage: "en",
+			searchEngine: "bing",
+			customItems: [{ id: ui.customItems[0].id, name: "No id" }],
+		});
+		expect(copies("config")).toEqual([text]);
+	});
+
+	test("opening Sol loads what changed in state.json too, emoji included", async () => {
+		const { ui, emoji } = await startInUse();
+		const edited = {
+			...STATE_IN_USE,
+			history: ["by hand"],
+			emoji: { frequentlyUsedEmojis: { "cp:1f600": 9 } },
+		};
+		save(STATE, edited);
+		emit("onShow");
+		await settle();
+		expect(emoji.frequentlyUsedEmojis).toEqual({ "😀": 9 });
+		ui.addToHistory("new");
+		expect(json(STATE)).toMatchObject({
+			history: ["by hand", "new"],
+			emoji: edited.emoji,
+		});
+	});
+
+	test("a file that breaks while Sol runs is told once, however often Sol opens", async () => {
+		const { ui } = await startInUse();
+		const broken = "{ oops";
+		files.set(CONFIG, broken);
+		for (let i = 0; i < 3; i++) {
+			emit("onShow");
+			ui.addToHistory(`search ${i}`);
+			ui.setSearchEngine(i % 2 ? "bing" : "google");
+			emit("onHide");
+			await settle();
+		}
+		expect(toasts()).toEqual([expect.stringContaining("config.json")]);
+		expect(files.get(CONFIG)).toBe(broken);
+		expect(copies("config")).toEqual([broken]);
+
+		save(CONFIG, EDITED);
+		emit("onShow");
+		await settle();
+		expect(inStore(ui, Object.keys(EDITED))).toEqual(EDITED);
+	});
+
+	test("the same setting changed by hand and in Sol while it is open: Sol's is saved, with a copy", async () => {
+		const { ui } = await startInUse();
+		emit("onShow");
+		save(CONFIG, EDITED);
+		const edited = files.get(CONFIG);
+		ui.createCustomItem(NEW);
+		expect(json(CONFIG)).toEqual({ ...EDITED, customItems: [WIKI, NEW] });
+		expect(copies("config")).toEqual([edited]);
+		expect(toasts()).toEqual([expect.stringContaining("customItems")]);
+
+		// What was only changed by hand loads the next time.
+		emit("onHide");
+		emit("onShow");
+		await settle();
+		expect(ui.globalShortcut).toBe("command");
+		expect(inStore(ui, ["shortcuts"]).shortcuts).toEqual(EDITED.shortcuts);
+	});
+
+	test("without a copy, a setting changed by hand isn't replaced", async () => {
+		const { ui } = await startInUse();
+		save(CONFIG, EDITED);
+		const { solNative } = await import("../lib/SolNative");
+		const { keepCopy } = solNative;
+		solNative.keepCopy = () => null;
+		try {
+			ui.createCustomItem(NEW);
+		} finally {
+			solNative.keepCopy = keepCopy;
+		}
+		expect(json(CONFIG)).toEqual(EDITED);
+		expect(toasts()).toEqual([expect.stringContaining("customItems")]);
+	});
+
+	for (const [what, breakIt, comeBack] of [
+		["broken", () => files.set(CONFIG, "{ oops"), () => {}],
+		[
+			"missing, and can't be written,",
+			() => locked.add(CONFIG),
+			() => locked.clear(),
+		],
+	]) {
+		const start = async () => {
+			breakIt();
+			save(STATE, STATE_IN_USE);
+			const root = await startSol();
+			expect(toasts()).toEqual([expect.stringContaining("config.json")]);
+			save(CONFIG, EDITED);
+			comeBack();
+			return root;
+		};
+
+		test(`config.json that was ${what} at launch loads when Sol opens`, async () => {
+			const { ui } = await start();
+			emit("onShow");
+			await settle();
+			expect(inStore(ui, Object.keys(EDITED))).toEqual(EDITED);
+			ui.createCustomItem(NEW);
+			expect(json(CONFIG)).toEqual({
+				...EDITED,
+				customItems: [WIKI, BY_HAND, NEW],
+			});
+		});
+
+		test(`config.json that was ${what} at launch gets no defaults from a change in an open Sol`, async () => {
+			const { ui } = await start();
+			const original = files.get(CONFIG);
+			ui.createCustomItem(NEW);
+			expect(json(CONFIG)).toEqual({ ...EDITED, customItems: [NEW] });
+			expect(copies("config")).toContain(original);
+			expect(toasts()).toHaveLength(2);
+		});
+	}
+
+	test("a file that can't be written is told once", async () => {
+		const { ui } = await startInUse();
+		locked.add(CONFIG);
+		ui.setSearchEngine("bing");
+		ui.setSearchEngine("google");
+		expect(toasts()).toEqual([expect.stringContaining("config.json")]);
+		locked.clear();
+		ui.setFirstTranslationLanguage("it");
+		expect(json(CONFIG)).toMatchObject({
+			searchEngine: "google",
+			firstTranslationLanguage: "it",
+		});
+	});
+
+	test("a file that can't be written again after a save that worked is told again", async () => {
+		const { ui } = await startInUse();
+		const cantWrite = expect.stringContaining("config.json can't be written");
+		locked.add(CONFIG);
+		ui.setSearchEngine("bing");
+		locked.clear();
+		ui.setSearchEngine("google");
+		expect(toasts()).toEqual([cantWrite]);
+		locked.add(CONFIG);
+		ui.setSearchEngine("bing");
+		expect(toasts()).toEqual([cantWrite, cantWrite]);
+	});
+
+	test("a clash says Sol's value is saved only once it is", async () => {
+		const { ui } = await startInUse();
+		emit("onShow");
+		save(CONFIG, EDITED);
+		const edited = files.get(CONFIG);
+		locked.add(CONFIG);
+		ui.createCustomItem(NEW);
+		expect(files.get(CONFIG)).toBe(edited);
+		expect(toasts()).toEqual([
+			"config.json can't be written, so Sol's changes aren't saved.",
+		]);
+
+		locked.clear();
+		ui.setSearchEngine("bing");
+		ui.removeShortcut("lock");
+		expect(json(CONFIG).searchEngine).toBe("bing");
+		expect(json(CONFIG).customItems).toEqual([WIKI, NEW]);
+		expect(toasts().slice(1).join()).toContain("Sol's is saved");
+		expect(copies("config")).toContain(edited);
+	});
+
+	test("a global item shortcut loads files that changed while Sol was hidden", async () => {
+		const { ui } = await startInUse();
+		save(STATE, { ...STATE_IN_USE, history: ["by hand"] });
+		save(CONFIG, EDITED);
+		emit("hotkey", { id: "lock" });
+		await settle();
+		expect(inStore(ui, Object.keys(EDITED))).toEqual(EDITED);
+		expect(inStore(ui, ["history"]).history).toEqual(["by hand"]);
+		expect(json(STATE).history).toEqual(["by hand"]);
+		expect(json(STATE).frequencies.lock).toBeGreaterThan(0);
+		expect(copies("state")).toEqual([]);
+		expect(toasts()).toEqual([]);
+	});
+
+	describe("an old config.json put back, from before state.json", () => {
+		const OLD = {
+			...CONFIG_IN_USE,
+			history: ["old"],
+			frequencies: { lock: 9 },
+		};
+
+		test("a copy is kept before its old values make way for those in state.json", async () => {
+			const { ui } = await startInUse();
+			save(CONFIG, OLD);
+			const old = files.get(CONFIG);
+			emit("onShow");
+			await settle();
+			expect(copies("config")).toEqual([old]);
+			expect(json(CONFIG)).toEqual(CONFIG_IN_USE);
+			expect(inStore(ui, ["history"]).history).toEqual(STATE_IN_USE.history);
+		});
+
+		test("without a copy it stays as it is", async () => {
+			const { ui } = await startInUse();
+			save(CONFIG, OLD);
+			const old = files.get(CONFIG);
+			const { solNative } = await import("../lib/SolNative");
+			const { keepCopy } = solNative;
+			solNative.keepCopy = () => null;
+			try {
+				emit("onShow");
+				await settle();
+			} finally {
+				solNative.keepCopy = keepCopy;
+			}
+			expect(files.get(CONFIG)).toBe(old);
+			expect(inStore(ui, ["history"]).history).toEqual(STATE_IN_USE.history);
+		});
+	});
+
+	test("a wrong emoji value that can't be copied stays in the file", async () => {
+		save(CONFIG, CONFIG_IN_USE);
+		const emoji = { frequentlyUsedEmojis: 5 };
+		save(STATE, { ...STATE_IN_USE, emoji });
+		const { solNative } = await import("../lib/SolNative");
+		const { keepCopy } = solNative;
+		solNative.keepCopy = () => null;
+		try {
+			const { ui } = await startSol();
+			ui.addToHistory("new");
+			expect(json(STATE).history).toContain("new");
+			expect(json(STATE).emoji).toEqual(emoji);
+		} finally {
+			solNative.keepCopy = keepCopy;
+		}
+	});
+
+	test("Reload Config takes a hand edit while Sol is open", async () => {
+		const { ui } = await startInUse();
+		emit("onShow");
+		save(CONFIG, EDITED);
+		ui.reloadJsonConfig();
+		expect(inStore(ui, Object.keys(EDITED))).toEqual(EDITED);
+	});
+
+	test("a change in Sol leaves the other hand edits alone", async () => {
+		const { ui } = await startInUse();
+		save(CONFIG, { ...CONFIG_IN_USE, searchEngine: "bing", mine: 1 });
+		ui.setFirstTranslationLanguage("it");
+		expect(json(CONFIG)).toEqual({
+			...CONFIG_IN_USE,
+			searchEngine: "bing",
+			mine: 1,
+			firstTranslationLanguage: "it",
+		});
+	});
+
+	test("Reload Config without the file changes nothing", async () => {
+		const { ui } = await startInUse();
+		files.delete(CONFIG);
+		await ui.reloadJsonConfig();
+		expect(inStore(ui, Object.keys(CONFIG_IN_USE))).toEqual(CONFIG_IN_USE);
+	});
+
+	test("a file deleted while Sol runs comes back complete with the next change", async () => {
+		const { ui } = await startInUse();
+		files.delete(CONFIG);
+		files.delete(STATE);
+		ui.setSearchEngine("bing");
+		ui.addToHistory("new");
+		expect(json(CONFIG)).toEqual({ ...CONFIG_IN_USE, searchEngine: "bing" });
+		expect(json(STATE)).toEqual({
+			...STATE_IN_USE,
+			history: [...STATE_IN_USE.history, "new"],
+		});
+	});
+});

@@ -25,7 +25,8 @@
 		"react-native-macos": "0.81.7",
 		"react-native-reanimated": "^3.19.5",
 		"react-native-restart-newarch": "^1.0.85",
-		"react-native-safe-area-context": "5.5.2"
+		"react-native-safe-area-context": "5.5.2",
+		"uuid": "13.0.2"
 	},
 	"devDependencies": {
 		"@babel/core": "^7.25.2",

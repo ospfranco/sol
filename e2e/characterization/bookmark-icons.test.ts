@@ -287,3 +287,45 @@ describe("bookmark icons", () => {
 		await expectNoRequests();
 	});
 });
+
+describe("Safari's bookmarks", () => {
+	const plist = (children: string) => `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>Children</key><array>${children}</array></dict></plist>`;
+	const url = (address: string) => `<key>URLString</key><string>${address}</string>`;
+
+	test("one without a title is listed by its address, and odd entries don't get in the way", async () => {
+		putBookmarks(CHROME, { "Chrome page": "https://chrome.example/" });
+		put(
+			`${SAFARI}/Bookmarks.plist`,
+			plist(`
+<dict>${url("https://untitled.example/")}</dict>
+<dict>${url("https://nameless.example/")}<key>URIDictionary</key><dict/></dict>
+<dict><key>URLString</key><integer>1</integer></dict>
+<string>not an entry</string>
+<dict><key>Children</key><string>not a list</string></dict>
+<dict><key>Children</key><array><dict>${url("https://nested.example/")}
+<key>URIDictionary</key><dict><key>title</key><string>Nested page</string></dict></dict></array></dict>`),
+		);
+		await reopen();
+		for (const [query, name] of [
+			["untitled", "https://untitled.example/"],
+			["nameless", "https://nameless.example/"],
+			["nested", "Nested page"],
+			["chrome page", "Chrome page"],
+		]) {
+			await sol().press("cmd+a");
+			await sol().type(query);
+			await sol().expectRow(0, { text: name });
+			await sol().expectRow(0, { text: "Browser Bookmark" });
+		}
+	});
+
+	test("a file that can't be read leaves the other browsers' bookmarks", async () => {
+		putBookmarks(CHROME, { "Chrome page": "https://chrome.example/" });
+		put(`${SAFARI}/Bookmarks.plist`, "not a property list");
+		await reopen();
+		await sol().type("chrome page");
+		await sol().expectRow(0, { text: "Chrome page" });
+	});
+});

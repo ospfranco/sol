@@ -1,11 +1,10 @@
-import { getSearchUrl } from "lib/searchEngines";
+import { ItemType, Widget } from "lib/item";
+import { getSearchUrl, isValidCustomSearchEngineUrl } from "lib/searchEngines";
 import { solNative } from "lib/SolNative";
 import { makeAutoObservable } from "mobx";
 import { Clipboard, type EmitterSubscription, Linking } from "react-native";
 import type { IRootStore } from "store";
-import { isValidCustomSearchEngineUrl } from "widgets/settings/general";
 import { EMOJI_ROW_SIZE } from "./emoji.store";
-import { ItemType, Widget } from "./ui.store";
 import { formatTemporaryResultForClipboard } from "./ui.store.helpers";
 
 let keyDownListener: EmitterSubscription | undefined;
@@ -16,10 +15,11 @@ export type KeystrokeStore = ReturnType<typeof createKeystrokeStore>;
 export const createKeystrokeStore = (root: IRootStore) => {
 	const store = makeAutoObservable({
 		commandPressed: false,
-		shiftPressed: false,
 		controlPressed: false,
 
 		simulateEnter: () => {
+			// A click on a row runs it; it never answers the question of the click before.
+			if (root.ui.confirmDialogShown) return;
 			store.keyDown({ keyCode: 36, meta: false, shift: false });
 		},
 		keyDown: async ({
@@ -27,12 +27,22 @@ export const createKeystrokeStore = (root: IRootStore) => {
 			meta,
 			shift,
 			alt,
+			repeat,
 		}: {
 			keyCode: number;
 			meta: boolean;
 			shift: boolean;
 			alt?: boolean; // Fork
+			repeat?: boolean; // the key is held down
 		}) => {
+			// Only Enter and Escape answer a question; what is behind it stays as it is.
+			if (
+				root.ui.confirmDialogShown &&
+				![36, 53, 55, 59].includes(keyCode) // Enter, Escape, ⌘ and ⌃
+			) {
+				return;
+			}
+
 			switch (keyCode) {
 				// "j" / "n" keys - simulate a down key press
 				case 38:
@@ -52,33 +62,34 @@ export const createKeystrokeStore = (root: IRootStore) => {
 				}
 				// delete key
 				case 51: {
-					if (
-						store.shiftPressed &&
-						root.ui.focusedWidget === Widget.SEARCH &&
-						root.ui.currentItem != null &&
-						root.ui.currentItem.type === ItemType.CUSTOM
-					) {
-						root.ui.deleteCustomItem(root.ui.currentItem.id);
-						return;
+					const item = root.ui.selectedQuickLink;
+					if (shift && item) {
+						root.ui.confirm(`Delete "${item.name}"`, () => {
+							root.ui.deleteCustomItem(item.id);
+							// The last row may be gone
+							root.ui.setSelectedIndex(
+								Math.min(
+									root.ui.selectedIndex,
+									Math.max(0, root.ui.searchItems.length - 1),
+								),
+							);
+						});
 					}
 					break;
 				}
 				// "e" key
 				case 14: {
-					if (
-						meta &&
-						root.ui.focusedWidget === Widget.SEARCH &&
-						root.ui.currentItem != null &&
-						root.ui.currentItem.type === ItemType.CUSTOM
-					) {
-						root.ui.setEditingCustomItem(root.ui.currentItem);
-						root.ui.focusWidget(Widget.CREATE_ITEM);
-					}
+					const item = root.ui.selectedQuickLink;
+					if (meta && item) root.ui.openQuickLinkForm(item);
 					break;
 				}
 
 				// enter key
 				case 36: {
+					// Holding the Enter that asked must not answer too, nor the one that answered run what
+					// is behind the question.
+					if (repeat) return;
+
 					if (root.ui.confirmDialogShown) {
 						root.ui.executeConfirmCallback();
 						return;
@@ -118,10 +129,10 @@ export const createKeystrokeStore = (root: IRootStore) => {
 						}
 
 						case Widget.TRANSLATION: {
-							if (root.ui.translationResults) {
-								Clipboard.setString(
-									root.ui.translationResults[root.ui.selectedIndex],
-								);
+							if (root.ui.translationFailed) {
+								if (root.ui.query) root.ui.translateQuery();
+							} else if (root.ui.selectedTranslation) {
+								Clipboard.setString(root.ui.selectedTranslation);
 								solNative.hideWindow();
 								root.ui.translationResults = [];
 							}
@@ -293,6 +304,10 @@ export const createKeystrokeStore = (root: IRootStore) => {
 							solNative.hideWindow();
 							break;
 
+						case Widget.CREATE_ITEM:
+							root.ui.closeQuickLinkForm();
+							return;
+
 						default:
 							root.ui.setQuery("");
 							break;
@@ -347,7 +362,7 @@ export const createKeystrokeStore = (root: IRootStore) => {
 				case 124: {
 					switch (root.ui.focusedWidget) {
 						case Widget.TRANSLATION: {
-							const modulo = root.ui.thirdTranslationLanguage !== null ? 3 : 2;
+							const modulo = root.ui.translationLanguages.length;
 							root.ui.selectedIndex = (root.ui.selectedIndex + 1) % modulo;
 							break;
 						}
@@ -459,18 +474,17 @@ export const createKeystrokeStore = (root: IRootStore) => {
 						}
 
 						case Widget.SEARCH: {
-							// Fork: without results the web-search row stays selected (`items` can
-							// still hold disabled matches).
+							// Fork: without results the web-search row stays selected.
 							if (!root.ui.searchItems.length) break;
 							root.ui.selectedIndex = Math.min(
-								root.ui.items.length - 1,
+								root.ui.searchItems.length - 1,
 								root.ui.selectedIndex + 1,
 							);
 							break;
 						}
 
 						case Widget.TRANSLATION: {
-							const modulo = root.ui.thirdTranslationLanguage !== null ? 3 : 2;
+							const modulo = root.ui.translationLanguages.length;
 							root.ui.selectedIndex = (root.ui.selectedIndex + 1) % modulo;
 							break;
 						}
@@ -533,12 +547,6 @@ export const createKeystrokeStore = (root: IRootStore) => {
 					break;
 				}
 
-				// shift key
-				case 60: {
-					store.shiftPressed = true;
-					break;
-				}
-
 				// control key
 				case 59: {
 					store.controlPressed = true;
@@ -557,11 +565,6 @@ export const createKeystrokeStore = (root: IRootStore) => {
 				case 55:
 					store.commandPressed = false;
 					break;
-
-				case 60: {
-					store.shiftPressed = false;
-					break;
-				}
 
 				case 59: {
 					store.controlPressed = false;
