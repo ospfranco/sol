@@ -377,7 +377,9 @@ describe("the quick-link form", () => {
 		expect(ui.focusedWidget).toBe("CREATE_ITEM");
 		expect(fields()).toEqual(["Handbook", WIKI.text]);
 		ui.saveQuickLink();
-		expect(ui.customItems).toEqual([{ ...WIKI, alias: "tw", name: "Handbook" }]);
+		expect(ui.customItems).toEqual([
+			{ ...WIKI, alias: "tw", name: "Handbook" },
+		]);
 	});
 
 	test("is saved as a link again when that edit took the link away", async () => {
