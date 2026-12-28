@@ -276,6 +276,7 @@ them (`expectErrors`):
 | `setGlobalShortcut` | `key` | Registering the global shortcut |
 | `setLaunchAtLogin` | `enabled` | Adding a login item |
 | `updateHotkeys` | `hotkeys` | Registering item hotkeys (`hotkey` presses one) |
+| `scanApplications` | | Nothing: the app went through the application folders (only with `e2e/Applications/`) |
 
 ## Fixtures
 
@@ -288,6 +289,7 @@ clock but no saved settings, so the app starts with its onboarding.
 |---|---|
 | `config.json`, `state.json`, `scripts/*` | Sol's own files, as in `~/.config/sol`. |
 | `e2e/apps.json` | The installed apps, instead of scanning `/Applications`: `[{"name": string, "path": string, "localizedName"?: string, "isRunning"?: bool}]`. |
+| `e2e/Applications/` | Application folders for tests of the scan itself. With this folder, the app scans it and `Applications` in `e2e/home/` (which may be missing) as it does the real ones, `e2e/apps.json` doesn't count, and each scan is recorded (`scanApplications`). |
 | `e2e/clock.json` | `{"now": ISO 8601}`: the time the clock is frozen at from launch on, and again after each reset. Absent or `{}`: the real clock. |
 | `e2e/network.json` | Recorded HTTP responses, first match wins, each usable any number of times: `[{"method"?: string, "url"?: string, "urlRegex"?: string, "bodyRegex"?: string, "status"?: n, "headers"?: {}, "body"?: string, "bodyBase64"?: string}]`. `url` (exact) or `urlRegex` is required; the status defaults to 200; without a `Content-Type` header one is chosen from the body (JSON, HTML or plain text). |
 | `e2e/permissions.json` | What macOS allows the app, read again at every check: `{"accessibility"?: status, "location"?: status}`, a status being `authorized`, `denied`, `restricted` or `notDetermined`. Left out: Accessibility is `authorized`, Location `notDetermined`. A test may rewrite the file while the app runs, as a user changes System Settings. Full Disk Access follows from `Library/Safari/Bookmarks.plist` in `e2e/home/`: granted when it can be read. |

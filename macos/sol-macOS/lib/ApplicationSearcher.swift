@@ -220,6 +220,7 @@ class Application {
   }
 
   private func getApplicationDirectories() throws -> [URL] {
+    if let folders = E2E.fixtureApplicationFolders() { return folders }
     var directories: [URL] = []
 
     // Get local application directory
@@ -258,8 +259,8 @@ class Application {
   @objc public func getAllApplications() -> [[String: Any]] {
     // Fork: the E2E build lists the fixture's apps instead of scanning (Testing/E2E.swift).
     if let apps = E2E.fixtureApplications() { return apps }
-    var appUrls: [URL] = []
-    appUrls.append(contentsOf: fixedUrls)
+    E2E.record("scanApplications")
+    var appUrls: [URL] = E2E.isOn ? [] : fixedUrls
 
     let runningApps = NSWorkspace.shared.runningApplications
 
