@@ -124,6 +124,8 @@ describe("removed commands", () => {
 		await sol().waitForText("Restore Defaults");
 		const mark = await sol().effectsMark();
 		await sol().click({ text: "Restore Defaults" });
+		await sol().waitForText("Are you sure you want to proceed?");
+		await sol().click({ text: "Proceed" });
 		for (const hotkeys of await registered(mark)) expect(hotkeys).toEqual(defaultShortcuts);
 	});
 
