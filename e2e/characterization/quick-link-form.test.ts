@@ -114,6 +114,20 @@ describe("the quick-link form", () => {
 		await expectForm("My Docs!", "");
 	});
 
+	test("holding Escape on a question over it keeps the form and its text", async () => {
+		await openNew();
+		await sol().type("My Docs");
+		await sol().hotkey("empty_trash");
+		await sol().waitForText("Clear Trash");
+		await sol().press("escape");
+		await sol().repeat("escape");
+		await sol().repeat("escape");
+		await sol().settled();
+		expect((await sol().tree()).map(({ text }) => text)).not.toContain("Clear Trash");
+		await expectForm("My Docs", "");
+		expect((await sol().window()).visible).toBe(true);
+	});
+
 	test("a link without an address isn't saved: Sol says so, and the form stays", async () => {
 		await openNew();
 		await sol().type("My Docs");

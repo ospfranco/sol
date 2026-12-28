@@ -43,7 +43,25 @@ describe("⇧⌫ on a quick link", () => {
 		expect(await texts()).toContain(QUESTION);
 	});
 
+	test("holding Escape closes the question only; a new press then hides Sol", async () => {
+		await ask();
+		await sol().press("escape");
+		await sol().repeat("escape");
+		await sol().repeat("escape");
+		await sol().settled();
+		expect((await sol().window()).visible).toBe(true);
+		await sol().expectElement("search-input", { text: "team wiki" });
+		expect(await texts()).not.toContain(QUESTION);
+		await sol().press("escape");
+		await sol().expectEffects([{ kind: "hide" }]);
+	});
+
 	test("without a query, where no row is selected, it asks nothing", async () => {
+		// Used most, so it is the first of all items although none is shown
+		await sol().reset({
+			config: { customItems: [WIKI], shortcuts: SHORTCUTS },
+			state: { frequencies: { [WIKI.id]: 50 } },
+		});
 		await sol().press("shift+backspace");
 		await sol().settled();
 		expect(await texts()).not.toContain(QUESTION);

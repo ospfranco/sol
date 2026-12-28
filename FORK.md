@@ -89,7 +89,9 @@ Kept small, so upstream merges stay easy:
   - bookmark icons come from the files of the browsers (`BrowserIcons.swift`), a generic one
     otherwise, never from the network;
   - the search history keeps the last 500 searches, and a longer saved one is cut when it loads;
-  - launch at login goes through macOS' own `SMAppService`, not a package and its helper app.
+  - launch at login goes through macOS' own `SMAppService`, not a package and its helper app. Its
+    switch shows what macOS says, Sol tells when macOS refuses or wants approval, a missing
+    login item comes back at launch, and one switched off in System Settings stays off.
 - **Settings are kept, and nothing destructive runs unasked:**
   - a `config.json` or `state.json` that can't be read is never overwritten without a copy next to it,
     one wrong value costs only that setting or entry, Sol takes edits by hand when it opens, and a
