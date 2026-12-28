@@ -22,6 +22,9 @@ import { shellQuote } from "../tools/run";
 import { byPasses, progress, readLedger, type Unproven, unprovenTests } from "./stability";
 import { changedTests, ignoredPatterns, type ParsedFile, type ParsedTest, parseTests } from "./tests";
 
+/** The exit code of --check when no e2e test ran: check.sh must not call that a pass. */
+const E2E_SKIPPED = 3;
+
 const USAGE = `Usage: scripts/test-affected.sh [--base <ref>] [--plan] [--full] [--no-build]
        scripts/test-affected.sh --changed-tests [--base <ref>]
        scripts/test-affected.sh --build-only
@@ -36,14 +39,16 @@ origin/main plus uncommitted and untracked files.
   --base <ref>     compare against <ref> instead of the merge base with origin/main
   --plan           print what would run and why, run nothing
   --full           run every e2e test (and rebuild the coverage map)
-  --no-build       don't build the E2E app: test the one in build/ (e2e skipped if none;
-                   no map is built from an app that may be older than the sources)
+  --no-build       don't build the E2E app: test the one in build/ (e2e skipped if none,
+                   which fails with --full; no map is built from an app that
+                   may be older than the sources)
   --changed-tests  print the new or changed tests since the base, one per line:
                    <file> TAB <test name> TAB <bun test -t pattern>; nothing else
   --build-only     build the E2E app if the sources changed since the last build, and stop: the
                    next call tests it (CI saves its build cache in between)
   --check          as called by scripts/check.sh: other arguments are check.sh's own and
-                   ignored, and the unit tests are left to check.sh`;
+                   ignored, the unit tests are left to check.sh, and the exit code is
+                   ${E2E_SKIPPED} when there was no app to test`;
 
 const MAP = join(COVERAGE, "map.json");
 const RUN = join(COVERAGE, "run");
@@ -85,7 +90,7 @@ function isCommit(ref: string): boolean {
 export type Kind = "docs" | "infra" | "test" | "unit" | "code" | "none";
 
 const INFRA: [RegExp, string][] = [
-	[/^(package\.json|bun\.lock|bunfig\.toml|mise\.toml|Gemfile(\.lock)?)$/, "toolchain or dependencies"],
+	[/^(package\.json|bun\.lock|bunfig\.toml|mise\.toml)$/, "toolchain or dependencies"],
 	[/^(babel|metro|tailwind)\.config\.js$|^app\.json$|^index\.js$/, "JS build config"],
 	[/(^|\/)tsconfig[^/]*\.json$/, "TypeScript config"],
 	[/^patches\//, "patched dependency"],
@@ -559,7 +564,8 @@ async function main() {
 	const app = await ensureApp(!option("--no-build"));
 	if (app === "missing") {
 		console.log("e2e skipped: no E2E app to test, and --no-build (scripts/e2e-build.sh builds one)");
-		return status;
+		if (check) return E2E_SKIPPED;
+		return option("--full") ? 1 : status;
 	}
 	if (app === "failed") return 1;
 

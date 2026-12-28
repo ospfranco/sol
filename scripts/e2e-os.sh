@@ -85,8 +85,7 @@ ENABLE_HARDENED_RUNTIME = NO
 COMPILATION_CACHE_ENABLE_CACHING = YES
 XCCONFIG
   if xcodebuild -workspace macos/sol.xcworkspace -scheme debug -configuration Debug -derivedDataPath build \
-      -xcconfig "$xcconfig" FORCE_BUNDLING=YES RCT_NO_LAUNCH_PACKAGER=1 \
-      build >"$log" 2>&1; then
+      -xcconfig "$xcconfig" build >"$log" 2>&1; then
     echo "DEBUG BUILD SUCCEEDED: $APP"
     codesign -dv "$APP" 2>&1 | grep -E "^(Identifier|Signature|TeamIdentifier)"
   else

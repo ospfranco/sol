@@ -22,8 +22,8 @@ below. How tests are written and run locally: [`e2e-step3.md`](e2e-step3.md).
 - **Shared setup** in `.github/actions/setup-sol` (a composite action), like
   `scripts/worktree-setup.sh`: bun 1.4.5,
   `node_modules` and `macos/Pods` from the cache, `pod install`, then `Podfile.lock` and
-  `project.pbxproj` back as committed (the image's CocoaPods 1.17.0 rewrites the
-  `COCOAPODS:` line and reorders the project, as brew's does locally).
+  `project.pbxproj` back as committed (`pod install` rewrites the `COCOAPODS:` line only when the
+  image's CocoaPods is another version than the one in `Podfile.lock`).
 - **Hardening:** `permissions: contents: read`, no secrets, `persist-credentials: false`,
   45-minute job timeouts, standard GitHub-hosted runners only. Every action is pinned to a
   commit, with its version in a comment: `actions/checkout` v7.0.1, `actions/cache`
@@ -156,8 +156,8 @@ The last one needs the Accessibility grant (below); the others need none for Sol
   Native's `Text` isn't in the macOS Accessibility tree (`RCTParagraphComponentView`
   answers `isAccessibilityElement` with NO), so rows can't be read.
 - **The build under test** behaves like the real Sol, unlike the E2E build: the `debug`
-  scheme's Debug configuration with `FORCE_BUNDLING=YES` (JS in the app, no Metro),
-  `RCT_NO_LAUNCH_PACKAGER=1`, and ad-hoc signing through an xcconfig (`CODE_SIGN_IDENTITY
+  scheme's Debug configuration (`macos/bundle.sh` puts the JS in every build, so no Metro)
+  with ad-hoc signing through an xcconfig (`CODE_SIGN_IDENTITY
   = -`, also per SDK, which the command line can't set; no team; hardened runtime off, as in
   the E2E configuration). No new app seams. `~/.config/sol/config.json` is seeded (the
   runner is a fresh VM; the helper refuses a folder it didn't seed): ⌥Space, onboarding
@@ -204,8 +204,7 @@ The OS smoke takes over the keyboard, the frontmost app, the clipboard and
 3. `e2e/driver/os.ts` throws on import unless the same three are set, before any of its code
    can run, so `bun test e2e/os --path-ignore-patterns=` anywhere else fails with the reason
    and drives nothing (a failure, not a silent pass). So `bun test e2e --path-ignore-patterns=`
-   (everything) fails on `e2e/os/` by design; run the acceptance tests with their path,
-   `bun test e2e/acceptance --path-ignore-patterns=`, as `CLAUDE.md` says.
+   (everything) fails on `e2e/os/` by design.
 
 The skip lives in the script and the helper, not in the tests (`test.skip`), which step 5's
 guard-rails reject. **CI proves the guard** on every run before it builds anything

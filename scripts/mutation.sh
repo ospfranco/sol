@@ -43,7 +43,7 @@ ranges=$({
   done
 } |
   grep -E '^src/.*\.(js|jsx|ts|tsx):' |
-  grep -vE '\.test\.(js|jsx|ts|tsx):|^src/testing/|^src/env(\.example)?\.ts:|\.d\.ts:' |
+  grep -vE '\.test\.(js|jsx|ts|tsx):|^src/testing/|\.d\.ts:' |
   paste -sd, -)
 
 if [ -z "$ranges" ]; then

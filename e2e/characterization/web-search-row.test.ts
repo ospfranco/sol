@@ -37,12 +37,12 @@ describe("web-search row", () => {
 	test("no results: the footer offers the search only; with results, Browser Search and Select", async () => {
 		await sol().type("qwxzv");
 		await sol().expectRow(0, { text: 'Search Google for "qwxzv"' });
-		const footer = await sol().expectElement("search-footer", { text: "Search" });
-		expect(footer).not.toContain("Browser Search");
-		expect(footer).not.toContain("Select");
+		expect(await sol().expectElement("search-footer", { text: "Search" })).toEqual(["Translate", "⇧", "⏎", "Search", "⏎"]);
 		await search("safari");
 		await sol().expectRow(0, { text: "Safari" });
-		expect(await sol().expectElement("search-footer", { text: "Select" })).toContain("Browser Search");
+		expect(await sol().expectElement("search-footer", { text: "Select" })).toEqual([
+			"Translate", "⇧", "⏎", "Browser Search", "⌘", "⏎", "Select", "⏎",
+		]);
 	});
 
 	test("⌘Enter on the web-search row searches the web and hides Sol", async () => {

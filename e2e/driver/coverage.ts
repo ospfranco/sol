@@ -34,7 +34,8 @@ export function collecting(): boolean {
 /**
  * What a record covers: `launch`, what the app ran while starting (before the file's first
  * test, or in a relaunch); `test`, one test (its `beforeEach` reset included); `part`, what
- * a test ran before it relaunched the app, merged into the file's next `test` record.
+ * a test ran before it relaunched the app, or in an app of its own `describe` next to the file's,
+ * merged into the file's next `test` record.
  */
 export type CoverageKind = "launch" | "part" | "test";
 

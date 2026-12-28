@@ -240,6 +240,9 @@ export class Sol {
 	/** Process id of the app, from `hello`. */
 	pid = 0;
 
+	/** The test file `setupSol` started this app for: its coverage is recorded (coverage.ts). */
+	coverageFile?: string;
+
 	/** The last bridge commands, for the failure artifacts (artifacts.ts). */
 	readonly commands = new CommandLog();
 
@@ -274,11 +277,13 @@ export class Sol {
 	 * `@relaunch` (spec 0 § E: reset, don't relaunch, except for persistence).
 	 */
 	async relaunch(startTimeout?: number): Promise<void> {
-		const file = callerTestFile(); // per-test coverage (coverage.ts), when a run collects it
-		await collectCoverage(this, file, "part"); // what the test ran before the quit
+		// Per-test coverage, when a run collects it. A test that launched its own app has no `test`
+		// record, so its relaunch leaves none either.
+		const file = this.coverageFile;
+		if (file) await collectCoverage(this, file, "part"); // what the test ran before the quit
 		await this.stop();
 		await this.start(startTimeout);
-		await collectCoverage(this, file, "launch"); // the new start counts as a launch
+		if (file) await collectCoverage(this, file, "launch"); // the new start counts as a launch
 	}
 
 	/** Starts the app on this config root and connects (the root already holds a fixture). */
@@ -689,6 +694,9 @@ function textsWithin(tree: TreeNode[], root: number): string[] {
 	return texts;
 }
 
+/** How many `setupSol` apps the running test has: one of its `describe` comes on top of the file's. */
+let appsInTest = 0;
+
 /**
  * One app instance for the test file (or the `describe` it is called in): launched once, reset to
  * `fixture` before every test, checked for test errors after every test, quit at the end.
@@ -699,11 +707,13 @@ export function setupSol(fixture: Fixture | (() => Fixture) = {}, launch: Pick<L
 	const file = callerTestFile(); // for per-test coverage (coverage.ts), when a run collects it
 	beforeAll(async () => {
 		sol = await Sol.launch(launch);
+		sol.coverageFile = file;
 		await collectCoverage(sol, file, "launch");
 	}, 30_000);
 	// A failing hook leaves failure artifacts too (artifacts.ts), and so does a failing test body
 	// (noted by preload.ts, gathered after the test).
 	beforeEach(async () => {
+		appsInTest++;
 		try {
 			await sol?.reset(typeof fixture === "function" ? fixture() : fixture);
 		} catch (error) {
@@ -712,10 +722,12 @@ export function setupSol(fixture: Fixture | (() => Fixture) = {}, launch: Pick<L
 		}
 	}, 40_000); // well above reset's own limit, so reset's error (naming its step) shows
 	afterEach(async () => {
+		appsInTest--;
 		// A failed test's artifacts first: the error check below clears the test errors.
 		await gatherAfterTest();
 		try {
-			if (sol) await collectCoverage(sol, file, "test"); // per-test coverage, when a run collects it
+			// Per-test coverage, when a run collects it: one `test` record, from the last app.
+			if (sol) await collectCoverage(sol, file, appsInTest > 0 ? "part" : "test");
 			await sol?.expectNoErrors();
 		} catch (error) {
 			await collectHookFailure("after-test", error);

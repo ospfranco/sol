@@ -1,7 +1,7 @@
 #!/bin/sh
 # Proves the e2e suite catches regressions (spec 0 § F): for each sabotage patch in
 # e2e/sabotage/, apply it, build the E2E app, run the suite as the gate does
-# (scripts/e2e-run.sh: random order, quarantined tests apart, acceptance tests excluded) and
+# (scripts/e2e-run.sh: random order, quarantined tests apart) and
 # require at least one failing test; then restore the tree.
 # The unpatched build runs first and must be green, or "red" would mean nothing.
 #
@@ -233,7 +233,8 @@ build() {
 # order, printed seed, quarantined tests apart and non-blocking), with its run folder (failure
 # artifacts and JUnit report) in build/sabotage/runs/$1. $1: log name. Sets $failed (count),
 # $suite_rc and $summary, and writes the failing tests' names to $LOGS/$1.failed, read from
-# the blocking run's JUnit report (structured: no console colours to strip).
+# the blocking run's JUnit report (structured: no console colours to strip). A crash of one of
+# bun's workers is a failing case there too, but not a test that caught the patch: not counted.
 suite() {
   log=$LOGS/$1.test.log
   rundir=$PWD/$RUNS/$1
@@ -251,6 +252,7 @@ suite() {
     const names = new Set();
     for (const m of xml.matchAll(/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g)) {
       if (!/<failure\b/.test(m[2] ?? "")) continue;
+      if (attr(m[1], "name") === "(worker crashed)") continue;
       const suite = attr(m[1], "classname");
       names.add(`${suite ? `${suite} > ` : ""}${attr(m[1], "name")}`);
     }
