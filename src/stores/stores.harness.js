@@ -18,6 +18,9 @@ export const calls = [];
 /** What the app scan finds. */
 export const applications = [];
 
+/** Sol as a login item: the status macOS gives, and its `answer` to a switch if that isn't a yes. */
+export const loginItem = { status: "notRegistered", answer: null };
+
 let errors = null;
 /** What was logged with console.error since the last call: a test that expects some takes it. */
 export const takeErrors = () => errors.splice(0);
@@ -68,7 +71,15 @@ const nativeModule = {
 	openFile: record("openFile"),
 	showToast: record("showToast"),
 	setGlobalShortcut: record("setGlobalShortcut"),
-	setLaunchAtLogin: record("setLaunchAtLogin"),
+	setLaunchAtLogin: async (enabled) => {
+		calls.push(["setLaunchAtLogin", enabled]);
+		const { status, error = null } = loginItem.answer ?? {
+			status: enabled ? "enabled" : "notRegistered",
+		};
+		loginItem.status = status;
+		return { status, error };
+	},
+	getLaunchAtLoginStatus: async () => loginItem.status,
 	setShowWindowOn: record("setShowWindowOn"),
 	updateHotkeys: record("updateHotkeys"),
 	getAccessibilityStatus: async () => true,

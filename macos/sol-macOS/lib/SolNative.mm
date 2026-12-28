@@ -37,7 +37,10 @@ RCT_EXTERN_METHOD(executeAppleScript : (NSString)source resolve : (
 RCT_EXTERN_METHOD(executeBashScript : (NSString)source resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(setGlobalShortcut : (NSString)key)
-RCT_EXTERN_METHOD(setLaunchAtLogin : (BOOL)launchAtLogin)
+RCT_EXTERN_METHOD(setLaunchAtLogin : (BOOL)launchAtLogin resolver : (
+    RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(getLaunchAtLoginStatus : (RCTPromiseResolveBlock)
+                      resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(getAccessibilityStatus : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(requestAccessibilityAccess : (RCTPromiseResolveBlock)

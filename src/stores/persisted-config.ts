@@ -172,6 +172,9 @@ const UI_VALUES = {
 			"v1_completed",
 		),
 	),
+	// The choice macOS last carried out, so Sol asks once and not again when the user switches it off
+	// in System Settings; null: none yet, or the last try failed
+	appliedLaunchAtLogin: memory<boolean | null>(null, flag),
 	// The last known ones, so the search works before the first scan finishes
 	apps: memory<Item[]>([], (value, drop) =>
 		items(value, drop)?.map((app) => ({ ...app, isRunning: false })),

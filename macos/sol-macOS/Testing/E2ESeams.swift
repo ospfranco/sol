@@ -251,6 +251,16 @@
       return statuses?[name] as? String ?? (name == "accessibility" ? "authorized" : "notDetermined")
     }
 
+    /// What Sol last asked for, since the launch or the last reset.
+    static var opensAtLogin = false
+
+    /// `launchAtLogin` in `e2e/permissions.json`: what macOS says whatever Sol asks for,
+    /// `enabled`, `requiresApproval`, `notRegistered` or `notFound`. Left out: macOS does it.
+    static func launchAtLogin() -> String {
+      let statuses = json("permissions.json") as? [String: Any]
+      return statuses?["launchAtLogin"] as? String ?? (opensAtLogin ? "enabled" : "notRegistered")
+    }
+
     /// `e2e/clock.json`: `{"now": "<ISO 8601>"}`, or nil for the real clock.
     static func clock() -> String? {
       (json("clock.json") as? [String: Any])?["now"] as? String

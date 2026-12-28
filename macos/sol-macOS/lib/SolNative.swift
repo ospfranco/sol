@@ -153,16 +153,49 @@ class SolNative: RCTEventEmitter {
     }
   }
 
-  @objc func setLaunchAtLogin(_ enabled: Bool) {
-    if E2E.intercept("setLaunchAtLogin", ["enabled": enabled]) { return }  // Fork: E2E records it
-    // .requiresApproval (switched off in System Settings) counts as off.
+  /// Answers with the status after it, and with macOS' reason if it refused.
+  @objc func setLaunchAtLogin(
+    _ enabled: Bool,
+    resolver resolve: @escaping RCTPromiseResolveBlock,
+    rejecter _: RCTPromiseRejectBlock
+  ) {
+    if E2E.intercept("setLaunchAtLogin", ["enabled": enabled]) {
+      E2E.setFixtureLaunchAtLogin(enabled)
+      resolve(["status": SolNative.launchAtLoginStatus, "error": NSNull()] as [String: Any])
+      return
+    }
     let service = SMAppService.mainApp
-    guard (service.status == .enabled) != enabled else { return }
+    var refusal: String?
     do {
-      if enabled { try service.register() } else { try service.unregister() }
+      if enabled {
+        if service.status != .enabled { try service.register() }
+      } else if service.status == .enabled || service.status == .requiresApproval {
+        // Also while it waits for the user's approval: given later, that would switch it on.
+        try service.unregister()
+      }
     } catch {
       NSLog(
         "Could not switch launch at login \(enabled ? "on" : "off"): \(error.localizedDescription)")
+      refusal = error.localizedDescription
+    }
+    resolve(["status": SolNative.launchAtLoginStatus, "error": refusal ?? NSNull()] as [String: Any])
+  }
+
+  @objc func getLaunchAtLoginStatus(
+    _ resolve: @escaping RCTPromiseResolveBlock,
+    rejecter _: RCTPromiseRejectBlock
+  ) {
+    resolve(SolNative.launchAtLoginStatus)
+  }
+
+  /// `LaunchAtLoginStatus` in src/lib/SolNative.ts.
+  private static var launchAtLoginStatus: String {
+    if let status = E2E.fixtureLaunchAtLogin() { return status }
+    switch SMAppService.mainApp.status {
+    case .enabled: return "enabled"
+    case .requiresApproval: return "requiresApproval"
+    case .notRegistered: return "notRegistered"
+    default: return "notFound"
     }
   }
 

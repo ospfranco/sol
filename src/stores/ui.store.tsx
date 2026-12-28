@@ -12,7 +12,7 @@ import {
 	type QuickLinkFields,
 	type QuickLinkForm,
 } from "lib/quickLink";
-import { solNative } from "lib/SolNative";
+import { type LaunchAtLoginStatus, solNative } from "lib/SolNative";
 import { getWebSearchLabel, type SearchEngine } from "lib/searchEngines";
 import { lastSearches } from "lib/searchHistory";
 import {
@@ -146,8 +146,12 @@ export const createUIStore = (root: IRootStore) => {
 		if (!isLaunch) root.emoji.hydrate();
 
 		// Not for a default that isn't the user's choice (yet).
-		if (isConfigReadable && !isFirstLaunch) {
-			solNative.setLaunchAtLogin(store.launchAtLogin);
+		if (
+			isConfigReadable &&
+			!isFirstLaunch &&
+			store.launchAtLogin !== store.appliedLaunchAtLogin
+		) {
+			applyLaunchAtLogin();
 		}
 		solNative.setGlobalShortcut(store.globalShortcut);
 		solNative.setShowWindowOn(store.showWindowOn);
@@ -156,6 +160,31 @@ export const createUIStore = (root: IRootStore) => {
 		// E.g. defaults of new settings. Last: the OS smoke takes a written state.json as the sign
 		// that the hotkeys work (e2e/driver/os.ts).
 		savedJson.forEach(persist);
+	};
+
+	/** Has macOS do what `launchAtLogin` says, and tells the user when it doesn't. */
+	const applyLaunchAtLogin = async () => {
+		const wanted = store.launchAtLogin;
+		const { status, error } = await solNative.setLaunchAtLogin(wanted);
+		const needsApproval = wanted && status === "requiresApproval";
+		const isDone = needsApproval || wanted === (status === "enabled");
+		runInAction(() => {
+			store.launchAtLoginStatus = status;
+			store.appliedLaunchAtLogin = isDone ? wanted : null;
+		});
+		if (needsApproval) {
+			solNative.showToast(
+				"To open Sol at login, allow it in System Settings → General → Login Items",
+				"error",
+				10,
+			);
+		} else if (!isDone) {
+			solNative.showToast(
+				`Could not switch ${wanted ? "on" : "off"} Open at Login${error ? `: ${error}` : ""}`,
+				"error",
+				10,
+			);
+		}
 	};
 
 	/** The items' global shortcuts, without those of disabled items. */
@@ -215,6 +244,7 @@ export const createUIStore = (root: IRootStore) => {
 		openingTimestamps: savedDefaults.openingTimestamps,
 		history: savedDefaults.history,
 		onboardingStep: savedDefaults.onboardingStep,
+		appliedLaunchAtLogin: savedDefaults.appliedLaunchAtLogin,
 		apps: savedDefaults.apps,
 		query: "",
 		selectedIndex: 0,
@@ -227,6 +257,8 @@ export const createUIStore = (root: IRootStore) => {
 		translationFailed: false,
 		temporaryResult: null as TemporaryResult | null,
 		hasFullDiskAccess: false,
+		// What macOS last said; null: not asked yet
+		launchAtLoginStatus: null as LaunchAtLoginStatus | null,
 		bookmarks: [] as Item[],
 		targetHeight: 64,
 		isDarkMode: Appearance.getColorScheme() === "dark",
@@ -322,6 +354,12 @@ export const createUIStore = (root: IRootStore) => {
 		// Fork: whether Sol lacks access it needs.
 		get isMissingAccess(): boolean {
 			return !store.isAccessibilityTrusted;
+		},
+		/** Whether macOS opens Sol at login: not always what the user chose (`launchAtLogin`). */
+		get opensAtLogin(): boolean {
+			return store.launchAtLoginStatus == null
+				? store.launchAtLogin
+				: store.launchAtLoginStatus === "enabled";
 		},
 		get translationLanguages(): string[] {
 			return [
@@ -717,7 +755,14 @@ export const createUIStore = (root: IRootStore) => {
 		},
 		setLaunchAtLogin: (v: boolean) => {
 			store.launchAtLogin = v;
-			solNative.setLaunchAtLogin(v);
+			applyLaunchAtLogin();
+		},
+		// Only Settings shows this, so it asks: the user may have changed it in System Settings.
+		getLaunchAtLoginStatus: async () => {
+			const status = await solNative.getLaunchAtLoginStatus();
+			runInAction(() => {
+				store.launchAtLoginStatus = status;
+			});
 		},
 		getFullDiskAccessStatus: async () => {
 			const hadAccess = store.hasFullDiskAccess;
