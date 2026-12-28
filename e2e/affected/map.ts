@@ -208,9 +208,9 @@ export async function buildMap(options: {
 	const stray = [...new Set(options.records.map((record) => record.file))].filter((file) => !testFiles.includes(file));
 	if (stray.length > 0) {
 		// "unknown": the driver found no test file on the stack (e2e/driver/coverage.ts →
-		// callerTestFile), as when relaunch() is called through an async helper.
+		// callerTestFile), as when setupSol() is called through an async helper.
 		throw new Error(
-			`coverage records for ${stray.join(", ")}, not a test file of the run: their tests can't be mapped; call relaunch() from the test file itself`,
+			`coverage records for ${stray.join(", ")}, not a test file of the run: their tests can't be mapped; call setupSol() from the test file itself`,
 		);
 	}
 	for (const testFile of testFiles) {

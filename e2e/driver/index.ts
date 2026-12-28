@@ -240,6 +240,9 @@ export class Sol {
 	/** Process id of the app, from `hello`. */
 	pid = 0;
 
+	/** The test file `setupSol` started this app for: its coverage is recorded (coverage.ts). */
+	coverageFile?: string;
+
 	/** The last bridge commands, for the failure artifacts (artifacts.ts). */
 	readonly commands = new CommandLog();
 
@@ -274,11 +277,13 @@ export class Sol {
 	 * `@relaunch` (spec 0 § E: reset, don't relaunch, except for persistence).
 	 */
 	async relaunch(startTimeout?: number): Promise<void> {
-		const file = callerTestFile(); // per-test coverage (coverage.ts), when a run collects it
-		await collectCoverage(this, file, "part"); // what the test ran before the quit
+		// Per-test coverage, when a run collects it. A test that launched its own app has no `test`
+		// record, so its relaunch leaves none either.
+		const file = this.coverageFile;
+		if (file) await collectCoverage(this, file, "part"); // what the test ran before the quit
 		await this.stop();
 		await this.start(startTimeout);
-		await collectCoverage(this, file, "launch"); // the new start counts as a launch
+		if (file) await collectCoverage(this, file, "launch"); // the new start counts as a launch
 	}
 
 	/** Starts the app on this config root and connects (the root already holds a fixture). */
@@ -699,6 +704,7 @@ export function setupSol(fixture: Fixture | (() => Fixture) = {}, launch: Pick<L
 	const file = callerTestFile(); // for per-test coverage (coverage.ts), when a run collects it
 	beforeAll(async () => {
 		sol = await Sol.launch(launch);
+		sol.coverageFile = file;
 		await collectCoverage(sol, file, "launch");
 	}, 30_000);
 	// A failing hook leaves failure artifacts too (artifacts.ts), and so does a failing test body
