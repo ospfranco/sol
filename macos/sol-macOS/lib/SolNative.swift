@@ -250,7 +250,7 @@ class SolNative: RCTEventEmitter {
     _ resolve: RCTPromiseResolveBlock,
     rejecter _: RCTPromiseRejectBlock
   ) {
-    let bookmarks = BookmarkHelper.getSafariBookmars()
+    let bookmarks = BookmarkHelper.getSafariBookmarks()
     resolve(bookmarks)
   }
 
