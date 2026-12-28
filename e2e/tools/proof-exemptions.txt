@@ -41,3 +41,6 @@ e2e/characterization/ask-first.test.ts > ⇧⌫ on a quick link > without a quer
 e2e/characterization/typed-and-pasted.test.ts > web addresses > "Open URL" opens example.com:8080/a # recognised already, which replacing the pattern must not break
 e2e/characterization/typed-and-pasted.test.ts > emoji > the first search right after launch finds them @relaunch # what building the index later must not break
 e2e/characterization/scripts.test.ts > an AppleScript that takes long > Sol opens apps while one runs and the switch to dark mode waits for it # the base has no SOL_E2E_APPLESCRIPT_MS, so no script takes long there; with only that added it fails
+e2e/characterization/emoji-mode.test.ts > emoji mode > typing and deleting enter and leave it, and the footer follows # the footer already had these keys, but no test checked them: without the ⌥ of Copy Shortcode this fails
+e2e/characterization/web-search-row.test.ts > web-search row > no results: the footer offers the search only; with results, Browser Search and Select # the footer already had these keys, but no test checked them: without the ⇧ of Translate this fails
+e2e/characterization/scripts.test.ts > scripts > a shell script is listed by its name header and Enter runs it # the row already read so in VoiceOver, but no test checked it
