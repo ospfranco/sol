@@ -7,6 +7,7 @@ import {
 	emojiSkinToneOptions,
 } from "../lib/emojiSkinTones";
 import type { Item } from "../lib/item";
+import { withoutDeletedLinks } from "../lib/quickLink";
 import { withoutRemovedCommands } from "../lib/removedCommands";
 import type { SearchEngine } from "../lib/searchEngines";
 import { lastSearches } from "../lib/searchHistory";
@@ -364,6 +365,13 @@ export function loadSaved(current?: SavedUI, isAsked = true) {
 		if (file === "state.json") loadedEmoji = values.emoji as SavedEmoji;
 
 		const lost = [...wrong, ...incomplete];
+		// Only with the whole list of links is one that isn't in it deleted.
+		if (Array.isArray(contents.customItems) && !lost.includes("customItems")) {
+			values.shortcuts = withoutDeletedLinks(
+				values.shortcuts as SavedUI["shortcuts"],
+				values.customItems as Item[],
+			);
+		}
 		if (lost.length === 0) {
 			for (const problem of told) {
 				if (problem.startsWith(file)) told.delete(problem); // that's over

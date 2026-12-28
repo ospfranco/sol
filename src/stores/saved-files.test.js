@@ -998,3 +998,62 @@ describe("launch at login", () => {
 		expect(toasts()).toHaveLength(1); // only the one about the approval
 	});
 });
+
+describe("shortcuts of quick links that are deleted", () => {
+	const UUID = "3f0c6b1e-8a52-4c1d-9e0f-1a2b3c4d5e6f";
+	const NEW_ID = `${Date.now().toString(36)}-k3j9x0q2abc`;
+	const KEPT = {
+		lock: "command+1",
+		emoji_picker: "",
+		[SAFARI.url]: "command+2",
+		"file:///Applications/Gone.app/": "command+3",
+		"script-gone.sh": "command+4",
+		"chrome:0a000000-0000-4000-8000-000000000001": "command+5",
+		Docs_chrome_3: "command+6",
+		"my-wiki": "command+7",
+		"meetings-standup": "command+8", // reads as a time, but not one Sol made ids at
+	};
+	const config = (values) =>
+		save(CONFIG, {
+			...CONFIG_IN_USE,
+			shortcuts: { ...KEPT, [UUID]: "command+8", [NEW_ID]: "command+9" },
+			...values,
+		});
+
+	test("go at launch; those of anything else stay", async () => {
+		config();
+		const { ui } = await startSol();
+		expect(inStore(ui, ["shortcuts"]).shortcuts).toEqual(KEPT);
+		expect(json(CONFIG).shortcuts).toEqual(KEPT);
+		expect(callsOf("updateHotkeys").at(-1)).toEqual([KEPT]);
+	});
+
+	test("stay while their link is there", async () => {
+		const customItems = [UUID, NEW_ID].map((id) => ({ ...WIKI, id }));
+		config({ customItems });
+		const { ui } = await startSol();
+		expect(ui.shortcuts).toHaveProperty([UUID], "command+8");
+		expect(ui.shortcuts).toHaveProperty([NEW_ID], "command+9");
+	});
+
+	for (const [what, customItems] of [
+		["one link can't be read", [WIKI, { ...WIKI, id: UUID, name: 7 }]],
+		["the list isn't one", { links: [] }],
+		["there is no list", undefined],
+	]) {
+		test(`stay if ${what}`, async () => {
+			config({ customItems });
+			const { ui } = await startSol();
+			expect(ui.shortcuts).toHaveProperty([UUID], "command+8");
+			expect(json(CONFIG).shortcuts).toHaveProperty([UUID], "command+8");
+		});
+	}
+
+	test("stay in a config.json that can't be read", async () => {
+		config();
+		const broken = files.get(CONFIG).slice(0, -5);
+		files.set(CONFIG, broken);
+		await startSol();
+		expect(files.get(CONFIG)).toBe(broken);
+	});
+});
