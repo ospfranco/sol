@@ -125,6 +125,22 @@ describe("global shortcuts of items", () => {
 		expect(lastHotkeys()).toEqual(others);
 	});
 
+	test("a disabled item's shortcut does nothing, also one from the file", async () => {
+		const { lock, ...others } = SHORTCUTS;
+		files.set(
+			CONFIG,
+			JSON.stringify({ shortcuts: SHORTCUTS, disabledItemIds: ["lock"] }),
+		);
+		root = await startSol();
+		expect(lastHotkeys()).toEqual(others);
+		emit("hotkey", { id: "lock" });
+		await settle();
+		expect(scripts()).toEqual([]);
+
+		root.ui.enableItem("lock");
+		expect(lastHotkeys()).toEqual(SHORTCUTS);
+	});
+
 	test("deleting a quick link stops its shortcut and frees it for another item", () => {
 		const { wiki, ...others } = SHORTCUTS;
 		root.ui.deleteCustomItem("wiki");

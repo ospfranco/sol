@@ -38,6 +38,7 @@ import RNRestart from "react-native-restart-newarch";
 import type { IRootStore } from "store";
 import { createBaseItems } from "./items";
 import {
+	filesChanged,
 	loadSaved,
 	type SavedUI,
 	save,
@@ -97,8 +98,12 @@ export const createUIStore = (root: IRootStore) => {
 		}
 	};
 
-	/** Takes over what the files hold; at launch, defaults for the rest. */
-	const load = (isLaunch: boolean) => {
+	/**
+	 * Takes over what the files hold: at launch (with defaults for the rest), when the user asks, or
+	 * because they have changed when Sol opens.
+	 */
+	const load = (when: "launch" | "asked" | "changed") => {
+		const isLaunch = when === "launch";
 		const current = isLaunch
 			? undefined
 			: (Object.fromEntries(
@@ -107,9 +112,12 @@ export const createUIStore = (root: IRootStore) => {
 					),
 				) as SavedUI);
 		const { values, hasSettings, isConfigReadable, isFirstLaunch } =
-			loadSaved(current);
-		// Who has settings has completed the onboarding.
-		if (hasSettings) values.onboardingStep = "v1_completed";
+			loadSaved(current, when !== "changed");
+		if (!isLaunch) {
+			values.onboardingStep = store.onboardingStep; // it may be on screen
+		} else if (hasSettings) {
+			values.onboardingStep = "v1_completed"; // who has settings is past it
+		}
 		// The saved ones are only for until the first scan completes (store.getApps).
 		if (store.apps.length > 0) values.apps = store.apps;
 
@@ -123,7 +131,7 @@ export const createUIStore = (root: IRootStore) => {
 				store.focusedWidget = Widget.ONBOARDING;
 			}
 		});
-		savedJson.forEach(persist); // e.g. defaults of new settings
+		if (!isLaunch) root.emoji.hydrate();
 
 		// Not for a default that isn't the user's choice (yet).
 		if (isConfigReadable && !isFirstLaunch) {
@@ -131,16 +139,30 @@ export const createUIStore = (root: IRootStore) => {
 		}
 		solNative.setGlobalShortcut(store.globalShortcut);
 		solNative.setShowWindowOn(store.showWindowOn);
-		solNative.updateHotkeys(toJS(store.shortcuts));
+		registerHotkeys();
+
+		// E.g. defaults of new settings. Last: the OS smoke takes a written state.json as the sign
+		// that the hotkeys work (e2e/driver/os.ts).
+		savedJson.forEach(persist);
 	};
 
+	/** The items' global shortcuts, without those of disabled items. */
+	const registerHotkeys = () =>
+		solNative.updateHotkeys(
+			Object.fromEntries(
+				Object.entries(toJS(store.shortcuts)).filter(
+					([id]) => !store.isItemDisabled(id),
+				),
+			),
+		);
+
 	const hydrate = () => {
-		load(true);
+		load("launch");
 		store.username = solNative.userName();
 		store.getApps();
 	};
 
-	const reloadJsonConfig = () => load(false);
+	const reloadJsonConfig = () => load("asked");
 
 	const baseItems = createBaseItems(root);
 
@@ -364,6 +386,7 @@ export const createUIStore = (root: IRootStore) => {
 			store.disabledItemIds = store.disabledItemIds.filter(
 				(id) => id !== itemId,
 			);
+			registerHotkeys();
 		},
 		isItemDisabled: (itemId: string) => {
 			return store.disabledItemIds.includes(itemId);
@@ -543,6 +566,8 @@ export const createUIStore = (root: IRootStore) => {
 			});
 		},
 		onShow: ({ target }: { target?: string }) => {
+			// Edits by hand, before the user can change anything here.
+			if (filesChanged()) load("changed");
 			store.getApps();
 			store.isVisible = true;
 			setImmediate(store.readPermissions); // Fork: on every show, also with a target
@@ -817,7 +842,7 @@ export const createUIStore = (root: IRootStore) => {
 				...(store.showInAppBrowserBookMarks ? store.bookmarks : []),
 			].find((i) => i.id === id);
 
-			if (item == null) {
+			if (item == null || store.isItemDisabled(id)) {
 				return;
 			}
 
@@ -875,18 +900,18 @@ export const createUIStore = (root: IRootStore) => {
 			}
 
 			store.shortcuts[id] = normalizedShortcut;
-			solNative.updateHotkeys(toJS(store.shortcuts));
+			registerHotkeys();
 		},
 
 		removeShortcut(id: string) {
 			if (store.shortcuts[id] === undefined) return;
 			delete store.shortcuts[id];
-			solNative.updateHotkeys(toJS(store.shortcuts));
+			registerHotkeys();
 		},
 
 		restoreDefaultShorcuts() {
 			store.shortcuts = defaultShortcuts;
-			solNative.updateHotkeys(defaultShortcuts);
+			registerHotkeys();
 		},
 
 		setWindowHeight(e: LayoutChangeEvent) {

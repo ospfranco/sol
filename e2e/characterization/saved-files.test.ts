@@ -59,30 +59,90 @@ describe("saved files", () => {
 	}, 30_000);
 
 	test("one value of the wrong type costs only that setting, and the old file is kept", async () => {
-		await sol().reset({ config: { searchEngine: "duckduckgo", customItems: {}, shortcuts: { lock: null } } });
+		await sol().reset({ config: { searchEngine: "duckduckgo", customItems: {}, shortcuts: 5 } });
 		const [copy, ...others] = copiesOf("config");
 		expect(others).toEqual([]);
-		expect(JSON.parse(read(copy))).toMatchObject({ customItems: {}, shortcuts: { lock: null } });
+		expect(JSON.parse(read(copy))).toMatchObject({ customItems: {}, shortcuts: 5 });
+		expect(mode(copy)).toBe("600");
 		await sol().type("qwxzv");
 		await sol().press("enter");
 		await sol().expectEffects([{ kind: "openURL", url: /duckduckgo/ }]);
 		await saved("state.json", "qwxzv");
 	});
 
-	test("an edit by hand survives opening Sol and using it, and Reload Config takes it", async () => {
+	test("opening Sol takes an edit by hand and leaves the file alone; Reload Config does it in between", async () => {
 		await searchFor("qwxzv"); // both files are complete now
 		const edited = read("config.json").replace('"google"', '"duckduckgo"');
 		expect(edited).toContain("duckduckgo");
 		writeFileSync(path("config.json"), edited);
+		const mark = await sol().effectsMark();
 		await searchFor("vzxwq");
+		await sol().expectEffects([{ kind: "openURL", url: /duckduckgo/ }], { since: mark });
 		expect(read("config.json")).toBe(edited);
 
 		await sol().show();
 		await openSettings();
+		const again = edited.replace('"duckduckgo"', '"bing"');
+		writeFileSync(path("config.json"), again);
 		await sol().click({ text: "Reload" });
-		await sol().waitForText("DuckDuckGo");
-		expect(read("config.json")).toBe(edited);
+		await sol().waitForText("Bing");
+		expect(read("config.json")).toBe(again);
 	});
+
+	test("a config.json that isn't valid UTF-8 is left alone and copied as it is", async () => {
+		// "Café" in Latin-1: read leniently it would parse, and be saved damaged.
+		const latin1 = Buffer.from('{ "searchEngine": "bing", "customSearchUrl": "https://example.com/Café?q=%s" }', "latin1");
+		await sol().hide();
+		writeFileSync(path("config.json"), latin1);
+		await sol().show();
+		await sol().expectEffects([{ kind: "toast", variant: "error", text: /config\.json can't be read/ }]);
+		await openSettings();
+		await sol().click({ text: "Google" });
+		await sol().waitForText("DuckDuckGo");
+		await sol().click({ text: "DuckDuckGo" });
+		await sol().settled();
+		expect(readFileSync(path("config.json")).equals(latin1)).toBe(true);
+		expect(copiesOf("config").map((copy) => readFileSync(path(copy)).equals(latin1))).toEqual([true]);
+	});
+
+	test("the copy of a linked file is a file of its own, and only the newest five stay", async () => {
+		mkdirSync(path("dotfiles"));
+		rmSync(path("config.json"));
+		symlinkSync("dotfiles/sol.json", path("config.json"));
+		writeFileSync(path("config.backup-mine.json"), "mine");
+		const texts = Array.from({ length: 7 }, (_, i) => `{ "searchEngine": "bing", oops ${i}`);
+		for (const text of texts) {
+			await sol().hide();
+			await sol().clock({ advance: 1000 }); // the time is in a copy's name
+			writeFileSync(path("dotfiles/sol.json"), text);
+			const mark = await sol().effectsMark();
+			await sol().show();
+			await sol().expectEffects([{ kind: "toast", text: /config\.json can't be read/ }], { since: mark });
+		}
+		const copies = copiesOf("config").filter((name) => name !== "config.backup-mine.json");
+		expect(copies.map(read).sort()).toEqual(texts.slice(2));
+		for (const copy of copies) {
+			expect(lstatSync(path(copy)).isFile()).toBe(true);
+			expect(mode(copy)).toBe("600");
+		}
+		expect(read("config.backup-mine.json")).toBe("mine");
+	});
+
+	test("a linked file with a wrong value is copied before it is saved @relaunch", async () => {
+		const original = '{ "searchEngine": "duckduckgo", "customItems": 5 }';
+		mkdirSync(path("dotfiles"));
+		writeFileSync(path("dotfiles/sol.json"), original);
+		rmSync(path("config.json"));
+		symlinkSync("dotfiles/sol.json", path("config.json"));
+		await sol().relaunch();
+		await sol().expectEffects([{ kind: "toast", variant: "error", text: /customItems/ }]);
+		await saved("dotfiles/sol.json", '"customItems": []');
+		const [copy, ...others] = copiesOf("config");
+		expect(others).toEqual([]);
+		expect(lstatSync(path(copy)).isFile()).toBe(true);
+		expect(read(copy)).toBe(original);
+		expect(lstatSync(path("config.json")).isSymbolicLink()).toBe(true);
+	}, 30_000);
 
 	test("opening Sol writes nothing when nothing changed", async () => {
 		await searchFor("qwxzv");

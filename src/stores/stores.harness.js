@@ -8,6 +8,8 @@ export const STATE = "/config/state.json";
 
 /** The files on disk, by path. `null`: there, but it can't be read. */
 export const files = new Map();
+/** The files that can't be written. */
+export const locked = new Set();
 /** The paths written, in order. */
 export const writes = [];
 /** The calls to native code that change something outside Sol, as `[method, ...arguments]`. */
@@ -54,15 +56,25 @@ Object.assign(globalThis, {
 		exists: (path) => files.has(path) || path === "/config",
 		readFile: (path) => files.get(path) ?? null,
 		writeFile: (path, contents) => {
+			if (locked.has(path)) return false;
 			files.set(path, contents);
 			writes.push(path);
+			calls.push(["writeFile", path]);
 			return true;
 		},
-		cp: (from, to) => {
-			const contents = files.get(from);
-			if (contents == null) throw new Error(`could not copy ${from}`);
-			files.set(to, contents);
-			return true;
+		keepCopy: (path, time) => {
+			const text = files.get(path);
+			if (text == null) return null;
+			const base = path.replace(".json", ".backup-");
+			let copy = [...files.keys()].find(
+				(other) => other.startsWith(base) && files.get(other) === text,
+			);
+			for (let i = 1; !copy; i++) {
+				const name = `${base}${time}${i > 1 ? `-${i}` : ""}.json`;
+				if (!files.has(name)) copy = name;
+			}
+			files.set(copy, text);
+			return copy.replace("/config/", "");
 		},
 		ls: (path) =>
 			[...files.keys()]

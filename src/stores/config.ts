@@ -28,14 +28,19 @@ export const isRecord = (value: unknown): value is Contents =>
 
 const pathOf = (name: string) => `${CONFIG_DIRECTORY_PATH}/${name}`;
 
-/** What a file holds. `unreadable`: it is there, but isn't a JSON object or can't be read. */
-export function readJsonFile(
-	name: FileName,
-): Contents | "missing" | "unreadable" {
-	const text = solNative.readFile(pathOf(name));
-	if (text == null) {
-		return solNative.exists(pathOf(name)) ? "unreadable" : "missing";
-	}
+/** The file's text, or why there is none: enough to see whether the file changed. */
+export function readText(name: FileName): string {
+	return (
+		solNative.readFile(pathOf(name), true) ??
+		(solNative.exists(pathOf(name)) ? UNREADABLE : MISSING)
+	);
+}
+const MISSING = "(missing)";
+const UNREADABLE = "(unreadable)";
+
+/** What a file's text holds. `unreadable`: it is there, but isn't a JSON object or can't be read. */
+export function parseText(text: string): Contents | "missing" | "unreadable" {
+	if (text === MISSING) return "missing";
 	try {
 		const contents = JSON.parse(text);
 		return isRecord(contents) ? contents : "unreadable";
@@ -44,41 +49,24 @@ export function readJsonFile(
 	}
 }
 
-export function writeJsonFile(name: FileName, contents: Contents): boolean {
-	const written = solNative.writeFile(
-		pathOf(name),
-		JSON.stringify(contents, null, 2),
-	);
-	if (!written) console.error(`Failed to write ${name}`);
-	return written;
+/** Returns the text it wrote, or null if it couldn't. */
+export function writeJsonFile(
+	name: FileName,
+	contents: Contents,
+): string | null {
+	const text = JSON.stringify(contents, null, 2);
+	if (solNative.writeFile(pathOf(name), text)) return text;
+	console.error(`Failed to write ${name}`);
+	return null;
 }
 
 /**
- * Keeps the file as it is now in a copy next to it, `config.backup-<time>.json`, unless an earlier
- * copy has the same text. Returns the copy's name, or null if it couldn't be made.
+ * Keeps the file as it is now in a copy next to it, `config.backup-<time>.json`, unless one of the
+ * copies is the same; the newest five stay. Returns the copy's name, or null if there is none.
  */
 export function keepCopy(name: FileName): string | null {
-	const base = `${name.replace(".json", "")}.backup-`;
-	try {
-		const names = solNative.ls(CONFIG_DIRECTORY_PATH);
-		const text = solNative.readFile(pathOf(name));
-		const same = names.find(
-			(other) =>
-				text != null &&
-				other.startsWith(base) &&
-				solNative.readFile(pathOf(other)) === text,
-		);
-		if (same) return same;
-
-		const time = new Date(now()).toISOString().replace(/\..*|[-:]/g, "");
-		let copy = `${base}${time}.json`;
-		for (let i = 2; names.includes(copy); i++) {
-			copy = `${base}${time}-${i}.json`;
-		}
-		solNative.cp(pathOf(name), pathOf(copy));
-		return copy;
-	} catch (e) {
-		console.error(`Failed to copy ${name}:`, e);
-		return null;
-	}
+	const time = new Date(now()).toISOString().replace(/\..*|[-:]/g, "");
+	const copy = solNative.keepCopy(pathOf(name), time);
+	if (!copy) console.error(`Failed to copy ${name}`);
+	return copy;
 }

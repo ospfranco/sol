@@ -92,9 +92,11 @@ export const createEmojiStore = (root: IRootStore) => {
 
 	// The UI store has loaded the files.
 	const hydrate = () => {
+		const saved = savedEmoji();
+		if (!saved) return;
 		runInAction(() => {
 			store.frequentlyUsedEmojis = normalizePersistedFrequentlyUsedEmojis(
-				savedEmoji().frequentlyUsedEmojis,
+				saved.frequentlyUsedEmojis,
 				validEmojiChars,
 				supportedEmojiChars,
 				EMOJI_ROW_SIZE,

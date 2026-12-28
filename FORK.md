@@ -93,8 +93,8 @@ Kept small, so upstream merges stay easy:
   - the LaunchAtLogin package is pinned to one commit instead of following a branch.
 - **Settings are kept, and nothing destructive runs unasked:**
   - a `config.json` or `state.json` that can't be read is never overwritten without a copy next to it,
-    one wrong value costs only that setting, edits by hand survive until *Reload Config*, and a file
-    that is a symbolic link stays one ([analysis](docs/fork/analysis.md) § 4);
+    one wrong value costs only that setting or entry, Sol takes edits by hand when it opens, and a
+    file that is a symbolic link stays one ([analysis](docs/fork/analysis.md) § 4);
   - hiding Sol takes back the question of *Shut Down*, *Restart* and *Empty Trash*, holding Enter
     doesn't answer it, and their global shortcuts show it.
 - **Small fixes the tests needed**, useful in every build: time comes from `src/lib/clock.ts`;

@@ -31,7 +31,8 @@ declare const global: {
 		requestLocationAccess: () => Promise<void>;
 		ls: (path: string) => string[];
 		exists: (path: string) => boolean;
-		readFile: (path: string) => string | null;
+		/** `strict`: null for a file that isn't valid UTF-8, instead of replacing what is wrong. */
+		readFile: (path: string, strict?: boolean) => string | null;
 		writeFile: (path: string, contents: string) => boolean;
 		userName: () => string;
 		getWifiPassword: () => { password: string; ssid: string } | null;
@@ -47,7 +48,8 @@ declare const global: {
 			}>
 		>;
 		mkdir: (path: string) => boolean;
-		cp: (sourcePath: string, destPath: string) => boolean;
+		/** Copies `<name>.json` to `<name>.backup-<time>.json` next to it (FS.swift). */
+		keepCopy: (path: string, time: string) => string | null;
 		createFolderWatcher: (
 			path: string,
 			callback: (
