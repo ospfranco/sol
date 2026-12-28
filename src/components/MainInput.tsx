@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { DevSettings, Image, Text, TouchableOpacity, View } from "react-native";
 import { TextInput } from "react-native-macos";
 import { useStore } from "store";
-import { Widget } from "stores/ui.store";
+import { Widget } from "lib/item";
 import { BackButton } from "./BackButton";
 
 type Props = {

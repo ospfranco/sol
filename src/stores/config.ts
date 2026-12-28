@@ -1,44 +1,9 @@
+import { now } from "../lib/clock";
 import { solNative } from "../lib/SolNative";
 
 // Fork: from native, so the E2E build can point it at a temp dir.
 const CONFIG_DIRECTORY_PATH = solNative.configRoot;
 const SCRIPTS_DIRECTORY_PATH = `${CONFIG_DIRECTORY_PATH}/scripts`;
-
-export const PORTABLE_KEYS = [
-	"firstTranslationLanguage",
-	"secondTranslationLanguage",
-	"thirdTranslationLanguage",
-	"globalShortcut",
-	"showWindowOn",
-	"launchAtLogin",
-	"searchEngine",
-	"emojiSkinTone",
-	"customSearchUrl",
-	"shortcuts",
-	"showInAppBrowserBookMarks",
-	"hasDismissedGettingStarted",
-	"customItems",
-	"disabledItemIds",
-] as const;
-
-export const RUNTIME_CONFIG_KEYS = [
-	"frequencies",
-	"selectionTimestamps",
-	"openingTimestamps", // Fork: the last 10 openings per item (lib/searchRanking)
-	"history",
-	"onboardingStep",
-	// Cached application list so search works before the first scan finishes
-	"apps",
-] as const;
-
-export const UI_PERSISTED_KEYS = [
-	...RUNTIME_CONFIG_KEYS,
-	...PORTABLE_KEYS,
-] as const;
-
-export type PortableKey = (typeof PORTABLE_KEYS)[number];
-export type RuntimeConfigKey = (typeof RUNTIME_CONFIG_KEYS)[number];
-export type UIPersistedKey = (typeof UI_PERSISTED_KEYS)[number];
 
 const ensureDirectory = (path: string) => {
 	if (solNative.exists(path)) {
@@ -52,61 +17,56 @@ const ensureDirectory = (path: string) => {
 	}
 };
 
-const ensureConfigDirectories = () => {
-	ensureDirectory(CONFIG_DIRECTORY_PATH);
-	ensureDirectory(SCRIPTS_DIRECTORY_PATH);
-};
+ensureDirectory(CONFIG_DIRECTORY_PATH);
+ensureDirectory(SCRIPTS_DIRECTORY_PATH);
 
-ensureConfigDirectories();
+export type FileName = "config.json" | "state.json";
+export type Contents = Record<string, unknown>;
 
-export function getConfigPath(): string {
-	return `${CONFIG_DIRECTORY_PATH}/config.json`;
+export const isRecord = (value: unknown): value is Contents =>
+	value != null && typeof value === "object" && !Array.isArray(value);
+
+const pathOf = (name: string) => `${CONFIG_DIRECTORY_PATH}/${name}`;
+
+/** The file's text, or why there is none: enough to see whether the file changed. */
+export function readText(name: FileName): string {
+	return (
+		solNative.readFile(pathOf(name), true) ??
+		(solNative.exists(pathOf(name)) ? UNREADABLE : MISSING)
+	);
 }
+const MISSING = "(missing)";
+const UNREADABLE = "(unreadable)";
 
-export function getRuntimeStatePath(): string {
-	return `${CONFIG_DIRECTORY_PATH}/state.json`;
-}
-
-const readJsonFile = (
-	path: string,
-	fileName: string,
-): Record<string, any> | null => {
+/** What a file's text holds. `unreadable`: it is there, but isn't a JSON object or can't be read. */
+export function parseText(text: string): Contents | "missing" | "unreadable" {
+	if (text === MISSING) return "missing";
 	try {
-		const raw = solNative.readFile(path);
-		if (raw == null) return null;
-		return JSON.parse(raw);
-	} catch (e) {
-		console.error(`Failed to read ${fileName}:`, e);
-		return null;
+		const contents = JSON.parse(text);
+		return isRecord(contents) ? contents : "unreadable";
+	} catch {
+		return "unreadable";
 	}
-};
-
-const writeJsonFile = (
-	path: string,
-	fileName: string,
-	data: Record<string, any>,
-): boolean => {
-	try {
-		const json = JSON.stringify(data, null, 2);
-		return solNative.writeFile(path, json);
-	} catch (e) {
-		console.error(`Failed to write ${fileName}:`, e);
-		return false;
-	}
-};
-
-export function readJsonConfig(): Record<string, any> | null {
-	return readJsonFile(getConfigPath(), "config.json");
 }
 
-export function writeJsonConfig(data: Record<string, any>): boolean {
-	return writeJsonFile(getConfigPath(), "config.json", data);
+/** Returns the text it wrote, or null if it couldn't. */
+export function writeJsonFile(
+	name: FileName,
+	contents: Contents,
+): string | null {
+	const text = JSON.stringify(contents, null, 2);
+	if (solNative.writeFile(pathOf(name), text)) return text;
+	console.error(`Failed to write ${name}`);
+	return null;
 }
 
-export function readJsonRuntimeState(): Record<string, any> | null {
-	return readJsonFile(getRuntimeStatePath(), "state.json");
-}
-
-export function writeJsonRuntimeState(data: Record<string, any>): boolean {
-	return writeJsonFile(getRuntimeStatePath(), "state.json", data);
+/**
+ * Keeps the file as it is now in a copy next to it, `config.backup-<time>.json`, unless one of the
+ * copies is the same; the newest five stay. Returns the copy's name, or null if there is none.
+ */
+export function keepCopy(name: FileName): string | null {
+	const time = new Date(now()).toISOString().replace(/\..*|[-:]/g, "");
+	const copy = solNative.keepCopy(pathOf(name), time);
+	if (!copy) console.error(`Failed to copy ${name}`);
+	return copy;
 }

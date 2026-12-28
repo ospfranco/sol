@@ -30,7 +30,7 @@ One time: `./scripts/setup.sh`, then `bun install` and `cd macos && LANG=en_US.U
 - **Install for daily use:** `./scripts/install-local.sh` builds Release and replaces
   `/Applications/Sol.app` (old one to the Trash). `--build-only` builds and checks it without
   installing (log: `build/install-local.log`).
-- **Tests and checks:** `bun test src/lib`, `bun typecheck` (4 errors upstream at fork time),
+- **Tests and checks:** `bun test src`, `bun typecheck` (4 errors upstream at fork time),
   `bunx biome lint src`.
 - **E2E tests** (spec 0): see *Tests* below. Building the app they drive:
   `./scripts/e2e-build.sh` makes `sol-e2e.app` (own bundle id, JS bundled, never key, never
