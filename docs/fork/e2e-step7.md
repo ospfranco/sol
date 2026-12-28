@@ -156,8 +156,8 @@ The last one needs the Accessibility grant (below); the others need none for Sol
   Native's `Text` isn't in the macOS Accessibility tree (`RCTParagraphComponentView`
   answers `isAccessibilityElement` with NO), so rows can't be read.
 - **The build under test** behaves like the real Sol, unlike the E2E build: the `debug`
-  scheme's Debug configuration with `FORCE_BUNDLING=YES` (JS in the app, no Metro),
-  `RCT_NO_LAUNCH_PACKAGER=1`, and ad-hoc signing through an xcconfig (`CODE_SIGN_IDENTITY
+  scheme's Debug configuration (`macos/bundle.sh` puts the JS in every build, so no Metro)
+  with ad-hoc signing through an xcconfig (`CODE_SIGN_IDENTITY
   = -`, also per SDK, which the command line can't set; no team; hardened runtime off, as in
   the E2E configuration). No new app seams. `~/.config/sol/config.json` is seeded (the
   runner is a fresh VM; the helper refuses a folder it didn't seed): ⌥Space, onboarding

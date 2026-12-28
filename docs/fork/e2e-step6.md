@@ -245,8 +245,7 @@ with file search (spec 6), `loadingbar-js-driver` on 2026-12-28.
 
 - Finds the added or modified lines under `src/` since the merge base (committed and
   uncommitted; a renamed file counts as new) and untracked files as a whole, leaving out
-  tests, `src/testing/` (the e2e bridge: no unit test reaches it)
-  and `src/env*.ts`, and passes them to Stryker as `file:start-end` ranges.
+  tests and `src/testing/` (the e2e bridge: no unit test reaches it), and passes them to Stryker as `file:start-end` ranges.
 - Runs Stryker **10.2.0 through `bunx`** (pinned in the script), so `package.json` and
   `bun.lock` stay untouched (other tracks edit them). Its config is
   `scripts/stryker.config.json`.
