@@ -318,12 +318,63 @@ describe("⇧⌫ on a quick link", () => {
 		expect(ui.focusedWidget).toBe("SEARCH");
 	});
 
+	test("does nothing on another screen, whatever the query matches", () => {
+		select("Team Wiki");
+		ui.focusWidget("TRANSLATION");
+		expect(ui.currentItem.id).toBe("wiki");
+		press("backspace", { shift: true });
+		expect(ui.confirmDialogShown).toBe(false);
+		press("e", { meta: true }); // nor does ⌘E
+		expect(ui.focusedWidget).toBe("TRANSLATION");
+		expect(ui.quickLinkForm).toBeNull();
+	});
+
 	test("goes by the shift of the key itself, not by one pressed before", () => {
 		select("Team Wiki");
 		emit("keyDown", { keyCode: 60, meta: false, shift: true });
 		press("backspace");
 		expect(ui.confirmDialogShown).toBe(false);
 		expect(names()).toEqual(["Team Wiki", "Say Hello"]);
+	});
+});
+
+describe("holding Escape", () => {
+	const hold = (times = 3) => {
+		press("escape");
+		for (let i = 0; i < times; i++) press("escape", { repeat: true });
+	};
+
+	test("on a question over the quick-link form keeps the form and its text", () => {
+		ui.openQuickLinkForm();
+		ui.fillQuickLinkForm({ name: "Docs" });
+		emit("hotkey", { id: "empty_trash" });
+		expect(ui.confirmDialogShown).toBe(true);
+		hold();
+		expect(ui.confirmDialogShown).toBe(false);
+		expect(ui.focusedWidget).toBe("CREATE_ITEM");
+		expect(ui.quickLinkForm.name).toBe("Docs");
+		press("escape"); // a new press closes it
+		expect(ui.quickLinkForm).toBeNull();
+	});
+
+	test("on a question over the search doesn't hide Sol; a new press does", () => {
+		select("Team Wiki");
+		press("backspace", { shift: true });
+		hold();
+		expect(ui.query).toBe("Team Wiki");
+		expect(callsOf("hideWindow")).toEqual([]);
+		press("escape");
+		expect(callsOf("hideWindow")).toHaveLength(1);
+	});
+
+	test("without a question goes back to the search and then hides Sol", () => {
+		select("Team Wiki");
+		press("backspace", { shift: true });
+		press("escape");
+		ui.showSettings();
+		hold(1);
+		expect(ui.focusedWidget).toBe("SEARCH");
+		expect(callsOf("hideWindow")).toHaveLength(1);
 	});
 });
 

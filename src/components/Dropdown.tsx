@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { SelectableButton } from "./SelectableButton";
 import { useState } from "react";
+import { useStore } from "store";
 
 interface Props<T> {
 	value: T;
@@ -34,6 +35,7 @@ export const Dropdown = ({
 	onValueChange,
 	upward = false,
 }: Props<string | number>) => {
+	const store = useStore();
 	const [isOpen, open, close] = useBoolean();
 	const [isHovered, hoverOn, hoverOff] = useBoolean();
 	const colorScheme = useColorScheme();
@@ -108,7 +110,10 @@ export const Dropdown = ({
 						placeholder="Search..."
 						placeholderTextColor={colorScheme === "dark" ? "#777" : "#999"}
 						value={searchQuery}
-						onChangeText={setSearchQuery}
+						onChangeText={(text) => {
+							// A question in view leaves what is behind it as it is
+							if (!store.ui.confirmDialogShown) setSearchQuery(text);
+						}}
 						autoFocus
 					/>
 					<ScrollView
