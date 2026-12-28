@@ -58,5 +58,4 @@ e2e/characterization/reopen.test.ts > reopening Sol while the app is busy > afte
 e2e/characterization/reopen.test.ts > reopening Sol while the app is busy > the same after Enter launched an app # it counts as changed: spec 6 took a removed feature out of what the file's tests share
 e2e/characterization/reopen.test.ts > reopening Sol while the app and its main thread are busy > after Escape, the field holds only what is typed next # it counts as changed: spec 6 took a removed feature out of what the file's tests share
 e2e/characterization/reopen.test.ts > reopening Sol while the app and its main thread are busy > Enter in the emoji picker leaves none of its text # spec 6 removed the feature it used as an example, not the behaviour
-e2e/characterization/scripts.test.ts > an AppleScript that takes long > Sol opens apps while one runs: night # the base has no SOL_E2E_APPLESCRIPT_MS, so no script takes long there; with only that added it fails
-e2e/characterization/scripts.test.ts > an AppleScript that takes long > Sol opens apps while one runs: Toggle system appearance # as above
+e2e/characterization/scripts.test.ts > an AppleScript that takes long > Sol opens apps while one runs and the switch to dark mode waits for it # the base has no SOL_E2E_APPLESCRIPT_MS, so no script takes long there; with only that added it fails

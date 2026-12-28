@@ -92,20 +92,17 @@ describe("an AppleScript that takes long", () => {
 		{ env: { SOL_E2E_APPLESCRIPT_MS: "6000" } },
 	);
 
-	for (const [name, query] of [
-		["night", "night"],
-		["Toggle system appearance", "toggle system"],
-	]) {
-		test(`Sol opens apps while one runs: ${name}`, async () => {
+	test("Sol opens apps while one runs and the switch to dark mode waits for it", async () => {
+		const run = async (query: string, name: string) => {
+			await slow().show();
 			await slow().type(query);
 			await slow().expectRow(0, { text: name });
 			await slow().press("enter");
-			await slow().expectEffects([{ kind: "appleScript" }]);
-			await slow().show();
-			await slow().type("safari");
-			await slow().expectRow(0, { text: "Safari" });
-			await slow().press("enter");
-			await slow().expectEffects([{ kind: "openFile", path: /Safari\.app/ }]);
-		});
-	}
+		};
+		await run("night", "night");
+		await slow().expectEffects([{ kind: "appleScript", source: NIGHT }]);
+		await run("toggle system", "Toggle system appearance");
+		await run("safari", "Safari");
+		await slow().expectEffects([{ kind: "openFile", path: /Safari\.app/ }]);
+	});
 });
