@@ -140,6 +140,55 @@ describe("reading the browsers", () => {
 		expect(ids()).toEqual(["edge:g-docs", "edge:g-wiki"]);
 	});
 
+	test("Safari's keeps what it had while it can't be read", async () => {
+		browsers.safari = [NEWS];
+		browsers.hasAccess = true;
+		await start();
+		browsers.safari = null;
+		await open();
+		await open();
+		expect(ids()).toEqual(["safari:g-news"]);
+		expect(browsers.reads).toEqual([SAFARI_FILE, SAFARI_FILE]);
+		browsers.safari = [NEWS, DOCS];
+		await open();
+		expect(ids()).toEqual(["safari:g-news", "safari:g-docs"]);
+	});
+
+	for (const [what, text] of [
+		["gives no text", null],
+		["is empty", ""],
+	]) {
+		test(`one whose file ${what} keeps what it had, and is tried again each time`, async () => {
+			put(CHROME, NEWS);
+			await start();
+			files.set(CHROME, text);
+			await open();
+			await open();
+			expect(ids()).toEqual(["chrome:g-news"]);
+			expect(browsers.reads).toEqual([CHROME, CHROME]);
+			put(CHROME, NEWS, DOCS);
+			await open();
+			expect(ids()).toEqual(["chrome:g-news", "chrome:g-docs"]);
+		});
+	}
+
+	test("one at a time: a slow read never replaces a newer one", async () => {
+		await start();
+		browsers.hasAccess = true;
+		let finish;
+		browsers.safari = new Promise((done) => {
+			finish = done;
+		});
+		await open();
+		expect(browsers.reads).toEqual([SAFARI_FILE]);
+		browsers.safari = [NEWS, DOCS];
+		await open();
+		finish([NEWS]);
+		await settle();
+		await settle();
+		expect(ids()).toEqual(["safari:g-news", "safari:g-docs"]);
+	});
+
 	test("icons are read once, also when the bookmarks change", async () => {
 		put(CHROME, NEWS);
 		await start();
@@ -248,6 +297,16 @@ describe("what was saved under a bookmark's old id", () => {
 			"chrome:g-docs": 3,
 			"safari:g-news": 2,
 		});
+	});
+
+	test("waits while the browser's file gives no text", async () => {
+		configure({ shortcuts: { Docs_chrome_1: "command+d" } });
+		files.set(CHROME, null);
+		await start();
+		expect(json(CONFIG).shortcuts).toEqual({ Docs_chrome_1: "command+d" });
+		put(CHROME, NEWS, DOCS);
+		await open();
+		expect(json(CONFIG).shortcuts).toEqual({ "chrome:g-docs": "command+d" });
 	});
 
 	test("only goes by the first read: a later bookmark at an old place gets nothing", async () => {
