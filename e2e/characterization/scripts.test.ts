@@ -104,6 +104,40 @@ describe("scripts", () => {
 		await sol().expectRow(0, { text: "Linked Three" });
 	});
 
+	test("a script link that goes through another link is followed when that one changes", async () => {
+		const place = (name: string) => join(sol().configRoot, name);
+		for (const version of ["One", "Two"]) {
+			mkdirSync(place(`version-${version}`));
+			writeFileSync(join(place(`version-${version}`), "tool.sh"), `# name: Tool ${version}\necho\n`);
+		}
+		symlinkSync(place("version-One"), place("current"));
+		symlinkSync(join(place("current"), "tool.sh"), join(folder(), "tool.sh"));
+		await sol().type("tool");
+		await sol().expectRow(0, { text: "Tool One" });
+		rmSync(place("current"));
+		symlinkSync(place("version-Two"), place("current"));
+		await sol().expectRow(0, { text: "Tool Two" });
+	});
+
+	test("the config folder swapped for another: its scripts replace the old ones", async () => {
+		const root = sol().configRoot;
+		const [next, old] = [`${root}-next`, `${root}-old`];
+		try {
+			await Bun.$`cp -R ${root} ${next}`;
+			rmSync(join(next, "scripts", "hello.sh"));
+			writeFileSync(join(next, "scripts", "other.sh"), "# name: Say Other\necho\n");
+			await sol().type("say");
+			// Once Sol has seen this, no change from before the swap is still on its way to it.
+			write("last.sh", "Say Last");
+			await sol().waitForText("Say Last");
+			await Bun.$`mv ${root} ${old} && mv ${next} ${root}`;
+			await sol().waitForText("Say Other");
+			await gone("Say Hello");
+		} finally {
+			for (const dir of [next, old]) rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
 	// The config root is in the temp folder, which macOS reaches through a link (/var).
 	test("a scripts folder missing at launch, under a link, is watched once it is there @relaunch", async () => {
 		rmSync(folder(), { recursive: true });

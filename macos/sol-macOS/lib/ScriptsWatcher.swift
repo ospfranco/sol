@@ -4,7 +4,9 @@ import CoreServices
 /// Tells JS when something in the scripts folder changes (`scriptsChanged`, once per batch of
 /// changes). It lives as long as the app, whatever the JS runtime does. The folder may be missing,
 /// and it, a folder above it or a script in it may be a link: FSEvents follows links only when a
-/// stream is made, so `paths` holds what they lead to, and a change in that makes a new stream.
+/// stream is made, so `paths` holds what they lead to, and a change in that makes a new stream. A
+/// link itself can be far from the scripts, such as in the home folder. FSEvents would report all that
+/// happens below that folder, so `crossings` watches only which files the folder holds.
 final class ScriptsWatcher {
   static let shared = ScriptsWatcher()
 
@@ -13,6 +15,7 @@ final class ScriptsWatcher {
   private var folder = ""
   private var paths = Paths(folder: "")
   private var stream: FSEventStreamRef?
+  private var crossings: [DispatchSourceFileSystemObject] = []
 
   private init() {
     NSWorkspace.shared.notificationCenter.addObserver(
@@ -41,6 +44,8 @@ final class ScriptsWatcher {
       FSEventStreamRelease(stream)
       self.stream = nil
     }
+    crossings.forEach { $0.cancel() }
+    crossings = paths.crossings.compactMap(watchCrossing)
     self.paths = paths
     // Without a context: the watcher is never freed.
     let callback: FSEventStreamCallback = { _, _, count, eventPaths, flags, _ in
@@ -57,8 +62,37 @@ final class ScriptsWatcher {
         FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagUseCFTypes))
     else { return }
     FSEventStreamSetDispatchQueue(stream, queue)
-    if !FSEventStreamStart(stream) { NSLog("Could not watch \(folder)") }
+    guard FSEventStreamStart(stream) else {
+      NSLog("Could not watch \(folder)")
+      FSEventStreamInvalidate(stream)
+      FSEventStreamRelease(stream)
+      return
+    }
     self.stream = stream
+    recheck()  // a link may have changed before the stream started
+  }
+
+  /// Nil if the folder is missing or Sol may not read it.
+  private func watchCrossing(_ folder: String) -> DispatchSourceFileSystemObject? {
+    let descriptor = open(folder, O_EVTONLY)
+    if descriptor < 0 { return nil }
+    let source = DispatchSource.makeFileSystemObjectSource(
+      fileDescriptor: descriptor, eventMask: [.write, .delete, .rename], queue: queue)
+    source.setEventHandler { [self, unowned source] in
+      // A folder that is gone may have another in its place, with the same path.
+      recheck(force: !source.data.isDisjoint(with: [.delete, .rename]))
+    }
+    source.setCancelHandler { close(descriptor) }
+    source.resume()
+    return source
+  }
+
+  /// Watches anew if the scripts are elsewhere now.
+  private func recheck(force: Bool = false) {
+    let now = Paths(folder: folder)
+    guard force || now != paths else { return }
+    watch(now)
+    changed()
   }
 
   /// `lost`: macOS doesn't say what changed.
@@ -80,22 +114,29 @@ final class ScriptsWatcher {
     let parent: String
     /// The scripts folder's place in `parent`, the folder itself, and the files its links lead to.
     let scripts: [String]
+    /// The folders with a link on the way to one of these, or where the next part of the way
+    /// is missing.
+    let crossings: Set<String>
 
     init(folder: String) {
       let entry = folder as NSString
-      parent = Self.resolve(entry.deletingLastPathComponent)
-      let real = Self.resolve(folder)
+      var crossings = Set<String>()
+      let parent = Self.resolve(entry.deletingLastPathComponent, &crossings)
+      let real = Self.resolve(folder, &crossings)
       let files = (try? FileManager.default.contentsOfDirectory(atPath: real)) ?? []
-      let targets = files.sorted().map { real + "/" + $0 }.filter(Self.isLink).map { Self.resolve($0) }
+      let targets = files.sorted().map { real + "/" + $0 }.filter { Self.link($0) != nil }
+        .map { Self.resolve($0, &crossings) }
+      self.parent = parent
       scripts = [parent + "/" + entry.lastPathComponent, real] + targets.filter { !Self.isFolder($0) }
+      self.crossings = crossings.subtracting([real])
     }
 
     func concern(_ event: String) -> Bool {
-      scripts.contains { event == $0 || event.hasPrefix($0 + "/") }
+      event == parent || scripts.contains { event == $0 || event.hasPrefix($0 + "/") }
     }
 
-    private static func isLink(_ path: String) -> Bool {
-      (try? FileManager.default.destinationOfSymbolicLink(atPath: path)) != nil
+    private static func link(_ path: String) -> String? {
+      try? FileManager.default.destinationOfSymbolicLink(atPath: path)
     }
 
     private static func isFolder(_ path: String) -> Bool {
@@ -104,19 +145,40 @@ final class ScriptsWatcher {
     }
 
     /// The path without links, also if what it leads to is missing. (Not `resolvingSymlinksInPath`:
-    /// that takes /private off, which the events have.)
-    private static func resolve(_ path: String, links: Int = 8) -> String {
-      if let real = realpath(path, nil) {
-        defer { free(real) }
-        return String(cString: real)
+    /// that takes /private off, which the events have.) Adds the folders it crossed to `crossings`.
+    private static func resolve(_ path: String, _ crossings: inout Set<String>) -> String {
+      func parts(_ path: String) -> [Substring] { path.split(separator: "/").reversed() }
+      var rest = parts(path)
+      var real = ""
+      var links = 0
+      while let part = rest.popLast() {
+        if part == "." { continue }
+        if part == ".." {
+          real = real.isEmpty ? "" : canonical((real as NSString).deletingLastPathComponent)
+          continue
+        }
+        let next = real + "/" + part
+        if links < 32, let target = link(next) {
+          links += 1
+          rest += parts(target)
+          crossings.insert(real.isEmpty ? "/" : real)
+          if target.hasPrefix("/") { real = "" }
+        } else {
+          if !FileManager.default.fileExists(atPath: next) {
+            crossings.insert(real.isEmpty ? "/" : real)
+          }
+          real = canonical(next)
+        }
       }
-      let parent = (path as NSString).deletingLastPathComponent
-      if parent == path || parent.isEmpty { return path }
-      if links > 0, let target = try? FileManager.default.destinationOfSymbolicLink(atPath: path) {
-        return resolve(target.hasPrefix("/") ? target : parent + "/" + target, links: links - 1)
-      }
-      return (resolve(parent, links: links) as NSString)
-        .appendingPathComponent((path as NSString).lastPathComponent)
+      return real.isEmpty ? "/" : real
+    }
+
+    /// As the events write it: with the capitals the disk has. "" for the root.
+    private static func canonical(_ path: String) -> String {
+      guard let real = realpath(path, nil) else { return path }
+      defer { free(real) }
+      let name = String(cString: real)
+      return name == "/" ? "" : name
     }
   }
 }
