@@ -8,13 +8,18 @@ import {
 	calls,
 	callsOf,
 	emit,
+	failOnErrors,
 	files,
 	locked,
+	loginItem,
 	STATE,
 	settle,
 	startSol,
+	takeErrors,
 	writes,
 } from "./stores.harness";
+
+failOnErrors();
 
 const json = (path) => JSON.parse(files.get(path));
 const save = (path, contents) => files.set(path, JSON.stringify(contents));
@@ -23,6 +28,8 @@ const copies = (name) =>
 	[...files]
 		.filter(([path]) => path.startsWith(`/config/${name}.backup-`))
 		.map(([, text]) => text);
+/** The errors Sol logged, each once; the test expects them. */
+const logged = () => [...new Set(takeErrors())].sort();
 const toasts = () => callsOf("showToast").map(([text]) => text);
 
 const DEFAULT_SHORTCUTS = {
@@ -109,6 +116,8 @@ beforeEach(() => {
 	locked.clear();
 	applications.length = 0;
 	applications.push(SAFARI);
+	loginItem.status = "notRegistered";
+	loginItem.answer = null;
 });
 
 describe("loading", () => {
@@ -125,6 +134,7 @@ describe("loading", () => {
 	test("files in use load as they are", async () => {
 		save(CONFIG, CONFIG_IN_USE);
 		save(STATE, STATE_IN_USE);
+		loginItem.status = "enabled";
 		const { ui, emoji } = await startSol();
 		expect(inStore(ui, Object.keys(CONFIG_IN_USE))).toEqual(CONFIG_IN_USE);
 		const { apps, emoji: savedEmoji, ...state } = STATE_IN_USE;
@@ -331,6 +341,10 @@ describe("a file that can't be read", () => {
 		expect(toasts()).toHaveLength(1);
 		expect(toasts()[0]).toContain("config.json");
 		expect(toasts()[0]).toContain("state.json");
+		expect(logged()).toEqual([
+			"Failed to copy config.json",
+			"Failed to copy state.json",
+		]);
 	});
 });
 
@@ -611,14 +625,16 @@ describe("saving", () => {
 		}
 		expect(json(CONFIG)).toEqual(EDITED);
 		expect(toasts()).toEqual([expect.stringContaining("customItems")]);
+		expect(logged()).toEqual(["Failed to copy config.json"]);
 	});
 
-	for (const [what, breakIt, comeBack] of [
-		["broken", () => files.set(CONFIG, "{ oops"), () => {}],
+	for (const [what, breakIt, comeBack, errors] of [
+		["broken", () => files.set(CONFIG, "{ oops"), () => {}, []],
 		[
 			"missing, and can't be written,",
 			() => locked.add(CONFIG),
 			() => locked.clear(),
+			["Failed to write config.json"],
 		],
 	]) {
 		const start = async () => {
@@ -626,6 +642,7 @@ describe("saving", () => {
 			save(STATE, STATE_IN_USE);
 			const root = await startSol();
 			expect(toasts()).toEqual([expect.stringContaining("config.json")]);
+			expect(logged()).toEqual(errors);
 			save(CONFIG, EDITED);
 			comeBack();
 			return root;
@@ -659,10 +676,33 @@ describe("saving", () => {
 		ui.setSearchEngine("bing");
 		ui.setSearchEngine("google");
 		expect(toasts()).toEqual([expect.stringContaining("config.json")]);
+		expect(logged()).toEqual(["Failed to write config.json"]);
 		locked.clear();
 		ui.setFirstTranslationLanguage("it");
 		expect(json(CONFIG)).toMatchObject({
 			searchEngine: "google",
+			firstTranslationLanguage: "it",
+		});
+	});
+
+	test("an error while saving is logged, and the next save works", async () => {
+		const { ui } = await startInUse();
+		const { solNative } = await import("../lib/SolNative");
+		const { writeFile } = solNative;
+		solNative.writeFile = () => {
+			throw new Error("disk on fire");
+		};
+		try {
+			ui.setSearchEngine("bing");
+		} finally {
+			solNative.writeFile = writeFile;
+		}
+		expect(logged()).toEqual([
+			"Could not save the settings Error: disk on fire",
+		]);
+		ui.setFirstTranslationLanguage("it");
+		expect(json(CONFIG)).toMatchObject({
+			searchEngine: "bing",
 			firstTranslationLanguage: "it",
 		});
 	});
@@ -678,6 +718,7 @@ describe("saving", () => {
 		locked.add(CONFIG);
 		ui.setSearchEngine("bing");
 		expect(toasts()).toEqual([cantWrite, cantWrite]);
+		expect(logged()).toEqual(["Failed to write config.json"]);
 	});
 
 	test("a clash says Sol's value is saved only once it is", async () => {
@@ -691,6 +732,7 @@ describe("saving", () => {
 		expect(toasts()).toEqual([
 			"config.json can't be written, so Sol's changes aren't saved.",
 		]);
+		expect(logged()).toEqual(["Failed to write config.json"]);
 
 		locked.clear();
 		ui.setSearchEngine("bing");
@@ -748,6 +790,7 @@ describe("saving", () => {
 			}
 			expect(files.get(CONFIG)).toBe(old);
 			expect(inStore(ui, ["history"]).history).toEqual(STATE_IN_USE.history);
+			expect(logged()).toEqual(["Failed to copy config.json"]);
 		});
 	});
 
@@ -763,6 +806,7 @@ describe("saving", () => {
 			ui.addToHistory("new");
 			expect(json(STATE).history).toContain("new");
 			expect(json(STATE).emoji).toEqual(emoji);
+			expect(logged()).toEqual(["Failed to copy state.json"]);
 		} finally {
 			solNative.keepCopy = keepCopy;
 		}
@@ -805,6 +849,162 @@ describe("saving", () => {
 		expect(json(STATE)).toEqual({
 			...STATE_IN_USE,
 			history: [...STATE_IN_USE.history, "new"],
+		});
+	});
+});
+
+describe("launch at login", () => {
+	const ON = { ...CONFIG_IN_USE, launchAtLogin: true };
+	const switched = () => callsOf("setLaunchAtLogin").flat();
+	/** Opens Settings, which reads the status; whether the switch is on. */
+	const shown = async (ui) => {
+		await ui.getLaunchAtLoginStatus();
+		return ui.opensAtLogin;
+	};
+
+	test("a first launch changes nothing; the next one switches it on", async () => {
+		const { ui } = await startSol();
+		expect(await shown(ui)).toBe(false);
+		expect(switched()).toEqual([]);
+		expect(json(CONFIG).launchAtLogin).toBe(true);
+
+		const next = await startSol();
+		expect(switched()).toEqual([true]);
+		expect(await shown(next.ui)).toBe(true);
+	});
+
+	for (const [launchAtLogin, status, asked] of [
+		[true, "enabled", []],
+		[true, "requiresApproval", []], // switched off in System Settings
+		[true, "notRegistered", [true]], // missing
+		[true, "notFound", [true]],
+		[false, "enabled", [false]],
+		[false, "requiresApproval", [false]],
+		[false, "notRegistered", []],
+		[false, "notFound", []],
+	]) {
+		test(`a launch with the choice ${launchAtLogin} and the status ${status} asks macOS ${JSON.stringify(asked)}`, async () => {
+			save(CONFIG, { ...CONFIG_IN_USE, launchAtLogin });
+			loginItem.status = status;
+			const { ui } = await startSol();
+			expect(switched()).toEqual(asked);
+			expect(ui.opensAtLogin).toBe(loginItem.status === "enabled");
+			expect(json(CONFIG).launchAtLogin).toBe(launchAtLogin);
+			expect(toasts()).toEqual([]);
+		});
+	}
+
+	test("a refusal at launch gives no toast; the choice stays and the switch is off", async () => {
+		save(CONFIG, ON);
+		loginItem.answer = { status: "notRegistered", error: "Not permitted" };
+		for (let i = 0; i < 2; i++) {
+			const { ui } = await startSol();
+			expect(switched()).toEqual([true]);
+			expect(ui.opensAtLogin).toBe(false);
+			expect(toasts()).toEqual([]);
+			expect(json(CONFIG).launchAtLogin).toBe(true);
+		}
+	});
+
+	test("the switch always asks macOS, which may still want approval: Sol says so", async () => {
+		save(CONFIG, ON);
+		loginItem.status = "requiresApproval";
+		loginItem.answer = { status: "requiresApproval", error: "Not permitted" };
+		const { ui } = await startSol();
+		ui.setLaunchAtLogin(true);
+		await settle();
+		expect(switched()).toEqual([true]);
+		expect(toasts()).toEqual([expect.stringContaining("System Settings")]);
+
+		loginItem.answer = null;
+		ui.setLaunchAtLogin(false);
+		await settle();
+		expect(switched()).toEqual([true, false]);
+		expect(toasts()).toHaveLength(1);
+	});
+
+	test("macOS refuses the switch: Sol says why and keeps the choice", async () => {
+		save(CONFIG, CONFIG_IN_USE);
+		const { ui } = await startSol();
+		loginItem.answer = { status: "notRegistered", error: "Not permitted" };
+		ui.setLaunchAtLogin(true);
+		await settle();
+		expect(ui.opensAtLogin).toBe(false);
+		expect(toasts()).toEqual([expect.stringContaining("Not permitted")]);
+		expect(json(CONFIG).launchAtLogin).toBe(true);
+	});
+
+	for (const [status, error] of [
+		["requiresApproval", "Not permitted"],
+		["requiresApproval", null],
+		["enabled", "Not permitted"],
+		["notRegistered", "Not permitted"],
+	]) {
+		for (const how of ["the switch", "an edit of config.json"]) {
+			test(`${how} to off that macOS refuses gives a toast (${status}, ${error})`, async () => {
+				save(CONFIG, ON);
+				loginItem.status = "requiresApproval";
+				const { ui } = await startSol();
+				loginItem.answer = { status, error };
+				if (how === "the switch") ui.setLaunchAtLogin(false);
+				else {
+					save(CONFIG, { ...ON, launchAtLogin: false });
+					emit("onShow");
+				}
+				await settle();
+				expect(switched()).toEqual([false]);
+				expect(toasts()).toEqual([
+					expect.stringMatching(
+						error ? /switch off.*: Not permitted$/ : /switch off/,
+					),
+				]);
+			});
+		}
+	}
+
+	test("the switch pressed while a launch still asks for the status wins", async () => {
+		save(CONFIG, ON);
+		const { ui } = await startSol();
+		loginItem.status = "notRegistered";
+		ui.hydrate();
+		ui.setLaunchAtLogin(false);
+		await settle();
+		expect(switched()).toEqual([true, false]);
+	});
+
+	describe("an edit of config.json", () => {
+		const edit = async (config) => {
+			save(CONFIG, config);
+			emit("onShow");
+			await settle();
+		};
+
+		test("of the choice is carried out", async () => {
+			save(CONFIG, ON);
+			await startSol();
+			await edit({ ...ON, launchAtLogin: false });
+			expect(switched()).toEqual([true, false]);
+			expect(loginItem.status).toBe("notRegistered");
+		});
+
+		test("of the choice that macOS refuses gives a toast", async () => {
+			save(CONFIG, CONFIG_IN_USE);
+			await startSol();
+			loginItem.answer = { status: "notRegistered", error: "Not permitted" };
+			await edit(ON);
+			expect(switched()).toEqual([true]);
+			expect(toasts()).toEqual([expect.stringContaining("Not permitted")]);
+		});
+
+		test("of something else leaves the login item alone, as does Reload Config", async () => {
+			save(CONFIG, ON);
+			const { ui } = await startSol();
+			loginItem.status = "notRegistered";
+			await edit({ ...ON, searchEngine: "bing" });
+			ui.reloadJsonConfig();
+			await settle();
+			expect(ui.searchEngine).toBe("bing");
+			expect(switched()).toEqual([true]); // the launch
 		});
 	});
 });

@@ -51,6 +51,29 @@ describe("settings", () => {
 		expect(opened.url).toBe("https://duckduckgo.com/?q=qwxzv");
 	});
 
+	test("typing while a global shortcut's question shows doesn't filter an open dropdown", async () => {
+		await sol().reset({ config: { shortcuts: { empty_trash: "command+option+3" } } });
+		await openSettings();
+		await sol().click({ text: "Google" });
+		await sol().waitForText("DuckDuckGo");
+		await sol().settled(); // its filter has taken the focus
+		expect((await sol().window()).inputFocused).toBe(true);
+		await sol().hotkey("empty_trash");
+		await sol().waitForText("Clear Trash");
+		await sol().type("bing");
+		await sol().settled();
+		await sol().press("escape");
+		await sol().settled();
+		const texts = (await sol().tree()).filter((n) => !n.hidden).map((n) => n.text);
+		expect(texts).not.toContain("Clear Trash");
+		expect(texts).toContain("DuckDuckGo");
+		await sol().type("bing"); // now it does
+		await waitFor(
+			async () => ((await sol().tree()).some((n) => !n.hidden && n.text === "DuckDuckGo") ? undefined : true),
+			"the dropdown to be filtered",
+		);
+	});
+
 	test("the shortcut recorder is gone after Sol was hidden", async () => {
 		const RECORDER = "Enter Key Combination";
 		await openSettings();

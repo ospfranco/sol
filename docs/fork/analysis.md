@@ -110,7 +110,7 @@ There is no router. `ui.focusedWidget` (enum `Widget`, `lib/item.ts`) selects on
 | System commands: Sleep, Restart, Shut Down (confirm), Lock, AirDrop, Empty Trash, toggle dark mode | `items.tsx`, `DarkMode.swift` |
 | "Paste as JSON" | `items.tsx:617-679` |
 | Wi-Fi password copy/reveal (QR toast; needs Location permission) | `items.tsx:712-752`, `JSIBindings.mm:96-150`, `QRGenerator.swift` |
-| Launch at login | `SMAppService.mainApp`, `SolNative.swift` `setLaunchAtLogin` |
+| Launch at login | `SMAppService.mainApp`, `SolNative.swift` `setLaunchAtLogin`, `getLaunchAtLoginStatus`; `ui.store.tsx` `applyLaunchAtLogin`, `opensAtLogin` |
 | Onboarding (choose Opt/Ctrl/Cmd+Space) and permissions bar (the fork: one bar for all needed access, `ui.isMissingAccess`, which opens Settings → Access) | `widgets/onboarding.widget.tsx`, `components/PermissionsBar.tsx`, `settings/access.tsx` |
 | Quit (command, ⌘Q) and restart Sol (fork) | `items.tsx`, `Main.storyboard`, `SolNative.swift` (`quit`, `relaunch`) |
 | Toasts | `ToastManager.swift`, `ToastView.swift` |
@@ -175,7 +175,7 @@ Drop `foo.sh` or `foo.applescript` into `~/.config/sol/scripts/` with `# name: F
 | User config (portable: languages, global shortcut, showWindowOn, launchAtLogin, searchEngine, emojiSkinTone, customSearchUrl, shortcuts, bookmarks toggle, customItems, disabledItemIds, ...) | `~/.config/sol/config.json` | `src/stores/persisted-config.ts` (`UI_VALUES`), `config.ts` |
 | Runtime state: frequencies, selectionTimestamps, openingTimestamps (the last 10 openings per item, fork spec 4), history (the last 500 searches in the fork), onboardingStep, cached apps list, plus the sub-object `emoji` (frequently used) | `~/.config/sol/state.json` | the same |
 | User scripts | `~/.config/sol/scripts/` | `config.ts:4`, `scripts.store.tsx` |
-| Launch at login | macOS (`SMAppService.mainApp`, keyed by bundle id) | `SolNative.swift` `setLaunchAtLogin` |
+| Launch at login | macOS (`SMAppService.mainApp`, keyed by bundle id). `launchAtLogin` in `config.json` is the user's choice: at launch, or when an edit changed it, Sol registers a missing item (`notRegistered`, `notFound`) but leaves `requiresApproval` alone: the user switched it off in System Settings | `SolNative.swift` `setLaunchAtLogin` |
 | TCC permissions (Accessibility, Location, Full Disk Access, Automation) | keyed by bundle id: `com.ospfranco.sol` (release) / `com.ospfranco.sol.debug` (debug) | pbxproj lines 696, 735 |
 
 Notes:

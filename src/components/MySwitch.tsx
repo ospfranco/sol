@@ -6,12 +6,19 @@ interface Props {
 	value: boolean;
 	onValueChange: (v: boolean) => void;
 	disabled?: boolean;
+	testID?: string;
 }
 
-export const MySwitch: FC<Props> = ({ value, onValueChange, disabled }) => {
+export const MySwitch: FC<Props> = ({
+	value,
+	onValueChange,
+	disabled,
+	testID,
+}) => {
 	return (
 		<TouchableOpacity
 			disabled={disabled}
+			testID={testID}
 			// @ts-expect-error
 			enableFocusRing={false}
 			onPress={() => {

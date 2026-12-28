@@ -1,3 +1,5 @@
+import type { Item } from "./item";
+
 /** What the quick-link form asks for. */
 export interface QuickLinkFields {
 	name: string;
@@ -6,9 +8,9 @@ export interface QuickLinkFields {
 	color: string;
 }
 
-/** The open form: what is in it, and which quick link it edits (null: a new one). */
+/** The open form: what is in it, and the quick link it edits as it was then (null: a new one). */
 export interface QuickLinkForm extends QuickLinkFields {
-	itemId: string | null;
+	original: Item | null;
 }
 
 export const QUICK_LINK_COLORS = [

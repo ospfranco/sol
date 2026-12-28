@@ -1,5 +1,15 @@
 import { NativeEventEmitter, NativeModules } from "react-native";
 
+/**
+ * Sol as a login item, in macOS' words. `requiresApproval`: it doesn't open until the user allows it
+ * in System Settings.
+ */
+export type LaunchAtLoginStatus =
+	| "enabled"
+	| "requiresApproval"
+	| "notRegistered"
+	| "notFound";
+
 class SolNative extends NativeEventEmitter {
 	openFile: (path: string) => void;
 	hideWindow: () => void;
@@ -11,7 +21,11 @@ class SolNative extends NativeEventEmitter {
 	executeAppleScript: (source: string) => void;
 	setGlobalShortcut: (key: "command" | "option" | "control") => void;
 	requestAccessibilityAccess: () => Promise<void>;
-	setLaunchAtLogin: (v: boolean) => void;
+	// The status after it, and why macOS refused if it did
+	setLaunchAtLogin: (
+		v: boolean,
+	) => Promise<{ status: LaunchAtLoginStatus; error: string | null }>;
+	getLaunchAtLoginStatus: () => Promise<LaunchAtLoginStatus>;
 	getAccessibilityStatus: () => Promise<boolean>;
 	pasteToFrontmostApp: (content: string) => void;
 	copyPassword: (password: string) => void; // Fork
@@ -78,6 +92,7 @@ class SolNative extends NativeEventEmitter {
 		this.setGlobalShortcut = module.setGlobalShortcut;
 		this.requestAccessibilityAccess = module.requestAccessibilityAccess;
 		this.setLaunchAtLogin = module.setLaunchAtLogin;
+		this.getLaunchAtLoginStatus = module.getLaunchAtLoginStatus;
 		this.getAccessibilityStatus = module.getAccessibilityStatus;
 		this.pasteToFrontmostApp = module.pasteToFrontmostApp;
 		this.copyPassword = module.copyPassword;
