@@ -7,6 +7,7 @@ import type { EmojiSkinTone } from "lib/emojiSkinTones";
 import { type Item, ItemType, newItemId, Widget } from "lib/item";
 import {
 	fillInQuickLink,
+	findEdited,
 	QUICK_LINK_COLORS,
 	type QuickLinkFields,
 	type QuickLinkForm,
@@ -417,6 +418,8 @@ export const createUIStore = (root: IRootStore) => {
 			if (store.quickLinkForm?.itemId !== itemId) {
 				store.quickLinkForm = {
 					itemId,
+					original: item ? { ...item } : null,
+					knownIds: store.customItems.map(({ id }) => id),
 					name: item?.name ?? "",
 					text: item?.text ?? "",
 					icon: item?.icon || "Apple",
@@ -435,11 +438,11 @@ export const createUIStore = (root: IRootStore) => {
 		},
 		saveQuickLink: () => {
 			if (!store.quickLinkForm) return;
-			const { itemId, ...fields } = store.quickLinkForm;
-			const edited = store.customItems.find(({ id }) => id === itemId);
+			const { original, name, text, icon, color } = store.quickLinkForm;
+			const edited = findEdited(store.customItems, store.quickLinkForm);
 			const link = fillInQuickLink(
-				edited ?? { id: itemId ?? newItemId(), type: ItemType.CUSTOM },
-				fields,
+				edited ?? original ?? { id: newItemId(), type: ItemType.CUSTOM },
+				{ name, text, icon, color },
 			);
 			if (!link) {
 				solNative.showToast("A quick link needs a name and a link", "error");

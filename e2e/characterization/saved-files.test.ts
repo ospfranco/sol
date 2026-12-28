@@ -174,3 +174,39 @@ describe("saved files", () => {
 		expect(mode("dotfiles/sol.json")).toBe("600");
 	});
 });
+
+describe("quick links edited by hand in config.json", () => {
+	const WIKI = { id: "team-wiki", name: "Team Wiki", icon: "Apple", color: "#007AFF", text: "https://wiki.example.com", type: "CUSTOM" };
+
+	async function find(name: string) {
+		await sol().press("cmd+a");
+		await sol().type(name);
+		await sol().expectRow(0, { text: name });
+	}
+
+	test("a script stays one when it was taken out while its form was open", async () => {
+		const script = { ...WIKI, id: "hello", name: "Say Hello", text: 'say "hello"', isApplescript: true };
+		await sol().reset({ config: { customItems: [WIKI, script] } });
+		await find("Say Hello");
+		await sol().press("cmd+e");
+		await sol().expectElement("quick-link-name", { text: "Say Hello" });
+		await sol().hide();
+		writeFileSync(path("config.json"), JSON.stringify({ customItems: [WIKI] }));
+		await sol().show();
+		await sol().click({ text: "Update" });
+		await sol().expectElement("search-input", { text: "" });
+		await find("Say Hello");
+		await sol().press("enter");
+		await sol().expectEffects([{ kind: "appleScript", source: script.text }]);
+	});
+
+	test("of two with the same id, deleting one keeps the other", async () => {
+		await sol().reset({ config: { customItems: [WIKI, { ...WIKI, name: "Handbook" }] } });
+		await find("Handbook");
+		await sol().press("shift+backspace");
+		await sol().waitForText('Delete "Handbook"');
+		await sol().press("enter");
+		await waitFor(() => (read("config.json").includes("Handbook") ? undefined : true), "Handbook to be deleted");
+		await find("Team Wiki");
+	});
+});

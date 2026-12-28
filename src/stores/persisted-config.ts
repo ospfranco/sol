@@ -74,13 +74,17 @@ const isItem = (value: unknown): value is Item =>
 const items = listOf(isItem);
 
 /**
- * Old quick links, and those added by hand, may have no id. It comes from what is in them, so it is
- * the same at every load until Sol writes it.
+ * Old quick links, and those added by hand, may have no id, or the one of a link before them. A new
+ * one comes from what is in them, so it is the same at every load until Sol writes it.
  */
 function withIds(links?: Item[]) {
 	const ids = new Set(links?.map(({ id }) => id));
+	const kept = new Set<string>();
 	return links?.map((link) => {
-		if (link.id) return link;
+		if (link.id && !kept.has(link.id)) {
+			kept.add(link.id);
+			return link;
+		}
 		let id = uuidv5(JSON.stringify(link), uuidv5.URL);
 		while (ids.has(id)) id = uuidv5(id, uuidv5.URL); // the same link twice
 		ids.add(id);
