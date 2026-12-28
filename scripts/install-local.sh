@@ -3,12 +3,33 @@
 # Same bundle id as upstream Sol, so settings carry over. The previous app goes
 # to the Trash. macOS asks again for Accessibility etc. after the first install,
 # because the build is signed with your own certificate.
+# Usage: ./scripts/install-local.sh [--build-only]   (log in build/install-local.log)
+#   --build-only: build and check the app, but don't install it or touch the running one.
 set -e
 cd "$(dirname "$0")/.."
 export LANG=en_US.UTF-8
 
-xcodebuild -workspace macos/sol.xcworkspace -scheme release -configuration Release \
-  -derivedDataPath build -allowProvisioningUpdates build -quiet
+build_only=0
+for arg in "$@"; do
+  case $arg in
+    --build-only) build_only=1 ;;
+    *) echo "unknown argument: $arg (usage: $0 [--build-only])" >&2; exit 2 ;;
+  esac
+done
+
+mkdir -p build
+log=build/install-local.log
+echo "building Sol (Release, log: $log)"
+if ! xcodebuild -workspace macos/sol.xcworkspace -scheme release -configuration Release \
+    -destination 'platform=macOS,arch=arm64' ARCHS=arm64 \
+    -derivedDataPath build -allowProvisioningUpdates build >"$log" 2>&1; then
+  # "failed with exit code 0" is Xcode's noise about commands that succeeded.
+  errors=$(grep -E "error:" "$log" | grep -v "CoreSimulator\|CoreDevice\|failed with exit code 0" | sort -u | head -20)
+  [ -n "$errors" ] || errors=$(tail -20 "$log")
+  echo "$errors" >&2
+  echo "BUILD FAILED, nothing installed (full log: $log)" >&2
+  exit 1
+fi
 app=build/Build/Products/Release/Sol.app
 [ -d "$app" ] || { echo "build output not found: $app" >&2; exit 1; }
 
@@ -20,6 +41,11 @@ case $entitlements in
   "") echo "could not read the build's entitlements, nothing installed" >&2; exit 1 ;;
   *get-task-allow*) echo "the build allows debugging (get-task-allow), nothing installed" >&2; exit 1 ;;
 esac
+
+if [ $build_only -eq 1 ]; then
+  echo "built and checked, not installed: $app"
+  exit 0
+fi
 
 osascript -e 'quit app id "com.ospfranco.sol"' 2>/dev/null || true
 sleep 1
