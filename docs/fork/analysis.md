@@ -33,7 +33,7 @@ index.js -> src/app.tsx -> StoreProvider(root) -> containers/root.container.tsx 
 
 1. **Classic module `SolNative`** (an `RCTEventEmitter`). Swift `macos/sol-macOS/lib/SolNative.swift`, ObjC export table `macos/sol-macOS/lib/SolNative.mm:29-113`. These methods are async (promise or fire-and-forget): AppleScript/bash execution, paste/insert to the frontmost app, toasts, hotkey registration, launch at login, and so on. Constants: `accentColor` and `OSVersion` (`SolNative.swift:20-27`).
 2. **JSI `global.__SolProxy`** installed by the synchronous `install()` (`SolNative.mm:12-27` -> `JSIBindings.mm:55-820`). These functions are synchronous or return promises created through `AsyncJS.h`: `setHeight`, `hide/showWindow`, fs (`ls`, `exists`, `readFile`, `writeFile`, `mkdir`, `keepCopy`), `getWifiPassword`, `getWifiInfo`, `getApplications`, `userName`. Registered at `JSIBindings.mm:783-817`. Types are in `src/globals.d.ts:50-110`.
-3. **Events native -> JS.** `SolEmitter` singleton (`macos/sol-macOS/lib/SolEmitter.swift`) dispatches through the RCTEventEmitter only while JS listeners exist (`hasListeners`, toggled in `SolNative.swift:30-36`). Supported events (`SolNative.swift:47-60`): `keyDown`, `keyUp`, `onShow`, `onHide`, `hotkey`, `scriptsChanged` (from `ScriptsWatcher.swift`), `applicationsChanged` (emitted, but the JS listener is commented out at `ui.store.tsx:1388-1391`).
+3. **Events native -> JS.** `SolEmitter` singleton (`macos/sol-macOS/lib/SolEmitter.swift`) dispatches through the RCTEventEmitter only while JS listeners exist (`hasListeners`, toggled in `SolNative.swift:30-36`). Supported events (`SolNative.swift:47-60`): `keyDown`, `keyUp`, `onShow`, `onHide`, `hotkey`, `scriptsChanged` (from `ScriptsWatcher.swift`), `applicationsChanged` (never emitted since the fork dropped the folder watcher; its JS listener was commented out).
 4. **`src/lib/SolNative.ts`** wraps both channels in one class (`solNative` singleton). Every native call has to be declared and assigned by hand here (`SolNative.ts:3-128` declarations, `130-238` assignments).
 
 ### 1.3 Keyboard handling (important to understand before changing UX)
@@ -80,7 +80,7 @@ There is no router. `ui.focusedWidget` (enum `Widget`, `lib/item.ts`) selects on
 3. `ui.searchItems` filters out `disabledItemIds`. `SearchWidget` renders it with `LegendList`.
 4. Enter (`keystroke.store.ts:121-430`, SEARCH branch ~252-428): emoji mode (fork spec 5) -> paste, ⌘ copy, ⌥ copy the shortcode. Otherwise: empty query -> Settings → Access when needed access is missing (fork) / getting-started page / nothing. Shift+Enter -> translate. Cmd+Enter or no results -> web search (`lib/searchEngines.ts`); without results the list shows a row for it (`ui.webSearchItem`, fork spec 3). Temporary result -> copy. Otherwise record the selection, hide (unless `preventClose`), then `metaCallback` | `callback` | `openFile(url)` | custom item (AppleScript or URL).
 5. One source has a separate widget: **emoji** (`lib/emojiSearch.ts`, then its own MiniSearch for categories and typos; the main list has them too in emoji mode).
-6. **Apps.** JSI `getApplications` -> `ApplicationSearcher.getAllApplications` (`ApplicationSearcher.swift:264-338`) walks `/Applications`, `/System/Applications`, `~/Applications` (plus a few fixed CoreServices apps), resolves aliases and symlinks, and reads `kMDItemDisplayName` for the localized name. It is called at hydrate **and on every `onShow`** (`ui.store.tsx:878`). The last app list is cached in state.json (`apps` key) for instant search after login.
+6. **Apps.** JSI `getApplications` -> `ApplicationSearcher.getAllApplications` (`ApplicationSearcher.swift`) walks `/Applications`, `/System/Applications`, `~/Applications` (plus a few fixed CoreServices apps), resolves aliases and symlinks, and reads `kMDItemDisplayName` for the localized name. It is called at hydrate **and on every `onShow`** (`ui.store.tsx`), but in the fork it walks the folders again only when one of the folders, links or apps it went through isn't as it was (`Scan.isCurrent`: a `stat` of each, the places links lead to included), or when something couldn't be read. Which apps run is asked every time, and so is the display name of an app installed or renamed in the last hour, since Spotlight has the translated name only once it has indexed the app. The last app list is cached in state.json (`apps` key) for instant search after login.
 
 ---
 
@@ -252,7 +252,7 @@ Notes:
 2. *File search: removed (spec 6).*
 3. *File search: removed (spec 6).*
 4. *File search: removed (spec 6).*
-5. **Full app rescan on every panel show.** `onShow` -> `getApps()` (`ui.store.tsx:878`) walks all app dirs and calls `MDItemCreateWithURL` per app (`ApplicationSearcher.swift:264-338`), then `updateApps` replaces the list, so its search text is prepared again (`ui.searchEntries`). The FSEvents watcher plus the `applicationsChanged` event already exist; the JS listener is commented out (`ui.store.tsx:1388-1391`).
+5. **Full app rescan on every panel show: half fixed in the fork.** The native side scans only after a change (section 1.7, point 6). `updateApps` still replaces the list on every show, so its search text is prepared again (`ui.searchEntries`) and state.json may be written.
 6. **MiniSearch staleness: fixed in the fork** (spec 4) for the main list, which no longer uses MiniSearch: it searches the store's own items, so what is reloaded or edited there is what runs. Still true: bookmark ids are `${title}_${browser}_${index}` (`getSafariBookmarks`, `getChromiumBookmarks`), so they are unstable, and a bookmark's usage is lost when its position changes.
 7. **Bookmarks refresh only while Full Disk Access is missing.** On show, `getFullDiskAccessStatus` (which calls `getBookmarks`) runs only `if (!store.hasFullDiskAccess)` (`ui.store.tsx:908-910`). After FDA is granted, bookmarks never refresh until restart. Only the `Default` Chromium profile is read (lines 997-1002); Arc and Firefox are not supported.
 8. *The flight lookup: removed (spec 6).*
@@ -283,7 +283,7 @@ Notes:
 25. `getWifiInfo` only looks at `en0` (`JSIBindings.mm`). *Its leak and possible crash: fixed in the fork.*
 26. *Killing processes: removed (spec 6).*
 27. *The calendar: removed (spec 6).*
-28. The app scan runs on **every** show (point 5) and adds latency to the first frame.
+28. *The app scan on every show: fixed in the fork (point 5).*
 29. Paths are hard-coded as `/Users/<name>` (section 4). *`NSAllowsArbitraryLoads`: removed in the fork, so requests need HTTPS.*
 30. *Private MediaRemote and Control Center scripting: removed (spec 6).*
 31. Running the fork next to an installed upstream Sol shares config and hotkeys (section 4), and the two builds fight over hotkeys. Change the bundle id **and** the config dir for the fork, or uninstall upstream.
@@ -293,6 +293,6 @@ Notes:
 ## 9. Suggested first moves for the fork (derived from the above)
 1. **Make builds independent of upstream:** your own bundle id (e.g. `com.weaselandfox.sol`), team id, add `test`/`lint` scripts. Keep these edits small so upstream merges stay easy.
 2. **Quick bug fixes with high value:** down-arrow bounds (8.10).
-3. **Performance:** event-driven app list instead of a rescan per show (8.5).
+3. *Performance: no app rescan per show (8.5), done in the fork.*
 4. *Privacy: local favicons (8.9), done in the fork.*
 5. **UX:** an arbitrary main hotkey via the existing recorder (8.12), item hotkeys on key-down (8.14), non-colliding defaults (8.13), configurable panel width.
