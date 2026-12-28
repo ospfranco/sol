@@ -168,7 +168,7 @@ full run on that base (105 tests, random order). Earlier runs had the same count
 | `onhide-not-emitted` | `hideWindow` no longer emits `onHide` (native, `PanelManager.swift`) | 3 | keyboard navigation: Escape hides Sol and clears the query; clipboard history: typing filters…; emoji: a used emoji comes first… |
 | `config-root-ignored` | `config.json` and `state.json` go to the default location, `~/.config/sol` of the home directory (`src/stores/config.ts`) | 104 | The fixture's config isn't read, so Sol starts with onboarding and `reset` can't focus the search field; only 1 test passes |
 | `reset-skips-index-wait` (removed with its feature, spec 6) | `reset` no longer waits for the file index (`src/testing/bridge.ts`: no `await` on `indexPaths`, no `hasIndexedContent`) | 0 | known survivor (below) |
-| `loadingbar-js-driver` | `LoadingBar` back on the JS driver (`useNativeDriver: false`) | 0 | known survivor (below) |
+| `loadingbar-js-driver` (removed 2026-12-28: no test can catch it, so it proved nothing) | `LoadingBar` back on the JS driver (`useNativeDriver: false`) | 0 | known survivor (below) |
 | `escape-does-not-hide` | Escape no longer hides from search and emoji (`keystroke.store.ts`; run again for spec 6, 2026-12-23) | 10 | Escape hides Sol and clears the query; spike: Escape goes through the native key handler; reopening Sol: the six that press Escape; the app's own hide (Escape) keeps its order… (two) |
 | `down-does-not-move` | Down (and Ctrl+N/J) no longer moves the search selection | 4 | Down and Up move…; Ctrl+N and Ctrl+P…; prefix matches…; Today: with a disabled item… |
 | `clipboard-history-not-recorded` (removed with its feature, spec 6) | Copied text no longer enters the clipboard history (`clipboard.store.tsx`) | 4 | the four clipboard-history tests that copy |
@@ -178,6 +178,8 @@ full run on that base (105 tests, random order). Earlier runs had the same count
 | `no-results-row-missing` | A query without results shows `[ ]` again instead of the web-search row (`EmptyComponent` in `search.widget.tsx`; added with spec 3, 2026-12-21, 155 tests) | 14 | web-search row: all ten; spec 3: all four |
 | `usage-not-ranked` | How often and how recently an item was opened no longer counts in the order of the results (`rankItems` in `lib/searchRanking.ts`; added with spec 4, 2026-12-22, 161 tests) | 5 | app search: the much-used app with only the letters in order, earlier openings after a restart, prefix matches…; spec 4: `cal`, opened once yesterday against every day |
 | `emoji-mode-missing` | A `:shortcode` in the search bar no longer starts emoji mode (`isEmojiMode` in `ui.store.tsx`; added with spec 5, 2026-12-22, 200 tests) | 14 | emoji mode: all seven; spec 5: all seven |
+| `confirm-skipped` | Shut Down, Restart and Empty Trash run at once, without asking (`confirm` in `ui.store.tsx`; added 2026-12-28; the E2E build records their AppleScripts) | | commands that ask first |
+| `item-shortcut-ignored` | Pressing an item's global shortcut does nothing (`onHotKey` in `ui.store.tsx`; added 2026-12-28) | | pressing an item's shortcut while Sol is hidden |
 
 Choices the task left open:
 
@@ -199,7 +201,7 @@ Choices the task left open:
 
 ### The two known survivors
 
-Both patches break a wait that guards a race, not a behaviour a user or a test can see on
+Neither is in the set any more; what follows is history. Both patches break a wait that guards a race, not a behaviour a user or a test can see on
 demand. Both stayed in the set, marked as known survivors. Since spec 6 only `loadingbar-js-driver`
 is left: `reset-skips-index-wait` went with file search, and what is said about it here is history.
 

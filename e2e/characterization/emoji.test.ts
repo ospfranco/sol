@@ -16,15 +16,10 @@ async function openPicker() {
 	await sol().waitForText("😀");
 }
 
-/** The emojis shown, in order (each grid cell shows its emoji twice: label and text). */
+/** The emojis on screen, in order, each once. */
 async function emojis(): Promise<string[]> {
-	const texts = (await sol().tree()).filter((n) => !n.hidden && n.text).map((n) => n.text as string);
-	const cells: string[] = [];
-	for (let i = 0; i + 1 < texts.length; i += 2) {
-		if (texts[i] !== texts[i + 1]) break;
-		cells.push(texts[i]);
-	}
-	return cells;
+	const texts = (await sol().tree()).filter((n) => !n.hidden).map((n) => n.text ?? "");
+	return [...new Set(texts.filter((text) => /^\p{Extended_Pictographic}\S*$/u.test(text)))];
 }
 
 describe("emoji picker", () => {
@@ -32,7 +27,7 @@ describe("emoji picker", () => {
 		await openPicker();
 		await sol().type("tada");
 		await sol().waitForText("🎉");
-		expect((await emojis()).slice(0, 2)).toEqual(["tada", "🎉"]); // the field, then the best match
+		expect((await emojis())[0]).toBe("🎉");
 		await sol().press("enter");
 		await sol().expectEffects([{ kind: "hide" }, { kind: "insert", text: "🎉" }]);
 	});
@@ -41,7 +36,7 @@ describe("emoji picker", () => {
 		await openPicker();
 		await sol().type("thumbs");
 		await sol().waitForText("👎");
-		const [, , second] = await emojis(); // after the field and the first match
+		const [, second] = await emojis();
 		expect(second).toBeDefined();
 		await sol().press("right");
 		await sol().press("enter");
@@ -77,7 +72,7 @@ describe("emoji picker", () => {
 			await sol().waitForText("👍");
 			await sol().settled();
 			// 🆙 `up`, then what starts with it, then words in a shortcode: 👍 is `thumbsup`
-			const [, ...found] = await emojis();
+			const found = await emojis();
 			expect(found[0]).toBe("🆙");
 			expect(found.slice(0, 7)).toContain("👍");
 		}

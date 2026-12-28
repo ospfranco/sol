@@ -45,6 +45,7 @@ launch knob and the input order; see "Protocol version 4" below).
 ```sh
 ./scripts/e2e-run.sh                              # the whole suite (e2e), random order
 ./scripts/e2e-run.sh --seed 3398291358            # that run's order again
+./scripts/e2e-run.sh --parallel 1                 # one file at a time
 ./scripts/e2e-run.sh e2e/characterization/search.test.ts -t @smoke
 ./scripts/e2e-run.sh --rerun-each 20 e2e/characterization/clipboard.test.ts   # burn in a file
 ```
@@ -60,7 +61,12 @@ gating); prints a summary: seed, time, tests, median and slowest test, failed te
 artifacts folder. Each run gets `build/e2e-artifacts/<time>-seed<N>-<pid>/` with bun's JUnit
 report (`junit.xml`) and the artifacts of its failures; runs older than 7 days are deleted.
 
-Options: `--seed N`, `--quarantine FILE` (another quarantine file), `--artifacts DIR` (another
+**Parallel runs.** Test files run side by side, each in a bun process and an app of its own; the
+tests of one file never do. By default that is one file per three cores, at most 4 (3 on a 10-core
+Mac, 1 on a CI runner with 3). `--parallel N` sets it. A seed gives the same order within each
+file; which files overlap depends on how long each takes.
+
+Options: `--seed N`, `--parallel N`, `--quarantine FILE` (another quarantine file), `--artifacts DIR` (another
 run folder). Everything else goes to `bun test` as it is: test paths, `-t`, `--rerun-each`,
 `--timeout` (15 s if not given: [`e2e-step7.md`](e2e-step7.md) → *The time limit*; also passed to
 the failure artifacts as `SOL_E2E_TEST_TIMEOUT`, so they can tell a timeout), `--bail` (a count

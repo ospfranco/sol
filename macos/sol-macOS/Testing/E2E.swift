@@ -105,6 +105,18 @@ enum E2E {
     #endif
   }
 
+  /// In the E2E build: records that `recorder` started, gives it the keys the bridge delivers
+  /// instead of a session-wide event tap, which would take the user's, and returns true.
+  static func recordShortcut(with recorder: KeyboardShortcutRecorder) -> Bool {
+    #if SOL_E2E
+      E2EBridge.shared.record("recordShortcut", [:])
+      E2EBridge.shared.shortcutRecorder = recorder
+      return true
+    #else
+      return false
+    #endif
+  }
+
   /// In the E2E build: the fixture's answer (`<configRoot>/e2e/permissions.json`, read again at
   /// every check) for a permission whose real one depends on the machine (a child process
   /// inherits it from its terminal). Elsewhere nil, and the caller asks macOS.

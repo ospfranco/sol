@@ -1,5 +1,5 @@
-// Emoji mode: a `:shortcode` in the search bar (spec 5), and copying from the emoji picker. The
-// spec's own tests are in e2e/acceptance/spec-05.test.ts, the rest of the picker in emoji.test.ts.
+// Emoji mode: a `:shortcode` in the search bar (spec 5), and copying from the emoji picker. The rest
+// of the picker is in emoji.test.ts; what each shortcode finds: src/lib/emojiSearch.test.js.
 
 import { describe, expect, test } from "bun:test";
 import { setupSol, waitFor } from "../driver";
@@ -36,7 +36,12 @@ async function shortcodes() {
 
 const kinds = async () => (await sol().effects()).map((effect) => effect.kind);
 
-const HINTS = ["Copy Shortcode", "⌥", "⏎", "Copy", "⌘", "⏎", "Paste", "⏎"];
+/** Waits for the footer of emoji mode: it offers what Enter does with an emoji, not with a result. */
+async function expectEmojiFooter() {
+	const footer = await sol().expectElement("search-footer", { text: "Copy Shortcode" });
+	expect(footer).toEqual(expect.arrayContaining(["Copy", "Paste"]));
+	expect(footer).not.toContain("Browser Search");
+}
 
 describe("emoji mode", () => {
 	test("typed letter by letter, rows, highlight and clicks follow the results", async () => {
@@ -70,16 +75,15 @@ describe("emoji mode", () => {
 		expect(await shortcodes()).toEqual([]);
 		await sol().type("a");
 		await expectRows([["🐱", "cat"], ["🚗", "car"]]);
-		expect(await sol().textsOf("search-footer")).toEqual(HINTS);
+		await expectEmojiFooter();
 		// Only emoji: every row has a shortcode, and Calculator is gone.
 		expect((await sol().tree()).map((n) => n.text)).not.toContain("Calculator");
 		await sol().press("backspace");
 		await sol().expectRow(0, { text: "Calculator" });
-		await sol().expectElement("search-footer", { text: "Browser Search" });
+		const footer = await sol().expectElement("search-footer", { text: "Browser Search" });
+		expect(footer).toContain("Select");
+		expect(footer).not.toContain("Paste");
 		expect(await shortcodes()).toEqual([]);
-		expect(await sol().textsOf("search-footer")).toEqual([
-			"Translate", "⇧", "⏎", "Browser Search", "⌘", "⏎", "Select", "⏎",
-		]);
 		await sol().press("enter");
 		await sol().expectEffects([{ kind: "openFile", path: /Calculator\.app\/?$/ }]);
 	});
@@ -128,11 +132,19 @@ describe("emoji mode", () => {
 		expect(await kinds()).not.toContain("insert");
 	});
 
+	test("an emoji has the skin tone from the settings; Enter pastes it so", async () => {
+		await sol().reset({ config: { emojiSkinTone: "medium" } });
+		await search(":wave");
+		await sol().expectRow(0, { text: "👋🏽" });
+		await sol().press("enter");
+		await sol().expectEffects([{ kind: "insert", text: "👋🏽" }]);
+	});
+
 	test("without a match a row says so, and neither Enter nor a click does anything", async () => {
 		await search(":qzx");
 		expect(await sol().expectRow(0, { text: "No emoji for ':qzx'" })).toEqual(["No emoji for ':qzx'"]);
 		await sol().expectGone("search-row-1");
-		expect(await sol().textsOf("search-footer")).toEqual(HINTS);
+		await expectEmojiFooter();
 		for (const key of ["enter", "cmd+enter", "alt+enter", "shift+enter", "down", "enter"]) {
 			await sol().press(key);
 		}

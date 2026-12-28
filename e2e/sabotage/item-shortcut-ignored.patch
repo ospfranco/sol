@@ -1,0 +1,11 @@
+Sabotage: pressing the global shortcut of an item (an app, a command, a quick link, a script) does
+nothing.
+
+diff --git a/src/stores/ui.store.tsx b/src/stores/ui.store.tsx
+index 3dc112b..69b6e35 100644
+--- a/src/stores/ui.store.tsx
++++ b/src/stores/ui.store.tsx
+@@ -1119,3 +1119,2 @@ export const createUIStore = (root: IRootStore) => {
+ 	onHideListener = solNative.addListener("onHide", store.onPanelHide);
+-	onHotkeyListener = solNative.addListener("hotkey", store.onHotKey);
+ 	// onAppsChangedListener = solNative.addListener(

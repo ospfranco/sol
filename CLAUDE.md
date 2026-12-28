@@ -44,12 +44,13 @@ them; don't run two at once.
 ## Tests
 
 - **Where:** behaviour the user can see goes in `e2e/characterization/<area>.test.ts` (a new
-  `describe` in the area's file); a spec's acceptance tests are in `e2e/acceptance/`; pure
-  functions get a unit test in `src/`. How to write one: `docs/fork/e2e-step3.md`.
+  `describe` in the area's file); pure functions get a unit test in `src/`, which is also where a
+  table of cases belongs. How to write one: `docs/fork/e2e-step3.md`.
 - **Only through the driver:** e2e tests import `e2e/driver/`, never `src/`, never look at
   `state`, and wait with `expect…`/`waitFor`, never a sleep or a retry. Tag a core flow that runs
   in well under a second `@smoke`.
 - **Run:** `bun test e2e/characterization/<file>` while working (`-t @smoke` for the smoke set),
+  `./scripts/e2e-run.sh` for the whole suite (files run side by side; `--parallel N`),
   then `./scripts/check.sh`, which runs what the change affects and burns in new or changed tests:
   20 passes prove a test stable, once, until it changes or fails (`docs/fork/e2e-step4.md`;
   `./scripts/test-affected.sh --plan` says why). Never run `e2e/os/` locally: it types on the
@@ -59,8 +60,8 @@ them; don't run two at once.
 - **Flaky:** find the cause; the next check then asks for 20 passes again.
   `./scripts/e2e-burnin.sh 20` runs the suite 20 times; quarantine is a last resort with an issue
   (`docs/fork/e2e-step5.md`). Failure artifacts: `build/e2e-artifacts/`.
-- **Locked:** acceptance tests, the driver and the suite's tooling change only in a commit marked
-  `[acceptance-change]`, except dropping a spec's line from `bunfig.toml` in its own PR.
+- **Locked:** the driver and the suite's tooling change only in a commit marked
+  `[acceptance-change]`.
 - **CI** (`.github/workflows/e2e.yml`): affected tests and the OS smoke on pull requests (not
   on a branch without one), everything on `main`. No nightly: `./scripts/sabotage.sh`
   and the 20 full runs are by hand.

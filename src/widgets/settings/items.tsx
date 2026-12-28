@@ -109,6 +109,7 @@ const RenderItem = observer(({ item, index }: any) => {
               <View className="flex-row items-center gap-1">
                 {renderToKeys(itemShortcut)}
                 <TouchableOpacity
+                  testID="item-shortcut-clear"
                   onPress={() => {
                     store.ui.setShortcut(item.id, '')
                   }}>
@@ -189,6 +190,7 @@ export const Items = observer(() => {
             value={query}
             onChangeText={handleQueryChange}
             placeholder="Type to search..."
+            testID="items-search"
             className="flex-1"
             autoCorrect={false}
             autoCapitalize="none"

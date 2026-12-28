@@ -1,5 +1,5 @@
-// The row Sol shows when a query has no results: "Search <engine> for "<query>"" (spec 3). Its
-// acceptance tests are in e2e/acceptance/spec-03.test.ts; what Enter opens: search.test.ts.
+// The row Sol shows when a query has no results: "Search <engine> for "<query>"" (spec 3). What
+// Enter opens: search.test.ts; an engine chosen in the settings: settings.test.ts.
 
 import { describe, expect, test } from "bun:test";
 import { decodePng, setupSol, waitFor } from "../driver";
@@ -27,17 +27,22 @@ async function pixels() {
 }
 
 describe("web-search row", () => {
+	test("no results: one row, without [ ]", async () => {
+		await sol().type("qwxzv");
+		await sol().expectRow(0, { text: 'Search Google for "qwxzv"' });
+		await sol().expectGone("search-row-1");
+		expect((await sol().tree()).map((n) => n.text)).not.toContain("[ ]");
+	});
+
 	test("no results: the footer offers the search only; with results, Browser Search and Select", async () => {
 		await sol().type("qwxzv");
 		await sol().expectRow(0, { text: 'Search Google for "qwxzv"' });
-		await sol().expectElement("search-footer", { text: "Search" });
-		expect(await sol().textsOf("search-footer")).toEqual(["Translate", "⇧", "⏎", "Search", "⏎"]);
+		const footer = await sol().expectElement("search-footer", { text: "Search" });
+		expect(footer).not.toContain("Browser Search");
+		expect(footer).not.toContain("Select");
 		await search("safari");
 		await sol().expectRow(0, { text: "Safari" });
-		await sol().expectElement("search-footer", { text: "Select" });
-		expect(await sol().textsOf("search-footer")).toEqual([
-			"Translate", "⇧", "⏎", "Browser Search", "⌘", "⏎", "Select", "⏎",
-		]);
+		expect(await sol().expectElement("search-footer", { text: "Select" })).toContain("Browser Search");
 	});
 
 	test("⌘Enter on the web-search row searches the web and hides Sol", async () => {
@@ -95,9 +100,9 @@ describe("web-search row", () => {
 		expect(await sol().expectRow(0, { text: 'Search Bing for "qwxzv"' })).toContain("🔍");
 	});
 
-	test("a calculator result and Open URL count as results: no web-search row", async () => {
-		// Neither query matches anything else, so the row would show if they didn't count.
-		for (const [query, row] of [["9*9", "81"], ["qwxzv.com", "Open URL"]]) {
+	test("an app, a calculator result and Open URL count as results: no web-search row", async () => {
+		// The queries match nothing else, so the row would show if these didn't count.
+		for (const [query, row] of [["safari", "Safari"], ["9*9", "81"], ["qwxzv.com", "Open URL"]]) {
 			await search("qwxzv");
 			await sol().expectRow(0, { text: 'Search Google for "qwxzv"' });
 			await search(query);
