@@ -163,7 +163,7 @@ Add a parser in `ui.store.helpers.ts` returning a `TemporaryResult` (see `create
 - **New entitlement or usage string**: `macos/sol-macOS/sol-macOS.entitlements` (the one actually used by both configs, pbxproj lines 674/714) and `Info.plist`.
 
 ### 3.7 New user script (no code change)
-Drop `foo.sh` or `foo.applescript` into `~/.config/sol/scripts/` with `# name: Foo` and `# icon: 🚀` header lines. It shows up live. Only `.sh` and `.applescript` are allowed (`scripts.store.tsx:36-41`). Extending to `.py` etc. is a one-line change, but they would still run through `zsh -l -c <content>`.
+Drop `foo.sh` or `foo.applescript` into `~/.config/sol/scripts/` with `# name: Foo` and `# icon: 🚀` header lines. It shows up live, also when the folder, one above it or the script itself is a link (`ScriptsWatcher.swift`). Only `.sh` and `.applescript` are allowed (`scripts.store.tsx:36-41`). Extending to `.py` etc. is a one-line change, but they would still run through `zsh -l -c <content>`.
 
 ---
 

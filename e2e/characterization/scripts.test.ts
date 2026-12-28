@@ -2,7 +2,7 @@
 // Sol behaves today. Running one is recorded (`shell` or `appleScript`), never performed.
 
 import { describe, expect, test } from "bun:test";
-import { chmodSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setupSol, waitFor } from "../driver";
 
@@ -83,6 +83,41 @@ describe("scripts", () => {
 		await sol().press("cmd+a");
 		await sol().type("say hello");
 		await sol().expectRow(0, { text: "Say Hello" });
+	}, 30_000);
+
+	test("a scripts folder that is a link, or a script that is one, is followed", async () => {
+		const elsewhere = join(sol().configRoot, "elsewhere");
+		const script = join(elsewhere, "linked.sh");
+		const put = (name: string) => writeFileSync(script, `# name: ${name}\necho\n`);
+		mkdirSync(elsewhere);
+		await sol().type("linked");
+		await sol().settled();
+
+		rmSync(folder(), { recursive: true });
+		symlinkSync(elsewhere, folder());
+		put("Linked One");
+		await sol().expectRow(0, { text: "Linked One" });
+		put("Linked Two");
+		await sol().expectRow(0, { text: "Linked Two" });
+
+		rmSync(folder());
+		mkdirSync(folder());
+		await gone("Linked Two");
+		symlinkSync(script, join(folder(), "linked.sh"));
+		await sol().expectRow(0, { text: "Linked Two" });
+		put("Linked Three");
+		await sol().expectRow(0, { text: "Linked Three" });
+	});
+
+	// The config root is in the temp folder, which macOS reaches through a link (/var).
+	test("a scripts folder missing at launch, under a link, is watched once it is there @relaunch", async () => {
+		rmSync(folder(), { recursive: true });
+		await sol().relaunch();
+		expect(existsSync(folder())).toBe(true); // Sol made it
+		await sol().type("fresh");
+		await sol().settled();
+		write("new.sh", "Fresh One");
+		await sol().expectRow(0, { text: "Fresh One" });
 	}, 30_000);
 });
 
