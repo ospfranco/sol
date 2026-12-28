@@ -45,8 +45,8 @@ once) with these arguments:
 | `-AppleLanguages (en) -AppleLocale en_US`, env `TZ` | Pinned locale and timezone (the driver uses `en_US` and `Europe/Amsterdam`). |
 | `-SolOSVersion <version>` | The macOS version the app reports to its own logic (emoji support, the `OSVersion` constant); default `26.0`, so results don't change with the machine's macOS. |
 | `-SolAppearance light\|dark` | Pinned appearance; default `light`. The system's appearance changes don't reach the app. |
-| env `SOL_E2E_BUSY_AFTER_INPUT_MS` | Optional, for `e2e/settled.test.ts`; default `0`. After each `key` and `type`, the app holds that input back from its logic for this many milliseconds, as a busy main thread does under load. Everything that waits for input must still wait for it, and input must keep its order (see *Settled*): `settled` then takes at least about that long. |
-| env `SOL_E2E_BUSY_LOGIC_AFTER_INPUT_MS` | Optional, for `e2e/settled.test.ts`; default `0`. After each `key` and `type`, the app's logic is kept busy for this many milliseconds, as under load: what reaches it meanwhile waits. Input, `show` and `hide` must still keep their order (see *Settled*). |
+| env `SOL_E2E_BUSY_AFTER_INPUT_MS` | Optional, for tests of what a busy app does (`e2e/settled.test.ts`, `reopen.test.ts`); default `0`. After each `key` and `type`, the app holds that input back from its logic for this many milliseconds, as a busy main thread does under load. Everything that waits for input must still wait for it, and input must keep its order (see *Settled*): `settled` then takes at least about that long. |
+| env `SOL_E2E_BUSY_LOGIC_AFTER_INPUT_MS` | Optional, likewise; default `0`. After each `key` and `type`, the app's logic is kept busy for this many milliseconds, as under load: what reaches it meanwhile waits. Input, `show` and `hide` must still keep their order (see *Settled*). |
 | env `SOL_E2E_INPUT_DEADLINE_MS` | Optional, for trying out the deadline (no test sets it now); default `4000`. How long `key`, `type`, `show`, `hide` and `hotkey` wait for the app to catch up before they fail, counted from their arrival (see *Settled*). |
 | env `SOL_E2E_BLOCK_AFTER_INPUT_MS` | Optional, likewise; default `0`. After each `key` and `type` has been delivered, the main thread is blocked for this many milliseconds: it runs nothing, the bridge's own work on it included. The deadline must hold all the same (see *Settled*). |
 | env `SOL_E2E_BLOCK_BEFORE_INPUT_MS` | Optional, likewise. The main thread is blocked that long while each `key` and `type` waits for the app to catch up, once the app's logic has been asked. |
@@ -79,7 +79,7 @@ In test mode the app must:
   the clock (from launch on), network responses (an
   HTTP request without a recording fails and is reported as a test error), the OS version
   and appearance; the IP address it shows is always `192.0.2.1`;
-- report no crashes or analytics (Sentry is off), never check for updates;
+- report no crashes or analytics, never check for updates;
 - exit when the process that launched it exits.
 
 **Not yet isolated:** read-only things that depend on the machine and that no test may

@@ -169,6 +169,13 @@ describe("runs", () => {
 		expect(status).toBe(1);
 	});
 
+	test("a test file that ends bun with exit code 0 fails the run", () => {
+		const { status, output } = run([], ["--parallel", "1", "./e2e/tools/fixtures/exits.fixture.ts"]);
+		expect(output).toContain("without a JUnit report");
+		expect(output).toContain("e2e run: FAILED");
+		expect(status).toBe(1);
+	});
+
 	test("a -t that matches no test fails the run, quarantine or not", () => {
 		const { status, output } = run([FLAKY], ["-t", "nosuchtypo"]);
 		expect(output).toContain("matched 0 tests");

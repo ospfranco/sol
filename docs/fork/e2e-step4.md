@@ -50,7 +50,7 @@ step 3 is in [`e2e-step3.md`](e2e-step3.md). The contract is
   (no app at that path is a failure).
 - **`check.sh --no-build`** skips both builds: e2e runs against the E2E app already in
   `build/` (with a warning if it may be older than the changes) or, if there is none, is
-  skipped with a note. A full run then collects no coverage and doesn't rebuild the map
+  skipped, which the last line says; with `--full` that fails. A full run then collects no coverage and doesn't rebuild the map
   unless the app is the one this script last built from the same sources (never with a
   `$SOL_E2E_APP` app); the plan says which. Use it for a quick pass; "done" needs a check
   without it.
@@ -72,11 +72,11 @@ step 3 is in [`e2e-step3.md`](e2e-step3.md). The contract is
 | A changed file | Means |
 |---|---|
 | `src/**`, `macos/**` (app code) | The tests whose coverage contains it, and every test of a file whose app ran it at launch. **Full run** if no test ran it (not in the map). |
-| `package.json`, `bun.lock`, `bunfig.toml`, `mise.toml`, `Gemfile*`, `babel/metro/tailwind.config.js`, `app.json`, `index.js`, `tsconfig*.json`, `patches/`, `macos/Podfile*`, `*.pbxproj`, `*.xcscheme`, `*.xcconfig`, `e2e/driver/`, `e2e/fixtures/`, `e2e/affected/`, `e2e/tools/` (step 5's guard-rails, run wrapper and their tests), `e2e/quarantine.json`, other `e2e/*.ts` helpers, `macos/sol-macOS/Testing/`, `src/testing/`, `scripts/test-affected.sh`, `scripts/e2e-build.sh`, `scripts/e2e-run.sh`, `scripts/e2e-burnin.sh`, `scripts/e2e-gates.sh` | **Full run** (build or test infrastructure). |
+| `package.json`, `bun.lock`, `bunfig.toml`, `mise.toml`, `babel/metro/tailwind.config.js`, `app.json`, `index.js`, `tsconfig*.json`, `patches/`, `macos/Podfile*`, `*.pbxproj`, `*.xcscheme`, `*.xcconfig`, `e2e/driver/`, `e2e/fixtures/`, `e2e/affected/`, `e2e/tools/` (step 5's guard-rails, run wrapper and their tests), `e2e/quarantine.json`, other `e2e/*.ts` helpers, `macos/sol-macOS/Testing/`, `src/testing/`, `scripts/test-affected.sh`, `scripts/e2e-build.sh`, `scripts/e2e-run.sh`, `scripts/e2e-burnin.sh`, `scripts/e2e-gates.sh` | **Full run** (build or test infrastructure). |
 | `bunfig.toml` that only removes `e2e/acceptance/spec-0N.test.ts` lines | Not a full run: those files' tests become changed tests (run, and burned in until stable). |
 | `e2e/**/*.test.ts` | Its new or changed tests run, and are burned in until stable; a change outside the tests (imports, helpers, the fixture) counts for every test in the file. Edits of comments or layout only don't count, anywhere in the file. A file `bunfig.toml` ignores isn't run. |
 | `*.md`, `docs/`, `LICENSE`, `Header.jpg` | Nothing (docs). |
-| `src/**/*.test.*`, `src/**/*.d.ts`, anything else (`.github/`, `fastlane/`, `biome.json`, other scripts) | Nothing for e2e (unit tests pick up their own). |
+| `src/**/*.test.*`, `src/**/*.d.ts`, anything else (`.github/`, `biome.json`, other scripts) | Nothing for e2e (unit tests pick up their own). |
 
 Then: **always the `@smoke` set**, and the tests that failed since they were last stable (`← failed
 since it was last stable`); **full run** also when there is no map yet, its commit
@@ -86,7 +86,8 @@ when it was built): app code there is intersected with the map like the branch's
 changes, tests changed there run (`← changed since the map was built`, not burned in, not
 in `--changed-tests`: they aren't the branch's; also in a test file the branch changed
 too), infrastructure there is a full run. With app code changed, also every test of a file
-that collects no coverage (`launch.test.ts`, `spike.test.ts`: they launch their own apps)
+that collects no coverage (`launch.test.ts`, `spike.test.ts`, `first-launch.test.ts`: they launch their own apps;
+`artifacts.test.ts` has none)
 and every test the map doesn't know yet. A full run rebuilds the map when it passes.
 Docs-only changes run the smoke set alone; with a map older than `main`, tests changed on
 `main` since the map was built run too (the plan says why).

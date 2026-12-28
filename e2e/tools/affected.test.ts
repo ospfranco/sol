@@ -298,6 +298,28 @@ test("the run that asks for coverage collects it, not a bun test that a driver-l
 	}
 }, 30_000);
 
+test("a relaunch is recorded only for an app setupSol started: another has no test record to go with it", () => {
+	const dir = mkdtempSync(join(tmpdir(), "sol-coverage-relaunch-"));
+	try {
+		const env: Record<string, string | undefined> = { ...process.env, SOL_E2E_COVERAGE_DIR: dir };
+		delete env.SOL_E2E_COVERAGE_OWNER;
+		const run = Bun.spawnSync(["bun", "test", "./e2e/tools/fixtures/relaunch-coverage.fixture.ts"], {
+			cwd: join(import.meta.dir, "../.."),
+			env,
+			stdout: "pipe",
+			stderr: "pipe",
+		});
+		expect(run.exitCode, run.stderr.toString()).toBe(0);
+		const records = readFileSync(join(dir, "records.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
+		expect(records.map(({ file, kind }) => [file, kind])).toEqual([
+			["e2e/shared.test.ts", "part"],
+			["e2e/shared.test.ts", "launch"],
+		]);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+}, 30_000);
+
 describe("buildMap", () => {
 	const junit = [
 		{ file: "e2e/a.test.ts", name: "d one", skipped: false, failed: false },

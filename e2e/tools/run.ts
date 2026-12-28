@@ -396,6 +396,9 @@ export async function main(argv: string[]): Promise<number> {
 		env,
 	);
 	let status = blocking.status;
+	// A test file that calls process.exit(0) ends all of bun when the files share one process.
+	const noReport = status === 0 && !ownReporter && !existsSync(join(runDir, "junit.xml"));
+	if (noReport) status = 1;
 	// Not for an app from $SOL_E2E_APP: the proof and the sabotage set fail on purpose.
 	const unrecorded = process.env.SOL_E2E_APP
 		? null
@@ -427,6 +430,7 @@ export async function main(argv: string[]): Promise<number> {
 	const seconds = ((Date.now() - started) / 1000).toFixed(1);
 	if (ambiguous.length > 0) status = 1;
 	console.log(`\n== e2e run: ${status === 0 ? "passed" : "FAILED"} (seed ${options.seed}, ${seconds} s)`);
+	if (noReport) console.log("bun exited 0 without a JUnit report, so not every test ran: does a test file call process.exit()?");
 	if (ambiguous.length > 0) console.log("quarantine: an entry doesn't name exactly one test (above): fix e2e/quarantine.json");
 	if (report.tests > 0) {
 		console.log(
