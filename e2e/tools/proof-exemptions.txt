@@ -13,7 +13,6 @@ e2e/characterization/paste-as-json.test.ts > Paste as JSON > pastes the copied J
 e2e/characterization/paste-as-json.test.ts > Paste as JSON > pastes text that isn't JSON as it is, and says so # spec 6 removed the clipboard history, whose tests covered pasting; it must not break pasting
 e2e/characterization/search.test.ts > keyboard navigation > Down and Up move the selection; Enter runs the selected row @smoke # spec 6 removed the feature it used as an example, not the behaviour
 e2e/characterization/search.test.ts > keyboard navigation > Ctrl+N and Ctrl+P move the selection like Down and Up # spec 6 removed the feature it used as an example, not the behaviour
-e2e/characterization/search.test.ts > keyboard navigation > Today: with a disabled item, Down moves past the last row and Enter then does nothing # spec 6 removed the feature it used as an example, not the behaviour
 e2e/characterization/quit.test.ts > quit and restart > ⌘Q quits Sol from the search, with or without text, and from other screens # spec 6 removed the feature it used as an example, not the behaviour
 e2e/characterization/settings.test.ts > settings > settings and quick links survive a relaunch @relaunch # spec 6 removed the feature it used as an example, not the behaviour
 e2e/characterization/web-search-row.test.ts > web-search row > the web-search row is highlighted, and stays so after Down # spec 6 removed the feature it used as an example, not the behaviour
@@ -36,4 +35,9 @@ e2e/characterization/reopen.test.ts > reopening Sol while the app is busy > afte
 e2e/characterization/reopen.test.ts > reopening Sol while the app is busy > the same after Enter launched an app # it counts as changed: spec 6 took a removed feature out of what the file's tests share
 e2e/characterization/reopen.test.ts > reopening Sol while the app and its main thread are busy > after Escape, the field holds only what is typed next # it counts as changed: spec 6 took a removed feature out of what the file's tests share
 e2e/characterization/reopen.test.ts > reopening Sol while the app and its main thread are busy > Enter in the emoji picker leaves none of its text # spec 6 removed the feature it used as an example, not the behaviour
+e2e/characterization/quick-link-form.test.ts > the quick-link form > after saving, Sol opens on the search again # what keeping the form open must not break
+e2e/characterization/quick-link-form.test.ts > the quick-link form > Escape drops what was typed # what keeping the form open must not break
+e2e/characterization/ask-first.test.ts > ⇧⌫ on a quick link > without a query, where no row is selected, it asks nothing # what asking must not add
+e2e/characterization/typed-and-pasted.test.ts > web addresses > "Open URL" opens example.com:8080/a # recognised already, which replacing the pattern must not break
+e2e/characterization/typed-and-pasted.test.ts > emoji > the first search right after launch finds them @relaunch # what building the index later must not break
 e2e/characterization/scripts.test.ts > an AppleScript that takes long > Sol opens apps while one runs and the switch to dark mode waits for it # the base has no SOL_E2E_APPLESCRIPT_MS, so no script takes long there; with only that added it fails

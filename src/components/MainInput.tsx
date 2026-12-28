@@ -74,7 +74,10 @@ export const MainInput = observer<Props>(
 					autoFocus
 					enableFocusRing={false}
 					value={store.ui.query}
-					onChangeText={store.ui.setQuery}
+					onChangeText={(text) => {
+						// A question in view leaves the search behind it as it is
+						if (!store.ui.confirmDialogShown) store.ui.setQuery(text);
+					}}
 					className={clsx("text-lg flex-1", {
 						"text-white": isDarkMode,
 						"text-black": !isDarkMode,

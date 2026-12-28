@@ -57,15 +57,18 @@ describe("quick links", () => {
 		await sol().expectEffects([{ kind: "openURL", url: "https://docs.example.com" }]);
 	});
 
-	test("Today: Tab in the create form does not move to the Link field", async () => {
-		// The form listens for Tab, but its ref to the Link field is never attached
-		// (Input does not forward refs), so typing continues in Name.
+	test("Tab in the create form moves to the Link field, and back", async () => {
 		await openCreateForm();
 		await sol().type("My Docs");
 		await sol().press("tab");
 		await sol().type("x");
-		await sol().expectElement("quick-link-name", { text: "My Docsx" });
-		await sol().expectElement("quick-link-link", { text: "" });
+		await sol().expectElement("quick-link-link", { text: "x" });
+		await sol().expectElement("quick-link-name", { text: "My Docs" });
+		await sol().press("tab");
+		await sol().press("cmd+a");
+		await sol().type("y");
+		await sol().expectElement("quick-link-name", { text: "y" });
+		await sol().expectElement("quick-link-link", { text: "x" });
 	});
 
 	test("edit: ⌘E opens the filled-in form and Update renames the link", async () => {
@@ -85,13 +88,16 @@ describe("quick links", () => {
 		await sol().expectEffects([{ kind: "openURL", url: "https://wiki.example.com" }]);
 	});
 
-	test("Today: ⇧⌫ deletes the quick link at once, and also a character of the query", async () => {
+	test("⇧⌫ asks, naming the quick link, and Enter deletes it; the query stays", async () => {
 		await sol().type("team wiki");
 		await sol().expectRow(0, { text: "Team Wiki" });
 		await sol().press("shift+backspace");
-		// No confirmation. The key also reaches the search field.
-		await sol().expectElement("search-input", { text: "team wik" });
-		expect((await sol().effects()).map((e) => e.kind)).not.toContain("alert");
+		await sol().waitForText('Delete "Team Wiki"');
+		await sol().settled();
+		await sol().expectElement("search-input", { text: "team wiki" });
+		await sol().expectRow(0, { text: "Team Wiki" });
+		await sol().press("enter");
+		await sol().settled();
 		await sol().press("cmd+a");
 		await sol().type("wiki");
 		await sol().settled();

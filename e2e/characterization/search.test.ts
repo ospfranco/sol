@@ -259,8 +259,7 @@ describe("keyboard navigation", () => {
 		await sol().expectRow(0, { text: "Notes" });
 	});
 
-	test("Today: with a disabled item, Down moves past the last row and Enter then does nothing", async () => {
-		// keystroke.store bounds Down by all matches, the disabled one included.
+	test("with a disabled item, Down stays on the last row and Enter opens it", async () => {
 		await sol().reset({
 			...CALENDAR_APPS,
 			config: { disabledItemIds: ["file:///Applications/Notion%20Calendar.app/"] },
@@ -270,9 +269,8 @@ describe("keyboard navigation", () => {
 		await sol().expectGone("search-row-1");
 		await sol().press("down");
 		await sol().press("enter");
-		await sol().settled();
-		expect(await sol().effects()).toEqual([]);
-		// Without the disabled item, Down stops at the last row and Enter runs it.
+		await sol().expectEffects([{ kind: "openFile", path: /\/Calendar\.app/ }]);
+		// Without the disabled item, the last row is that one.
 		await sol().reset(CALENDAR_APPS);
 		await sol().type("calendar");
 		await sol().expectRow(1, { text: "Notion Calendar" });

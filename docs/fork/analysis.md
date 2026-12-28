@@ -95,7 +95,7 @@ There is no router. `ui.focusedWidget` (enum `Widget`, `lib/item.ts`) selects on
 | Unit conversion (convert-units) | `ui.store.helpers.ts` `parseUnitConversion` |
 | Timezone conversion (chrono/luxon) | `ui.store.helpers.ts` `parseTimezoneConversion` |
 | Show IP (`ip`) | `ui.store.tsx:801-806`, `JSIBindings.mm` `getWifiInfo` |
-| Open URL typed in the bar | `ui.store.tsx:565-582`, `lib/constants.ts` `LESS_VALID_URL` |
+| Open URL typed in the bar | `ui.store.tsx:565-582`, `lib/webAddress.ts` |
 | Web search fallback (Google/DDG/Bing/... or custom `%s` URL) | `lib/searchEngines.ts`, `keystroke.store.ts` SEARCH branch, settings `general.tsx` |
 | Google Translate (2 or 3 languages, Shift+Enter) | `lib/translator.ts` (unofficial translate.google endpoint), `widgets/translation.widget.tsx`, `settings/translate.tsx`, `lib/languages.ts` |
 | Custom items, called "Quick Links" (URL or AppleScript, icon, color, alias; Cmd+E edit, Shift+Del delete) | `widgets/createItem.widget.tsx`, `ui.store.tsx:644-659`, `settings/items.tsx` |
@@ -182,7 +182,7 @@ Drop `foo.sh` or `foo.applescript` into `~/.config/sol/scripts/` with `# name: F
 Notes:
 - Paths are built as `/Users/${userName}/...` (`config.ts:3`, `ui.store.tsx:135-142`) instead of `$HOME`. This breaks for home directories outside `/Users`.
 - All of these locations **ignore the bundle id**. A debug build, a fork build and an installed upstream Sol all share `~/.config/sol`. Running the fork next to the upstream Sol means both mutate the same config and both register the same global hotkeys.
-- **Loading** (`loadSaved`, called by `load` in `ui.store.tsx`): at launch, with *Reload Config*, and when the panel opens and the text of a file isn't what Sol last read or wrote. So Sol has edits by hand before anything can be changed in it. Opening by itself writes nothing; what Sol would complete in the file (a default, an id) goes in with the next change.
+- **Loading** (`loadSaved`, called by `load` in `ui.store.tsx`): at launch, with *Reload Config*, and when the panel opens or an item's global shortcut is pressed and the text of a file isn't what Sol last read or wrote. So Sol has edits by hand before anything can be changed in it. Opening by itself writes nothing, except to move old values out of `config.json` (after a copy, if `state.json` has other ones); what Sol would complete in the file (a default, an id) goes in with the next change.
 - **Saving** (`save`): each file is written only when a value of its own changed, and then only the changed values are put into what is on disk at that moment. A value that also changed on disk meanwhile is replaced by Sol's after a copy of the file, with a toast; without a copy it isn't replaced. Defaults never replace what is in a file that was missing or unreadable at launch. A file that is a symbolic link stays one (`FS.writeFile`).
 - **A file that can't be read** (broken JSON, not UTF-8, no access) is copied, and a toast says so. `config.json` is then left alone until it is repaired; `state.json` starts anew once there is a copy. A value of the wrong type gets its default and a wrong entry in a list or map is left out, also after a copy; without a copy they stay in the file.
 - **Copies** (`FS.keepCopy`) are `config.backup-<time>.json` and `state.backup-<time>.json` next to the file, for the user only. The same text is copied once, and the newest five per file stay.
@@ -272,7 +272,7 @@ Notes:
 7. **Bookmarks refresh only while Full Disk Access is missing.** On show, `getFullDiskAccessStatus` (which calls `getBookmarks`) runs only `if (!store.hasFullDiskAccess)` (`ui.store.tsx:908-910`). After FDA is granted, bookmarks never refresh until restart. Only the `Default` Chromium profile is read (lines 997-1002); Arc and Firefox are not supported.
 8. *The flight lookup: removed (spec 6).*
 9. **Bookmark icons from Google: fixed in the fork.** Upstream asks `google.com/s2/favicons`, then the site itself (`components/Favicon.tsx`). The fork reads the icons the browsers have on disk (`BrowserIcons.swift`): Chromium's `Favicons` database next to `Bookmarks`, Safari's `~/Library/Safari/Favicon Cache/` (`favicons.db`, and files named after the MD5 of the icon's id). It reads a copy of the database, since a running browser may hold it locked. Icons are read once per bookmark while Sol runs (`ui.getBookmarkIcons`), so an icon the browser gets later shows after a restart. Files that couldn't be read are tried again after ten minutes. Quick links only ever show the icon chosen for them.
-10. **Down-arrow bounds use the wrong list:** SEARCH uses `root.ui.items.length` instead of `searchItems.length` (`keystroke.store.ts:719`), so the selection can run past the end when items are disabled.
+10. **Down-arrow bounds used the wrong list: fixed in the fork.** Upstream uses `root.ui.items.length` instead of `searchItems.length` (`keystroke.store.ts:719`), so the selection can run past the end when items are disabled.
 11. **Ranking: fixed in the fork** (spec 4). One accidental selection could stick an item above better matches, and `hydrate` rounded small counts down to 0 when it rescaled counts above 100.
 
 ### Hotkeys / keyboard

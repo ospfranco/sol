@@ -1,5 +1,6 @@
 import { Assets } from "assets";
 import { FileIcon } from "components/FileIcon";
+import { formatJson } from "lib/formatJson";
 import { type Item, ItemType, Widget } from "lib/item";
 import { solNative } from "lib/SolNative";
 import { Clipboard, Linking } from "react-native";
@@ -129,7 +130,7 @@ export function createBaseItems(store: IRootStore) {
 			name: "Create Quick Link",
 			type: ItemType.CONFIGURATION,
 			callback: () => {
-				store.ui.focusWidget(Widget.CREATE_ITEM);
+				store.ui.openQuickLinkForm();
 			},
 			preventClose: true,
 		},
@@ -226,13 +227,10 @@ export function createBaseItems(store: IRootStore) {
 			name: "Paste as JSON",
 			type: ItemType.CONFIGURATION,
 			callback: async () => {
-				let latestString = await Clipboard.getString();
+				const latestString = await Clipboard.getString();
 				if (latestString)
 					try {
-						latestString = JSON.parse(latestString);
-						solNative.pasteToFrontmostApp(
-							JSON.stringify(latestString, null, 2),
-						);
+						solNative.pasteToFrontmostApp(formatJson(latestString));
 						solNative.showToast("Pasted!", "success");
 					} catch (e) {
 						solNative.pasteToFrontmostApp(latestString);

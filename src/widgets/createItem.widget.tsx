@@ -4,6 +4,7 @@ import { BackButton } from "components/BackButton";
 import { Input } from "components/Input";
 import { MySwitch } from "components/MySwitch";
 import { SolButton } from "components/SolButton";
+import { QUICK_LINK_COLORS } from "lib/quickLink";
 import { solNative } from "lib/SolNative";
 import { observer } from "mobx-react-lite";
 import React, { type FC, useEffect, useRef, useState } from "react";
@@ -16,43 +17,17 @@ import {
 	type ViewStyle,
 } from "react-native";
 import { useStore } from "store";
-import { ItemType } from "lib/item";
-import { v4 as uuidv4 } from "uuid";
 
 interface Props {
 	style?: ViewStyle;
 	className?: string;
 }
 
-export const USER_COLOR_PALETTE = [
-	"#bec2c8",
-	"#e2e2e2",
-	"#5e6ad2",
-	"#26b5ce",
-	"#0f7488",
-	"#4cb782",
-	"#0f783c",
-	"#f2c94c",
-	"#5a450d",
-	"#f2994a",
-	"#db6e1f",
-	"#f7c8c1",
-	"#eb5757",
-	"#c52828",
-];
-
 export const CreateItemWidget: FC<Props> = observer(({ style }) => {
 	const store = useStore();
-	const editingItem = store.ui.editingCustomItem;
-	const isEditing = !!editingItem;
+	const { icon, color, name, text } = store.ui.quickLinkForm ?? {};
+	const isEditing = store.ui.quickLinkForm?.itemId != null;
 
-	const [icon, setIcon] = useState(editingItem?.icon || "Apple");
-	const [color, setColor] = useState(
-		editingItem?.color ||
-			(store.ui.isDarkMode ? USER_COLOR_PALETTE[1] : USER_COLOR_PALETTE[0]),
-	);
-	const [name, setName] = useState(editingItem?.name || "");
-	const [text, setText] = useState(editingItem?.text || "");
 	const [iconSelectorOpen, setIconSelectorOpen] = useState(false);
 	const [focusedField, setFocusedField] = useState(0);
 
@@ -62,7 +37,11 @@ export const CreateItemWidget: FC<Props> = observer(({ style }) => {
 	useEffect(() => {
 		const subscription = solNative.addListener("keyDown", (e) => {
 			// Tab key
-			if (e.keyCode === 48 && !iconSelectorOpen) {
+			if (
+				e.keyCode === 48 &&
+				!iconSelectorOpen &&
+				!store.ui.confirmDialogShown
+			) {
 				e.preventDefault?.();
 				if (focusedField === 0) {
 					// Move from name to text field
@@ -79,31 +58,11 @@ export const CreateItemWidget: FC<Props> = observer(({ style }) => {
 		return () => {
 			subscription.remove();
 		};
-	}, [iconSelectorOpen, focusedField]);
-
-	const commit = () => {
-		const item = {
-			id: isEditing ? editingItem.id : uuidv4(),
-			name,
-			icon,
-			color,
-			text,
-			type: ItemType.CUSTOM,
-		};
-
-		if (isEditing) {
-			store.ui.updateCustomItem(item);
-		} else {
-			store.ui.createCustomItem(item);
-		}
-
-		store.ui.setEditingCustomItem(null);
-		store.ui.onHide();
-	};
+	}, [store, iconSelectorOpen, focusedField]);
 
 	return (
 		<View className="flex-1" style={style}>
-			<BackButton onPress={store.ui.onHide} className="p-4" />
+			<BackButton onPress={store.ui.closeQuickLinkForm} className="p-4" />
 			{!iconSelectorOpen && (
 				<View className={clsx(`flex-1 p-12`)}>
 					<View className="flex-row items-center py-2">
@@ -141,7 +100,7 @@ export const CreateItemWidget: FC<Props> = observer(({ style }) => {
 								placeholder="My Quick Link"
 								bordered
 								value={name}
-								onChangeText={setName}
+								onChangeText={(name) => store.ui.fillQuickLinkForm({ name })}
 								onFocus={() => setFocusedField(0)}
 								autoFocus
 								testID="quick-link-name" // Fork: e2e element identifier
@@ -157,7 +116,7 @@ export const CreateItemWidget: FC<Props> = observer(({ style }) => {
 							bordered
 							className={"flex-1"}
 							value={text}
-							onChangeText={setText}
+							onChangeText={(text) => store.ui.fillQuickLinkForm({ text })}
 							onFocus={() => setFocusedField(1)}
 							testID="quick-link-link" // Fork: e2e element identifier
 						/>
@@ -167,10 +126,10 @@ export const CreateItemWidget: FC<Props> = observer(({ style }) => {
 			{iconSelectorOpen && (
 				<View className="flex-1 px-10 items-center justify-center">
 					<View className="w-full border-lightBorder dark:border-darkBorder flex-row px-2">
-						{USER_COLOR_PALETTE.map((c) => (
+						{QUICK_LINK_COLORS.map((c) => (
 							<TouchableOpacity
 								onPress={() => {
-									setColor(c);
+									store.ui.fillQuickLinkForm({ color: c });
 								}}
 								className={clsx(
 									"p-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700",
@@ -196,7 +155,7 @@ export const CreateItemWidget: FC<Props> = observer(({ style }) => {
 									key={key}
 									onPress={() => {
 										setIconSelectorOpen(false);
-										setIcon(key);
+										store.ui.fillQuickLinkForm({ icon: key });
 									}}
 									className="p-2"
 								>
@@ -215,7 +174,10 @@ export const CreateItemWidget: FC<Props> = observer(({ style }) => {
 				</View>
 			)}
 			<View className="border-t border-lightBorder dark:border-darkBorder items-end px-3 py-2 bg-gray-100 dark:bg-neutral-700">
-				<SolButton title={isEditing ? "Update" : "Create"} onPress={commit} />
+				<SolButton
+					title={isEditing ? "Update" : "Create"}
+					onPress={store.ui.saveQuickLink}
+				/>
 			</View>
 		</View>
 	);
