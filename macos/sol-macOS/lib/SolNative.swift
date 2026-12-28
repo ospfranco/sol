@@ -42,6 +42,12 @@ class SolNative: RCTEventEmitter {
     SolEmitter.sharedInstance.hasListeners = false
   }
 
+  /// The JS runtime goes, as at a restart: the screen that wanted the arrow keys goes with it.
+  override func invalidate() {
+    super.invalidate()
+    turnOffHorizontalArrowsListeners()
+  }
+
   @objc override static func requiresMainQueueSetup() -> Bool {
     return true
   }
@@ -202,11 +208,15 @@ class SolNative: RCTEventEmitter {
   }
 
   @objc func turnOnHorizontalArrowsListeners() {
-    HotKeyManager.shared.catchHorizontalArrowsPress = true
+    DispatchQueue.main.async {
+      HotKeyManager.shared.catchHorizontalArrowsPress = true
+    }
   }
 
   @objc func turnOffHorizontalArrowsListeners() {
-    HotKeyManager.shared.catchHorizontalArrowsPress = false
+    DispatchQueue.main.async {
+      HotKeyManager.shared.catchHorizontalArrowsPress = false
+    }
   }
 
   @objc func setWindowRelativeSize(_ relative: NSNumber) {
