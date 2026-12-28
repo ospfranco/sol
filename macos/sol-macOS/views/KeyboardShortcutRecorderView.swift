@@ -111,7 +111,7 @@ class KeyboardShortcutRecorderView: NSView {
     if recorder.startRecording() {
       valueLabel.stringValue = "Press your Hotkey..."
     } else {
-      instructionLabel.stringValue = "Sol needs Accessibility access to record keys"
+      instructionLabel.stringValue = "Sol needs Accessibility access"
       valueLabel.stringValue = "Allow it in Settings → Access"
     }
   }

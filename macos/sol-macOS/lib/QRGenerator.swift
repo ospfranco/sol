@@ -21,9 +21,9 @@ func WifiQR(name ssid: String, password code: String, size: CGFloat = 10) -> NSI
 }
 
 func wifiQRText(name ssid: String, password code: String) -> String {
-    // These characters have a meaning in the format, so they are escaped.
+    // These characters have a meaning in the format, so they are escaped, also with an accent on them.
     func escaped(_ text: String) -> String {
-        text.map { "\\;,:\"".contains($0) ? "\\\($0)" : String($0) }.joined()
+        text.unicodeScalars.map { "\\;,:\"".unicodeScalars.contains($0) ? "\\\($0)" : String($0) }.joined()
     }
     return "WIFI:T:WPA;S:\(escaped(ssid));P:\(escaped(code));;"
 }

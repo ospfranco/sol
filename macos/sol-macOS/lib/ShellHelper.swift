@@ -91,6 +91,8 @@ final class ScriptRun {
     // What it wrote last. The pipe holds 64 KB at most; a process it left behind may write on.
     var reads = 0
     while reads < 16, read() { reads += 1 }
+    // As before, that closes the pipe: a process left behind that still prints to it ends (SIGPIPE).
+    // One that must live on sends its output elsewhere.
     stopReading()
     send(decoder.finish())
     process.terminationHandler = nil
