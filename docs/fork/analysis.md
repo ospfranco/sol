@@ -206,7 +206,7 @@ Notes:
 - `CODE_SIGN_STYLE = Automatic`, `CODE_SIGN_IDENTITY = Apple Development`, `ENABLE_HARDENED_RUNTIME = YES`, `CODE_SIGN_ENTITLEMENTS = sol-macOS/sol-macOS.entitlements`. Upstream `DEVELOPMENT_TEAM = 24CMR7378R` (Oscar Franco). The fork uses its own team id.
 - Entitlements used (`sol-macOS.entitlements`): apple-events automation and location (the fork took out the ones that only count in a sandbox). **Not sandboxed** (no app-sandbox key), which is required for AX, reading browser bookmark files, etc.
 - Version: `CFBundleShortVersionString 2.1.365`, `CFBundleVersion 574` hard-coded in `Info.plist` (pbxproj `MARKETING_VERSION 1.1.0` is unused).
-- Build phases: the JS bundle step and Metro packager start.
+- Build phases: the JS bundle step (`macos/bundle.sh`, with Metro's cache kept in `build/metro-cache`).
 
 ### 5.4 Everything tied to the original author
 - Bundle ids `com.ospfranco.sol(.debug)` (pbxproj 696, 735; `package.json` `permissions:reset`).
