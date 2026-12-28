@@ -104,8 +104,7 @@ class KeyboardShortcutRecorder {
     }
 
     // Convert CGEvent to NSEvent to use our existing parsing logic
-    if let nsEvent = NSEvent(cgEvent: event) {
-      let keys = keysFrom(event: nsEvent)
+    if let nsEvent = NSEvent(cgEvent: event), let keys = keysFrom(event: nsEvent) {
       finish(with: code)
       self.onShortcut?(keys)
     }
@@ -113,7 +112,8 @@ class KeyboardShortcutRecorder {
     return nil
   }
 
-  private func keysFrom(event: NSEvent) -> [String] {
+  /// Nil for a key without a character, such as some media keys: that can't be a shortcut.
+  private func keysFrom(event: NSEvent) -> [String]? {
     var keys: [String] = []
     if event.modifierFlags.contains(.command) { keys.append("command") }
     if event.modifierFlags.contains(.option) { keys.append("option") }
@@ -134,9 +134,10 @@ class KeyboardShortcutRecorder {
     case UInt16(kVK_Space):
       keys.append("space")
     default:
-      if let chars = event.charactersIgnoringModifiers?.lowercased(), !chars.isEmpty {
-        keys.append(chars)
+      guard let chars = event.charactersIgnoringModifiers?.lowercased(), !chars.isEmpty else {
+        return nil
       }
+      keys.append(chars)
     }
     return keys
   }
