@@ -1,7 +1,8 @@
 #!/bin/bash
 # The build phase "Bundle JavaScript and images": Metro's bundle and its images, into the app.
 # Xcode runs it on every build. In Debug too: the app falls back on this bundle without Metro.
-# Build settings: BUNDLE_CONFIG (another Metro config; the E2E build's).
+# Build settings: USE_HERMES=true compiles the bundle to Hermes bytecode, which loads faster than
+# source (Release); BUNDLE_CONFIG is another Metro config (the E2E build's).
 #
 # Instead of React Native's react-native-xcode.sh, which throws Metro's cache away every time. What
 # Metro transformed is kept in build/metro-cache (metro.config.js says how that stays correct), but
@@ -26,11 +27,24 @@ resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
 dev=false
 if [ "$CONFIGURATION" = Debug ]; then dev=true; fi
 
+bundle="$resources/main.jsbundle"
+options=()
+if [ "$USE_HERMES" = true ]; then
+  bundle="$DERIVED_FILE_DIR/main.jsbundle"
+  options=(--minify false) # hermesc does what a minifier does
+fi
+
 "$NODE_BINARY" node_modules/react-native/scripts/bundle.js bundle \
   --config "${BUNDLE_CONFIG:-$PWD/metro.config.js}" \
   --config-cmd "'$NODE_BINARY' node_modules/react-native/cli.js config" \
   --entry-file index.js \
   --platform macos \
   --dev "$dev" \
-  --bundle-output "$resources/main.jsbundle" \
-  --assets-dest "$resources"
+  --bundle-output "$bundle" \
+  --assets-dest "$resources" \
+  "${options[@]}"
+
+if [ "$USE_HERMES" = true ]; then
+  "$PODS_ROOT/hermes-engine/destroot/bin/hermesc" -emit-binary -O -w \
+    -out "$resources/main.jsbundle" "$bundle"
+fi

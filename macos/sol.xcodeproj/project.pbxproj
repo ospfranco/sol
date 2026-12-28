@@ -589,7 +589,7 @@
 				SWIFT_ACTIVE_COMPILATION_SETTINGS = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "sol-macOS/sol-macOS-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
-				USE_HERMES = false;
+				USE_HERMES = true;
 			};
 			name = Release;
 		};
