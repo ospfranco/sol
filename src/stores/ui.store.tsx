@@ -6,7 +6,6 @@ import type { EmojiSkinTone } from "lib/emojiSkinTones";
 import { type Item, ItemType, newItemId, Widget } from "lib/item";
 import {
 	fillInQuickLink,
-	findEdited,
 	QUICK_LINK_COLORS,
 	type QuickLinkFields,
 	type QuickLinkForm,
@@ -25,6 +24,7 @@ import { translate } from "lib/translator";
 import { isWebAddress, toUrl } from "lib/webAddress";
 import {
 	autorun,
+	comparer,
 	computed,
 	type IReactionDisposer,
 	makeAutoObservable,
@@ -141,12 +141,10 @@ export const createUIStore = (root: IRootStore) => {
 		if (!isLaunch) root.emoji.hydrate();
 
 		// Not for a default that isn't the user's choice (yet).
-		if (
-			isConfigReadable &&
-			!isFirstLaunch &&
-			store.launchAtLogin !== store.appliedLaunchAtLogin
-		) {
-			applyLaunchAtLogin();
+		if (isLaunch) {
+			if (isConfigReadable && !isFirstLaunch) applyLaunchAtLogin("launch");
+		} else if (store.launchAtLogin !== current?.launchAtLogin) {
+			applyLaunchAtLogin("edit");
 		}
 		solNative.setGlobalShortcut(store.globalShortcut);
 		solNative.setShowWindowOn(store.showWindowOn);
@@ -159,29 +157,53 @@ export const createUIStore = (root: IRootStore) => {
 		if (!isLaunch) root.bookmarks.moveSavedIds();
 	};
 
-	/** Has macOS do what `launchAtLogin` says, and tells the user when it doesn't. */
-	const applyLaunchAtLogin = async () => {
+	/**
+	 * Has macOS do what `launchAtLogin` says. The switch always asks. A launch or an edit of
+	 * config.json asks only if the status calls for it: a missing login item comes back, but one the
+	 * user switched off in System Settings (`requiresApproval`) stays off. Whoever just chose it hears
+	 * when macOS doesn't do it; after a launch only Settings shows that.
+	 */
+	const applyLaunchAtLogin = async (why: "launch" | "edit" | "switch") => {
 		const wanted = store.launchAtLogin;
-		const { status, error } = await solNative.setLaunchAtLogin(wanted);
-		const needsApproval = wanted && status === "requiresApproval";
-		const isDone = needsApproval || wanted === (status === "enabled");
-		runInAction(() => {
-			store.launchAtLoginStatus = status;
-			store.appliedLaunchAtLogin = isDone ? wanted : null;
-		});
-		if (needsApproval) {
+		let error: string | null = null;
+		let status: LaunchAtLoginStatus | null = null;
+		if (why !== "switch") {
+			status = await solNative.getLaunchAtLoginStatus();
+			if (wanted !== store.launchAtLogin) return; // chosen anew meanwhile
+		}
+		const isRegistered = () =>
+			status === "enabled" || status === "requiresApproval";
+		if (status == null || isRegistered() !== wanted) {
+			({ status, error } = await solNative.setLaunchAtLogin(wanted));
+		}
+		store.setLaunchAtLoginStatus(status);
+		if (why === "launch") return;
+
+		if (wanted && status === "requiresApproval") {
 			solNative.showToast(
 				"To open Sol at login, allow it in System Settings → General → Login Items",
 				"error",
 				10,
 			);
-		} else if (!isDone) {
+		} else if (wanted ? status !== "enabled" : isRegistered() || error) {
 			solNative.showToast(
 				`Could not switch ${wanted ? "on" : "off"} Open at Login${error ? `: ${error}` : ""}`,
 				"error",
 				10,
 			);
 		}
+	};
+
+	/**
+	 * The link that is open in the form, if it is still exactly as it was then. After an edit of
+	 * config.json by hand it may be changed or gone, and its id may be another link's: saving then
+	 * adds a link, so it never replaces one.
+	 */
+	const editedLink = () => {
+		const original = store.quickLinkForm?.original;
+		return store.customItems.find(
+			(link) => link.id === original?.id && comparer.structural(link, original),
+		);
 	};
 
 	/** Loads edits by hand, before anything here changes. */
@@ -231,7 +253,6 @@ export const createUIStore = (root: IRootStore) => {
 		openingTimestamps: savedDefaults.openingTimestamps,
 		history: savedDefaults.history,
 		onboardingStep: savedDefaults.onboardingStep,
-		appliedLaunchAtLogin: savedDefaults.appliedLaunchAtLogin,
 		apps: savedDefaults.apps,
 		query: "",
 		selectedIndex: 0,
@@ -431,19 +452,20 @@ export const createUIStore = (root: IRootStore) => {
 			}
 		},
 		deleteCustomItem: (itemId: string) => {
+			if (editedLink()?.id === itemId) store.quickLinkForm = null;
 			store.customItems = store.customItems.filter((i) => i.id !== itemId);
 			root.shortcuts.removeShortcut(itemId);
-			if (store.quickLinkForm?.itemId === itemId) store.quickLinkForm = null;
 		},
 		/** Opens the form for a new quick link or, given one, to edit it. */
 		openQuickLinkForm: (item?: Item) => {
-			const itemId = item?.id ?? null;
+			const form = store.quickLinkForm;
 			// One that is still open for the same link goes on
-			if (store.quickLinkForm?.itemId !== itemId) {
+			const isOpen = item
+				? editedLink()?.id === item.id
+				: form != null && !form.original;
+			if (!isOpen) {
 				store.quickLinkForm = {
-					itemId,
 					original: item ? { ...item } : null,
-					knownIds: store.customItems.map(({ id }) => id),
 					name: item?.name ?? "",
 					text: item?.text ?? "",
 					icon: item?.icon || "Apple",
@@ -462,11 +484,18 @@ export const createUIStore = (root: IRootStore) => {
 		},
 		saveQuickLink: () => {
 			if (!store.quickLinkForm) return;
-			const { original, name, text, icon, color } = store.quickLinkForm;
-			const edited = findEdited(store.customItems, store.quickLinkForm);
+			const { original, ...fields } = store.quickLinkForm;
+			const edited = editedLink();
+			const keepsId =
+				original &&
+				(edited || store.customItems.every(({ id }) => id !== original.id));
 			const link = fillInQuickLink(
-				edited ?? original ?? { id: newItemId(), type: ItemType.CUSTOM },
-				{ name, text, icon, color },
+				{
+					type: ItemType.CUSTOM,
+					...original,
+					id: keepsId ? original.id : newItemId(),
+				},
+				fields,
 			);
 			if (!link) {
 				solNative.showToast("A quick link needs a name and a link", "error");
@@ -727,14 +756,14 @@ export const createUIStore = (root: IRootStore) => {
 		},
 		setLaunchAtLogin: (v: boolean) => {
 			store.launchAtLogin = v;
-			applyLaunchAtLogin();
+			applyLaunchAtLogin("switch");
 		},
 		// Only Settings shows this, so it asks: the user may have changed it in System Settings.
 		getLaunchAtLoginStatus: async () => {
-			const status = await solNative.getLaunchAtLoginStatus();
-			runInAction(() => {
-				store.launchAtLoginStatus = status;
-			});
+			store.setLaunchAtLoginStatus(await solNative.getLaunchAtLoginStatus());
+		},
+		setLaunchAtLoginStatus: (status: LaunchAtLoginStatus) => {
+			store.launchAtLoginStatus = status;
 		},
 		getFullDiskAccessStatus: async () => {
 			const hasAccess = await solNative.hasFullDiskAccess();
