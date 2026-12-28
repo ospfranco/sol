@@ -1,5 +1,5 @@
 # Monthly updates of the pinned GitHub Actions, in one pull request. See FORK.md.
-# Actions only: npm, bun and Ruby dependencies follow upstream.
+# Actions only: npm packages and pods are updated by hand.
 version: 2
 updates:
   - package-ecosystem: github-actions

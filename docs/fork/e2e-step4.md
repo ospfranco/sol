@@ -284,15 +284,11 @@ Measured after the rebase (`eae3651`, holding the lock, load 3.5 to 6.5):
   `bun add -d` re-hoisted unrelated packages in `bun.lock` (`js-yaml` 4 → 3), so the lock
   line was added by hand; `bun install --frozen-lockfile` and a plain `bun install` accept
   it and leave the lock as it is.
-- **The instrumented bundle doesn't use Metro's shared cache** (`cacheStores: []`). Metro's
-  cache key leaves out `babelTransformerPath` (NativeWind's transformer has no
-  `getCacheKey`), and the cache lives in `$TMPDIR`, shared by every Sol build on the Mac. The
-  first instrumented build without this came out with only 30 of its 78 `src/` modules
-  instrumented (run alone, the transformer instruments all of them): most likely the other
-  48 came from a build running at the same time in another worktree, which in turn could
-  have picked up the 30 instrumented ones. The bundle script passes `--reset-cache` anyway,
-  so nothing is lost. (Any build that ran next to that one, on 2026-12-20 around 13:13, is
-  worth rebuilding.)
+- **The instrumented bundle has a Metro cache of its own** (`build/metro-cache/coverage`; the other
+  builds use `build/metro-cache/app`). Metro's cache key leaves out `babelTransformerPath`
+  (NativeWind's transformer has no `getCacheKey`), and the cache used to live in `$TMPDIR`, shared
+  by every Sol build on the Mac: the first instrumented build came out with only 30 of its 78
+  `src/` modules instrumented. What keeps the kept cache correct is in `metro.config.js`.
 - **Native files from functions:** one `llvm-cov export` gives each instrumented function's
   file; each test's profile then needs only `llvm-profdata show --covered` (file-local
   functions carry their file in their name). That takes the map build from about 1.5 s per

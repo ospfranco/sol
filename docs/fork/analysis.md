@@ -1,7 +1,7 @@
 # Sol (fork of ospfranco/sol): codebase analysis
 
 Written 2026-12-19, at fork time. Remotes: `origin` = `weaselandfox/sol`, `upstream` = `ospfranco/sol` (push disabled).
-Upstream base: `6b8ebd5` (2026-12-01, version 2.1.365 / build 574). The fork's own first commit is `7044206` "Fork setup" (FORK.md, gitleaks hooks, setup script). Where this describes Sparkle, Sentry uploads or the team id, it is upstream's state; what the fork changed is in `FORK.md` → *What the fork changes*. Window management, the calendar, the scratchpad, *Kill process*, the hyper key, *Hide/Restore Notch*, file search, the clipboard manager, media key forwarding, the flight lookup, a few commands and unused code were removed from the fork on 2026-12-23 ([spec 6](specs/06-lean.md)) and are left out below.
+Upstream base: `6b8ebd5` (2026-12-01, version 2.1.365 / build 574). The fork's own first commit is `7044206` "Fork setup" (FORK.md, gitleaks hooks, setup script). Where this describes the team id, it is upstream's state; what the fork changed is in `FORK.md` → *What the fork changes*. Window management, the calendar, the scratchpad, *Kill process*, the hyper key, *Hide/Restore Notch*, file search, the clipboard manager, media key forwarding, the flight lookup, a few commands and unused code were removed from the fork on 2026-12-23 ([spec 6](specs/06-lean.md)) and are left out below.
 
 Paths are relative to the repo root. Line numbers are from the tree at the time of analysis.
 
@@ -26,8 +26,8 @@ index.js -> src/app.tsx -> StoreProvider(root) -> containers/root.container.tsx 
 ```
 
 - **RN setup.** react-native-macos 0.81.7 with Fabric on (`macos/Podfile` `fabric_enabled => true`, Info.plist `RCTNewArchEnabled`), but **bridgeless is off** (`AppDelegate.swift` `bridgelessEnabled() -> false`). The JSI install relies on the old `RCTCxxBridge` (`SolNative.mm:12-27`). Hermes is on. Two local patches: `patches/react-native-macos@0.81.7.patch` (TextInput, Appearance, AnimatedScrollView) and `patches/react-native-restart-newarch@1.0.85.patch`, applied by bun's `patchedDependencies` (`package.json`).
-- **App boot (native).** `AppDelegate.applicationDidFinishLaunching` (`AppDelegate.swift`) starts React Native with an `RCTReactNativeFactory` (no window of its own), creates the RN root view, puts it inside the custom `Panel` via `PanelManager.shared.setRootView`, and shows the panel. Sparkle's `SPUStandardUpdaterController` is created in `init()` with `startingUpdater: false`, so it never looks for updates. The app is `LSUIElement` (no Dock icon).
-- **App boot (JS).** `index.js` registers `App` (`src/app.tsx`). `src/config.ts` is imported for its side effects: it sets up Sentry in release builds (DSN from gitignored `src/env.ts`). `src/store.ts:29-49` builds the root store eagerly at import time (`export const root = createRootStore()`). Each store sets up its own native listeners in its factory.
+- **App boot (native).** `AppDelegate.applicationDidFinishLaunching` (`AppDelegate.swift`) starts React Native with an `RCTReactNativeFactory` (no window of its own), creates the RN root view, puts it inside the custom `Panel` via `PanelManager.shared.setRootView`, and shows the panel. The app is `LSUIElement` (no Dock icon).
+- **App boot (JS).** `index.js` registers `App` (`src/app.tsx`). `src/config.ts` is imported for its side effects (which LogBox warnings to leave out). `src/store.ts:29-49` builds the root store eagerly at import time (`export const root = createRootStore()`). Each store sets up its own native listeners in its factory.
 
 ### 1.2 JS <-> native channels
 
@@ -110,10 +110,9 @@ There is no router. `ui.focusedWidget` (enum `Widget`, `lib/item.ts`) selects on
 | System commands: Sleep, Restart, Shut Down (confirm), Lock, AirDrop, Empty Trash, toggle dark mode | `items.tsx`, `DarkMode.swift` |
 | "Paste as JSON" | `items.tsx:617-679` |
 | Wi-Fi password copy/reveal (QR toast; needs Location permission) | `items.tsx:712-752`, `JSIBindings.mm:96-150`, `QRGenerator.swift` |
-| Launch at login | `LaunchAtLogin` SPM (Legacy), `SolNative.swift:203-207` |
+| Launch at login | `SMAppService.mainApp`, `SolNative.swift` `setLaunchAtLogin` |
 | Onboarding (choose Opt/Ctrl/Cmd+Space) and permissions bar (the fork: one bar for all needed access, `ui.isMissingAccess`, which opens Settings → Access) | `widgets/onboarding.widget.tsx`, `components/PermissionsBar.tsx`, `settings/access.tsx` |
 | Quit (command, ⌘Q) and restart Sol (fork) | `items.tsx`, `Main.storyboard`, `SolNative.swift` (`quit`, `relaunch`) |
-| Auto update (Sparkle; never started in the fork) | `AppDelegate.swift:25-32` |
 | Toasts | `ToastManager.swift`, `ToastView.swift` |
 | Reload config from disk | `settings/general.tsx:250-256` -> `ui.reloadJsonConfig` |
 | Light/dark: restarts the JS runtime on an appearance change | `ui.store.tsx:1105-1127` |
@@ -159,7 +158,7 @@ Add a parser in `ui.store.helpers.ts` returning a `TemporaryResult` (see `create
 - **Async method** (simplest): add `@objc func foo(...)` in `SolNative.swift`, export it with `RCT_EXTERN_METHOD(foo : ...)` in `SolNative.mm`, declare and assign it in `src/lib/SolNative.ts` (both the field and the constructor assignment). Use `DispatchQueue.main.async` for UI/AX work.
 - **Sync or high-frequency method**: add a `HOSTFN("foo", [...])` in `JSIBindings.mm` (the macro is in `SolMacros.h`), register it with `module.setProperty(rt, "foo", ...)` (around line 785), type it in `src/globals.d.ts` `__SolProxy`, and wire it in `SolNative.ts`. For async work use `makePromise(rt, callInvoker, ...)` as in `getApplications` (`JSIBindings.mm`). Swift classes must be `@objc` to be visible through `sol-Swift.h` / `sol_debug-Swift.h` (`JSIBindings.mm:13-17`).
 - **New event**: add a method to `SolEmitter.swift`, add the name to `supportedEvents` (`SolNative.swift:47-60`), and `solNative.addListener("name", ...)` in a store (remove it in `cleanUp`).
-- **New pod or SPM dependency**: `macos/Podfile` then `bun pods`. LaunchAtLogin comes from SPM in the pbxproj.
+- **New pod**: `macos/Podfile`, then `pod install` in `macos/`.
 - **New entitlement or usage string**: `macos/sol-macOS/sol-macOS.entitlements` (the one actually used by both configs, pbxproj lines 674/714) and `Info.plist`.
 
 ### 3.7 New user script (no code change)
@@ -176,7 +175,7 @@ Drop `foo.sh` or `foo.applescript` into `~/.config/sol/scripts/` with `# name: F
 | User config (portable: languages, global shortcut, showWindowOn, launchAtLogin, searchEngine, emojiSkinTone, customSearchUrl, shortcuts, bookmarks toggle, customItems, disabledItemIds, ...) | `~/.config/sol/config.json` | `src/stores/persisted-config.ts` (`UI_VALUES`), `config.ts` |
 | Runtime state: frequencies, selectionTimestamps, openingTimestamps (the last 10 openings per item, fork spec 4), history (the last 500 searches in the fork), onboardingStep, cached apps list, plus the sub-object `emoji` (frequently used) | `~/.config/sol/state.json` | the same |
 | User scripts | `~/.config/sol/scripts/` | `config.ts:4`, `scripts.store.tsx` |
-| Launch at login | LaunchAtLogin-Legacy helper (SMLoginItem) | `SolNative.swift:203-207` |
+| Launch at login | macOS (`SMAppService.mainApp`, keyed by bundle id) | `SolNative.swift` `setLaunchAtLogin` |
 | TCC permissions (Accessibility, Location, Full Disk Access, Automation) | keyed by bundle id: `com.ospfranco.sol` (release) / `com.ospfranco.sol.debug` (debug) | pbxproj lines 696, 735 |
 
 Notes:
@@ -193,19 +192,14 @@ Notes:
 ## 5. Build & dev
 
 ### 5.1 Tooling
-- `mise.toml`: `bun = "latest"`, `ruby = "3.3"`, plus a `postinstall` hook running `bun install && gem install bundler && bundle install && bun pods` (needs `mise settings experimental=true`; README says `mise plugin add cocoapods`).
-- `Gemfile`: `fastlane`, `cocoapods` (unpinned in the Gemfile; `Gemfile.lock` pins them).
+- `mise.toml`: pins bun to the version CI uses.
 - Xcode with a macOS 14 deployment target (`MACOSX_DEPLOYMENT_TARGET = 14.0` for the app target; the project-level 10.15 is overridden). Swift 5.
-- Pods (`macos/Podfile`): RN macOS, `Sparkle` (2.9.5), `HotKey` (0.2.1), RNSentry 8.7.0 / Sentry 9.8.0 (autolinked). SPM: `LaunchAtLogin-Legacy` pinned to one commit in the fork (upstream follows its branch `main`).
+- Pods (`macos/Podfile`): RN macOS, `HotKey` (0.2.1).
 
 ### 5.2 Scripts (`package.json`)
 - `bun start`: Metro.
 - `bun macos`: `react-native run-macos --scheme debug` (builds the `sol-debug` product, bundle id `com.ospfranco.sol.debug`, JS from Metro).
-- `bun typecheck`: `tsc --noEmit` (**4 errors** at fork time, 2 now: `widgets/emojis.widget.tsx` and `widgets/settings/items.tsx`, LegendList `className` typing).
-- `bun pods`: deletes Podfile.lock (!), runs `pod install`, resolves SPM.
-- `bun dev`: runs `bundle exec fastlane dev`, but **there is no `dev` lane** in `fastlane/Fastfile`, so this is broken.
-- `bun release`: `fastlane release` (author-specific, see 5.5).
-- `bun bump`: `scripts/bump-version.sh` (npm version patch, PlistBuddy bump of `CFBundleVersion`, then **git commit + push + tag + push tags**; dangerous to run casually).
+- `bun typecheck`: `tsc --noEmit` (4 errors at fork time, 0 now).
 - `bun permissions:reset`: `tccutil reset` for `com.ospfranco.sol`.
 - No `test` or `lint` script. Tests run with `bun test src/lib` (63 pass, 3 files).
 
@@ -215,20 +209,11 @@ Notes:
 - `CODE_SIGN_STYLE = Automatic`, `CODE_SIGN_IDENTITY = Apple Development`, `ENABLE_HARDENED_RUNTIME = YES`, `CODE_SIGN_ENTITLEMENTS = sol-macOS/sol-macOS.entitlements`. Upstream `DEVELOPMENT_TEAM = 24CMR7378R` (Oscar Franco). The fork uses its own team id.
 - Entitlements used (`sol-macOS.entitlements`): apple-events automation and location (the fork took out the ones that only count in a sandbox). **Not sandboxed** (no app-sandbox key), which is required for AX, reading browser bookmark files, etc.
 - Version: `CFBundleShortVersionString 2.1.365`, `CFBundleVersion 574` hard-coded in `Info.plist` (pbxproj `MARKETING_VERSION 1.1.0` is unused).
-- Build phases: Sentry `sentry-xcode.sh` around the bundle step (uses `$PROJECT_DIR/sentry.properties`, gitignored), `sentry-xcode-debug-files.sh` (dSYM upload), the LaunchAtLogin helper copy, and Metro packager start. Without `sentry.properties`, release builds may fail or warn at the upload step; set `SENTRY_DISABLE_AUTO_UPLOAD=true` for fork builds.
+- Build phases: the JS bundle step (`macos/bundle.sh`, with Metro's cache kept in `build/metro-cache`).
 
-### 5.4 Sparkle and Sentry config
-- **In the fork `Info.plist` has no `SUFeedURL` and Sparkle is never started.** Upstream: `SUFeedURL = https://raw.githubusercontent.com/ospfranco/sol/main/releases/appcast.xml`, `SUPublicEDKey` (Oscar's EdDSA public key). `releases/appcast.xml` and `releases/old_updates/*.delta` are upstream's feed, committed in the repo. `scripts/appcast.js` rewrites enclosure URLs to `github.com/ospfranco/sol/releases/download/...`.
-  - **Why:** a fork build with the feed keeps checking upstream's. When upstream ships a newer version, Sparkle will offer it, and because the EdDSA key matches, it will most likely install upstream's binary **over the fork** and erase local changes. Fix: point `SUFeedURL` at your own feed (or remove it and disable checks with `SUEnableAutomaticChecks=false`), generate your own EdDSA keypair with Sparkle's `generate_keys` (keep the private key in the login Keychain, never in the repo), and replace `SUPublicEDKey`.
-- Sentry: `src/config.ts:18-25` calls `Sentry.init({dsn: SentryDSN})` in release builds only. The DSN comes from gitignored `src/env.ts` (fork template: `src/env.example.ts`, empty DSN = off). In dev it calls `Sentry.setUser({email: 'ospfranco@gmail.com'})` (author email). The native Swift code calls `SentrySDK.capture` in `ApplicationSearcher.swift`; that is a no-op without init. `sentry.properties` (auth token for uploads) is gitignored and not present.
-
-### 5.5 Everything tied to the original author
-- Bundle ids `com.ospfranco.sol(.debug)` (pbxproj 696, 735; `fastlane/Appfile:1`; `package.json` `permissions:reset`).
-- Team id `24CMR7378R` (pbxproj 680/720 upstream; `fastlane/Fastfile:38` `asc_provider`).
-- Emails: `ospfranco@protonmail.com` (`fastlane/Appfile:2`, `Fastfile:12,37`), `ospfranco@gmail.com` (`src/config.ts:24`).
-- Paths: `/Users/osp/Developer/sol/` (`Fastfile:22`).
-- Sparkle feed and key (`Info.plist:68-71`), `releases/` folder, `scripts/appcast.js:27`, `Fastfile:48,57` (`repository_name: "ospfranco/sol"`, which is where releases get published).
-- `pingme` CLI calls in the Fastfile (author's notifier).
+### 5.4 Everything tied to the original author
+- Bundle ids `com.ospfranco.sol(.debug)` (pbxproj 696, 735; `package.json` `permissions:reset`).
+- Team id `24CMR7378R` (pbxproj 680/720 upstream).
 - URLs in the UI: getting-started page `https://sol.ospfranco.com/getting_started` (`keystroke.store.ts:287-290`, opened on the first empty Enter), About page (`widgets/settings/about.tsx:25-38`: name, x.com, site), README links, `.github/FUNDING.yml`.
 - `LICENSE` (MIT, Oscar Franco): keep it. It is required by the license.
 
@@ -241,7 +226,7 @@ Notes:
   - `tests/screen-selection/{main.swift,Stubs.swift}` is a standalone Swift harness for `ScreenDetector` with stubbed `NSScreen` (compiled together with the production file; no script wires it up). Upstream removed its runner script in Nov 2026 (`Remove screen selection test script`).
   - No Jest config despite `babel-jest`/`@types/jest`. No UI or E2E tests. No CI upstream (the fork added `.github/workflows/secret-scan.yml`).
   - Best candidates for new tests: `ui.store.helpers.ts` (pure), `lib/shortcuts.tsx` normalization, `persisted-config.ts` (with a mocked `solNative`).
-- **TypeScript:** extends `@react-native/typescript-config` (`strict: true`). `paths: {"*": ["./src/*"]}` plus babel `module-resolver` give bare imports (`import {useStore} from 'store'`). 4 current errors (section 5.2). Liberal use of `any` (biome `noExplicitAny` is off).
+- **TypeScript:** extends `@react-native/typescript-config` (`strict: true`). `paths: {"*": ["./src/*"]}` plus babel `module-resolver` give bare imports (`import {useStore} from 'store'`). Liberal use of `any` (biome `noExplicitAny` is off).
 - **Lint/format:** `biome.json` (only 2 rule tweaks) **and** `.prettierrc` (no semicolons, single quotes) coexist. Files are mixed: older ones in prettier style (`root.container.tsx`, `shortcuts.tsx`, `translator.ts`), newer ones in biome style (tabs, double quotes). `biome lint src`: 27 errors, 55 warnings (mostly unused imports, `useImportType`, `noTsIgnore`). `biome format src`: 41 files not formatted. Pick one formatter (biome) and do a single formatting commit, ideally upstream-compatible to keep merges cheap.
 - **Large files / hotspots:** `lib/emojis.ts` 17,665 (data), `ui.store.tsx` 1,394 (god store), `keystroke.store.ts` 862 (big switch with a lot of commented-out code), `items.tsx` 842, `JSIBindings.mm` 822.
 - **TODO/FIXME:** only 1. `ui.store.tsx:1198` (onHotKey duplicates keystroke Enter logic). The real debt is undocumented (section 8).
@@ -306,7 +291,7 @@ Notes:
 ---
 
 ## 9. Suggested first moves for the fork (derived from the above)
-1. **Make builds independent of upstream:** your own bundle id (e.g. `com.weaselandfox.sol`), team id, Sparkle feed and EdDSA key (or Sparkle off), `SENTRY_DISABLE_AUTO_UPLOAD=true`, remove the dev Sentry email, fix or remove the `bun dev` script, and add `test`/`lint` scripts. Keep these edits small so upstream merges stay easy.
+1. **Make builds independent of upstream:** your own bundle id (e.g. `com.weaselandfox.sol`), team id, add `test`/`lint` scripts. Keep these edits small so upstream merges stay easy.
 2. **Quick bug fixes with high value:** down-arrow bounds (8.10).
 3. **Performance:** event-driven app list instead of a rescan per show (8.5).
 4. *Privacy: local favicons (8.9), done in the fork.*

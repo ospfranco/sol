@@ -1,5 +1,5 @@
 import Foundation
-import LaunchAtLogin
+import ServiceManagement
 
 @objc(SolNative)
 class SolNative: RCTEventEmitter {
@@ -155,8 +155,14 @@ class SolNative: RCTEventEmitter {
 
   @objc func setLaunchAtLogin(_ enabled: Bool) {
     if E2E.intercept("setLaunchAtLogin", ["enabled": enabled]) { return }  // Fork: E2E records it
-    if LaunchAtLogin.isEnabled != enabled {
-      LaunchAtLogin.isEnabled = enabled
+    // .requiresApproval (switched off in System Settings) counts as off.
+    let service = SMAppService.mainApp
+    guard (service.status == .enabled) != enabled else { return }
+    do {
+      if enabled { try service.register() } else { try service.unregister() }
+    } catch {
+      NSLog(
+        "Could not switch launch at login \(enabled ? "on" : "off"): \(error.localizedDescription)")
     }
   }
 

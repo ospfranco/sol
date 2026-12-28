@@ -1,21 +1,12 @@
 import Foundation
 import React_RCTAppDelegate
-import Sparkle
 
 @NSApplicationMain
 @objc
 class AppDelegate: RCTDefaultReactNativeFactoryDelegate, NSApplicationDelegate {
   private var reactNativeFactory: RCTReactNativeFactory!
-  private var updaterController: SPUStandardUpdaterController!
 
   override init() {
-    // Fork: the updater is never started, and Info.plist has no SUFeedURL: the feed
-    // was upstream's, so an update would replace this fork with Oscar's release.
-    updaterController = SPUStandardUpdaterController(
-      startingUpdater: false,
-      updaterDelegate: nil,
-      userDriverDelegate: nil
-    )
     super.init()
     E2E.configureProcess()  // Fork: E2E process isolation (Testing/E2E.swift)
   }

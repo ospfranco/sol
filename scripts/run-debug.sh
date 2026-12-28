@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
 
 xcodebuild -workspace macos/sol.xcworkspace -scheme debug -configuration Debug \
-  -derivedDataPath build -allowProvisioningUpdates FORCE_BUNDLING=YES build -quiet
+  -derivedDataPath build -allowProvisioningUpdates build -quiet
 app=build/Build/Products/Debug/sol-debug.app
 
 osascript -e 'quit app id "com.ospfranco.sol.debug"' 2>/dev/null || true

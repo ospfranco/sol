@@ -20,7 +20,7 @@ below. How tests are written and run locally: [`e2e-step3.md`](e2e-step3.md).
   | **OS smoke** | proves the OS smoke's guard (below), builds the Debug app with its JS bundled, grants it Accessibility, then `bun test e2e/os` (4 tests; by hand, `--rerun-each N` and random order: *OS smoke*) |
 
 - **Shared setup** in `.github/actions/setup-sol` (a composite action), like
-  `scripts/worktree-setup.sh`: bun 1.4.5, `src/env.ts` from the example (Sentry off),
+  `scripts/worktree-setup.sh`: bun 1.4.5,
   `node_modules` and `macos/Pods` from the cache, `pod install`, then `Podfile.lock` and
   `project.pbxproj` back as committed (the image's CocoaPods 1.17.0 rewrites the
   `COCOAPODS:` line and reorders the project, as brew's does locally).
@@ -312,10 +312,6 @@ runs now keep the caches filled. What is left:
 - **Step 5's preload wraps `e2e/os` too** (`bunfig.toml` → `preload`). Its artifact code
   uses only `node:fs`, so `check-guard`'s stubs still cover every tool that could drive the
   machine. If it ever calls a tool (`screencapture`, say), add that tool to the stubs.
-- **`scripts/check.sh` can start Metro:** its debug build runs the project's "Start Packager"
-  phase, which opens Metro in Terminal when nothing listens on port 8081, unless
-  `RCT_NO_LAUNCH_PACKAGER` is set (CLAUDE.md says not to start Metro in parallel sessions).
-  Setting it in `check.sh` belongs with the step that owns that script.
 - Compilation caching for local builds (`SOL_E2E_BUILD_SETTINGS=COMPILATION_CACHE_ENABLE_CACHING=YES`)
   works, but whether it speeds up rebuilds across worktrees is unmeasured. Turning it on in a
   worktree built without it rebuilds everything (185 s, and 1.7 GB of cache).

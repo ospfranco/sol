@@ -14,14 +14,13 @@ rough edges.
 - **Stay mergeable with upstream.** Keep fork changes small and local; don't reformat files you
   don't otherwise change (upstream mixes prettier and biome styles). Mark fork-only behaviour with a
   short `// Fork:` comment.
-- Don't run `bun release`, `bun bump` (commits, tags and pushes) or `bun pods` (deletes
-  `Podfile.lock`); `bun dev` is broken upstream (no such fastlane lane).
 
 ## Build and run
 
 One time: `./scripts/setup.sh`, then `bun install` and `cd macos && LANG=en_US.UTF-8 pod install`
-(CocoaPods fails under a non-UTF-8 locale). If pod install bumps the `COCOAPODS:` line in
-`Podfile.lock`, keep upstream's line and run `cp macos/Podfile.lock macos/Pods/Manifest.lock`.
+(CocoaPods fails under a non-UTF-8 locale). It leaves `Podfile.lock` and `project.pbxproj` as they
+are; if another CocoaPods version changes only the `COCOAPODS:` line in `Podfile.lock`, put the line
+back and run `cp macos/Podfile.lock macos/Pods/Manifest.lock`.
 
 - **Dev:** `bun start` (Metro) and `bun macos`, or build the `debug` scheme in Xcode
   (`macos/sol.xcworkspace`). The debug app is `sol-debug` (`com.ospfranco.sol.debug`).
@@ -30,8 +29,7 @@ One time: `./scripts/setup.sh`, then `bun install` and `cd macos && LANG=en_US.U
 - **Install for daily use:** `./scripts/install-local.sh` builds Release and replaces
   `/Applications/Sol.app` (old one to the Trash). `--build-only` builds and checks it without
   installing (log: `build/install-local.log`).
-- **Tests and checks:** `bun test src`, `bun typecheck` (4 errors upstream at fork time),
-  `bunx biome lint src`.
+- **Tests and checks:** `bun test src`, `bun typecheck` (0 errors), `bunx biome lint src`.
 - **E2E tests** (spec 0): see *Tests* below. Building the app they drive:
   `./scripts/e2e-build.sh` makes `sol-e2e.app` (own bundle id, JS bundled, never key, never
   active, private pasteboard, temp config root). It records what would act outside it (URLs,
@@ -76,7 +74,7 @@ means green affected e2e tests and, for features, the red→green proof (*Tests*
 - **Worktree** in `../sol-worktrees/<branch with / replaced by ->` (e.g.
   `../sol-worktrees/fork-01-calculator-separators`), never in the main checkout `../sol`, which
   stays on `main`.
-- **Setup** in the new worktree: `./scripts/worktree-setup.sh` (hooks, `src/env.ts`, bun, pods;
+- **Setup** in the new worktree: `./scripts/worktree-setup.sh` (hooks, bun, pods;
   about a minute). Each worktree has its own `node_modules`, `macos/Pods` and `build/`.
 - **Done means** `./scripts/check.sh` passes (tests, no new type errors, biome on changed files,
   debug build), the spec's acceptance criteria are met with tests where they can be, and the

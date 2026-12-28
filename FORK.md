@@ -32,11 +32,11 @@ would help everyone can go back to Oscar as a PR from a public fork.
 
 Kept small, so upstream merges stay easy:
 
-- **Updates are off.** Sparkle is never started (`AppDelegate.swift`): its feed was upstream's
-  (`SUFeedURL`, gone from `Info.plist`), so an update would replace the fork with Oscar's release. To get upstream's changes, merge
-  `upstream/main` and rebuild.
-- **Signing** uses the fork's own Apple team (`DEVELOPMENT_TEAM`), and **Sentry uploads are off**
-  (`SENTRY_DISABLE_AUTO_UPLOAD`); with an empty DSN in `src/env.ts`, Sentry sends nothing.
+- **No updater.** Sparkle and its feed (`releases/`) are gone: the feed was upstream's, so an update
+  would have replaced the fork with Oscar's release. A new version is a new build.
+- **Signing** uses the fork's own Apple team (`DEVELOPMENT_TEAM`).
+- **No crash reporting:** Sentry is gone (package, pod, build steps, `src/env.ts`). Native errors it
+  would have reported go to the system log.
 - **An E2E build for black-box tests** ([spec 0](docs/fork/specs/00-e2e-test-suite.md)): the
   Xcode configuration and scheme `E2E` (bundle id `com.weaselandfox.sol.e2e`, Swift condition
   `SOL_E2E`) builds `sol-e2e.app` with a test bridge that `e2e/` drives over
@@ -52,8 +52,7 @@ Kept small, so upstream merges stay easy:
     `KeyboardShortcutRecorder`, `JSIBindings.mm` (`getWifiPassword`, `getWifiInfo`,
     location access): recorded instead of performed, or read from
     the fixture;
-  - `index.js` (imports `src/testing/install`), `src/config.ts`
-    (no Sentry in E2E), the config root in `src/stores/` (`config.ts`, `scripts.store.tsx`),
+  - `index.js` (imports `src/testing/install`), the config root in `src/stores/` (`config.ts`, `scripts.store.tsx`),
     the `testID`s in `search.widget.tsx`, `MainInput.tsx` and
     `createItem.widget.tsx` (`Input.tsx` passes `testID` on), and `hydrate` exposed on the UI
     and emoji stores.
@@ -90,7 +89,7 @@ Kept small, so upstream merges stay easy:
   - bookmark icons come from the files of the browsers (`BrowserIcons.swift`), a generic one
     otherwise, never from the network;
   - the search history keeps the last 500 searches, and a longer saved one is cut when it loads;
-  - the LaunchAtLogin package is pinned to one commit instead of following a branch.
+  - launch at login goes through macOS' own `SMAppService`, not a package and its helper app.
 - **Settings are kept, and nothing destructive runs unasked:**
   - a `config.json` or `state.json` that can't be read is never overwritten without a copy next to it,
     one wrong value costs only that setting or entry, Sol takes edits by hand when it opens, and a
@@ -123,13 +122,9 @@ First time after cloning:
 ./scripts/setup.sh
 ```
 
-It turns on the git hooks (secret scan), adds the `upstream` remote and creates `src/env.ts` from
-`src/env.example.ts` (Sentry off). Then install the toolchain the upstream project expects
-(`mise.toml`: bun and Ruby 3.3; CocoaPods through Bundler) and build; see *Build and run* in
+It turns on the git hooks (secret scan) and adds the `upstream` remote. Then install bun (the version
+in `mise.toml`, which mise reads), Node and CocoaPods, and build; see *Build and run* in
 [`CLAUDE.md`](CLAUDE.md).
-
-**Don't use** `bun release` / `fastlane release`: that lane is Oscar's (his Apple ID, team, paths
-and GitHub release on `ospfranco/sol`).
 
 ## Keeping it safe in public
 
@@ -142,14 +137,14 @@ What enforces it:
 - **Pre-push hook** (`.githooks/pre-push`): scans every commit you're about to push, also ones made
   with `--no-verify`.
 - **CI** (`.github/workflows/secret-scan.yml`): scans the full history on every push and PR.
-- **`.gitignore`**: `src/env.ts`, `sentry.properties`, `.env*`, signing material (`*.p8`, `*.p12`,
-  certificates, provisioning profiles).
+- **`.gitignore`**: `.env*`, `src/env.ts` and `sentry.properties` (from when Sol had Sentry),
+  signing material (`*.p8`, `*.p12`, certificates, provisioning profiles).
 - `.gitleaks.toml` allowlists only `Podfile.lock` (CocoaPods checksums trip the generic rule).
   The upstream history was scanned at fork time: that was the only finding.
 
 Where things that must stay secret go instead:
 
-- Local config: `src/env.ts` (gitignored), shell environment, or the macOS Keychain.
+- Local config: shell environment or the macOS Keychain.
 - CI: GitHub Actions secrets (never echoed), in workflows that don't run for PRs from forks.
 - Signing: your own Keychain, never the repo.
 
@@ -163,7 +158,7 @@ Commits in this clone use the GitHub noreply address, so they expose no email.
   image is updated by hand. When that pull request
   changes `e2e*.yml` or `.github/actions/setup-sol/`, which are locked, the E2E gates fail until a
   commit on its branch has `[acceptance-change]` in its message: review the update, then add one.
-- **npm packages and Ruby gems** follow upstream, without version updates from Dependabot. When bun resolves a
+- **npm packages** get no version updates from Dependabot. When bun resolves a
   new version it leaves out releases younger than 7 days (`minimumReleaseAge` in `bunfig.toml`);
   what `bun.lock` already holds installs as before.
 

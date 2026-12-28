@@ -6,7 +6,7 @@
 set -u
 cd "$(dirname "$0")/.."
 export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
-TSC_BASELINE=4   # type errors upstream had at fork time (see docs/fork/analysis.md § 5.2)
+TSC_BASELINE=0   # type errors allowed
 fail=0
 build=1; prove=0
 for arg in "$@"; do

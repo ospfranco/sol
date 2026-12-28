@@ -48,3 +48,7 @@ export type Item = {
 	isRunning?: boolean; // only apps have this
 	bookmarkFolder?: null | string; // only bookmarks have this
 };
+
+/** The id of a new quick link. Not a random uuid: Hermes has no crypto to make one with. */
+export const newItemId = () =>
+	`${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;

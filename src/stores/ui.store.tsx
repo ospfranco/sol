@@ -1,11 +1,10 @@
-import * as Sentry from "@sentry/react-native";
 import { Assets } from "assets";
 import { canReadIcon, keepIcons } from "lib/bookmarkIcons";
 import { evaluateExpression } from "lib/calculator";
 import { now } from "lib/clock";
 import { getShortcodeQuery } from "lib/emojiSearch";
 import type { EmojiSkinTone } from "lib/emojiSkinTones";
-import { type Item, ItemType, Widget } from "lib/item";
+import { type Item, ItemType, newItemId, Widget } from "lib/item";
 import {
 	fillInQuickLink,
 	QUICK_LINK_COLORS,
@@ -42,7 +41,6 @@ import {
 } from "react-native";
 import RNRestart from "react-native-restart-newarch";
 import type { IRootStore } from "store";
-import { v4 as uuidv4 } from "uuid";
 import { createBaseItems } from "./items";
 import {
 	filesChanged,
@@ -107,7 +105,7 @@ export const createUIStore = (root: IRootStore) => {
 				Object.fromEntries(values.map(({ key, json }) => [key, json.get()])),
 			);
 		} catch (e) {
-			Sentry.captureException(e);
+			console.error("Could not save the settings", e);
 		}
 	};
 
@@ -440,7 +438,7 @@ export const createUIStore = (root: IRootStore) => {
 			const { itemId, ...fields } = store.quickLinkForm;
 			const edited = store.customItems.find(({ id }) => id === itemId);
 			const link = fillInQuickLink(
-				edited ?? { id: itemId ?? uuidv4(), type: ItemType.CUSTOM },
+				edited ?? { id: itemId ?? newItemId(), type: ItemType.CUSTOM },
 				fields,
 			);
 			if (!link) {

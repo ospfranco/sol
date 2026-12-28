@@ -9,8 +9,7 @@ import {Text, View, TouchableOpacity} from 'react-native'
 import {useStore} from 'store'
 import type {Emoji} from 'stores/emoji.store'
 import {EMOJI_ROW_SIZE} from 'stores/emoji.store'
-import type {LegendListRef} from '@legendapp/list'
-import {LegendList} from '@legendapp/list'
+import {LegendList, type LegendListRef} from '@legendapp/list/react-native'
 import {LoadingBar} from 'components/LoadingBar'
 
 interface Props {
@@ -90,6 +89,7 @@ export const EmojisWidget: FC<Props> = observer(({style}) => {
     }
   }, [])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the selection moves
   useEffect(() => {
     if (emojis.length) {
       listRef.current?.scrollToIndex({

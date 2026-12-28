@@ -1,6 +1,6 @@
-import plist from "@expo/plist";
 import { Assets, Icons } from "assets";
 import { FileIcon } from "components/FileIcon";
+import { readInfoPlistString } from "lib/infoPlist";
 import { type Item, ItemType } from "lib/item";
 import { solNative } from "lib/SolNative";
 import { Image, type ImageSourcePropType, Linking } from "react-native";
@@ -53,23 +53,21 @@ function extractObjectFromPrefPanePath(path: string, fileName: string) {
 	const panePath = `${path}/${fileName}`;
 	const plistPath = `${panePath}/Contents/Info.plist`;
 
-	let displayName: unknown;
+	let displayName: string | undefined;
 
 	try {
 		const plistContent = solNative.exists(plistPath)
 			? solNative.readFile(plistPath)
 			: null;
 
-		// @expo/plist only understands XML plists; skip binary ones (e.g. some
-		// third-party prefPanes) instead of letting the parser throw on them.
-		if (plistContent?.trimStart().startsWith("<")) {
-			displayName = plist.parse(plistContent)?.CFBundleDisplayName;
+		if (plistContent) {
+			displayName = readInfoPlistString(plistContent, "CFBundleDisplayName");
 		}
 	} catch {
-		// A single unreadable or malformed pane must not prevent Sol from starting.
+		// A single unreadable pane must not prevent Sol from starting.
 	}
 
-	if (typeof displayName === "string" && displayName.trim()) {
+	if (displayName?.trim()) {
 		return {
 			name: displayName,
 			preferenceId: panePath,
