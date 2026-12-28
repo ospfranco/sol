@@ -10,7 +10,8 @@ const TOP_LEVEL = /^[a-z\u00a1-\uffff]{2,}$/i;
 // Public addresses only: not 0.x, nor from 224 up, nor ending in 0 or 255 (network, broadcast)
 const IPV4 =
 	/^(?:[1-9]\d?|1\d\d|2[01]\d|22[0-3])(?:\.(?:1?\d{1,2}|2[0-4]\d|25[0-5])){2}\.(?:[1-9]\d?|1\d\d|2[0-4]\d|25[0-4])$/;
-const PRIVATE_IPV4 = /^(?:10|127|169\.254|192\.168|172\.(?:1[6-9]|2\d|3[01]))\./;
+const PRIVATE_IPV4 =
+	/^(?:10|127|169\.254|192\.168|172\.(?:1[6-9]|2\d|3[01]))\./;
 
 // The host, the port, and where the path starts
 const HOST_AND_PORT = /^([^:/?#]+)(?::\d{2,5})?([/?#]|$)/;

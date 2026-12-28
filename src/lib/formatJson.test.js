@@ -29,9 +29,7 @@ describe("formatJson", () => {
 		["null", "null"],
 	]) {
 		test(`lays out like JSON.stringify: ${name}`, () => {
-			expect(formatJson(text)).toBe(
-				JSON.stringify(JSON.parse(text), null, 2),
-			);
+			expect(formatJson(text)).toBe(JSON.stringify(JSON.parse(text), null, 2));
 		});
 	}
 
