@@ -829,7 +829,7 @@
         if let passed = flagsHandler(changed) { panel.sendEvent(passed) }
       }
       if let recorder = shortcutRecorder, recorder.isActive {
-        recorder.record(down)
+        recorder.record(down, code: Int64(keyCode))
       } else if let passed = handler(down) {
         if !flags.contains(.command) || !performKeyEquivalent(passed, in: panel) {
           panel.sendEvent(passed)

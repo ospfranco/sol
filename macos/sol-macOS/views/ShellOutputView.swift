@@ -12,6 +12,8 @@ class ShellOutputView: NSView {
 
   private let panelWidth: CGFloat = 500
   private let panelHeight: CGFloat = 180
+  /// How much of the end of the output stays, in UTF-16 units.
+  private let maxLength = 200_000
 
   init() {
     super.init(frame: .zero)
@@ -88,7 +90,21 @@ class ShellOutputView: NSView {
   }
 
   func appendOutput(_ text: String) {
-    textView.string += text
+    guard let storage = textView.textStorage else { return }
+    storage.beginEditing()
+    storage.append(NSAttributedString(string: text, attributes: textView.typingAttributes))
+    // Cut now and then, not at every append.
+    if storage.length > maxLength + maxLength / 4 {
+      let string = storage.mutableString
+      let cut = string.length - maxLength
+      let lineEnd = NSMaxRange(string.lineRange(for: NSRange(location: cut, length: 0)))
+      // At the start of a line, or of a character if the line is very long.
+      let start =
+        lineEnd - cut < maxLength / 10
+        ? lineEnd : string.rangeOfComposedCharacterSequence(at: cut).location
+      storage.deleteCharacters(in: NSRange(location: 0, length: start))
+    }
+    storage.endEditing()
     textView.scrollToEndOfDocument(nil)
   }
 

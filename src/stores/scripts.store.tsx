@@ -23,15 +23,17 @@ export type ScriptsStore = ReturnType<typeof createScriptsStore>;
 
 export const createScriptsStore = (root: IRootStore) => {
 	const scriptsPath = getScriptsPath();
-	const folderWatcher = solNative.createFolderWatcher(scriptsPath, () => {
-		store.loadScripts();
-	});
 
 	const store = makeAutoObservable({
 		scripts: [] as Item[],
 
 		loadScripts() {
-			const files = solNative.ls(scriptsPath);
+			let files: string[] = [];
+			try {
+				files = solNative.ls(scriptsPath);
+			} catch {
+				// No folder, or one that can't be read: no scripts until that changes.
+			}
 			const scriptItems: Item[] = [];
 			const allowedExtensions = [
 				// '.sh', '.py', '.js', '.ts', '.rb', '.pl', '.command', '.applescript', '.scpt', '.zsh', '.bash'
@@ -65,12 +67,17 @@ export const createScriptsStore = (root: IRootStore) => {
 			}
 			store.scripts = scriptItems;
 		},
+
+		cleanUp() {
+			listener.remove();
+		},
 	});
 
-	// Initial load
+	// Native watches the folder. Listening comes first, so no change is missed.
+	const listener = solNative.addListener("scriptsChanged", () =>
+		store.loadScripts(),
+	);
 	store.loadScripts();
-
-	// Watch for changes
 
 	return store;
 };

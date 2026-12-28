@@ -247,9 +247,9 @@ export function createBaseItems(store: IRootStore) {
 			name: "Copy Wi-Fi Password to Clipboard",
 			type: ItemType.CONFIGURATION,
 			alias: "wifi",
-			callback: () => {
+			callback: async () => {
 				try {
-					const res = solNative.getWifiPassword();
+					const res = await solNative.getWifiPassword();
 					if (!res) {
 						solNative.showToast(`No password found`, "error");
 						return;
@@ -268,9 +268,9 @@ export function createBaseItems(store: IRootStore) {
 			name: "Reveal Wi-Fi Password",
 			type: ItemType.CONFIGURATION,
 			alias: "wifi",
-			callback: () => {
+			callback: async () => {
 				try {
-					const res = solNative.getWifiPassword();
+					const res = await solNative.getWifiPassword();
 					if (!res) {
 						solNative.showToast(`No password found`, "error");
 						return;

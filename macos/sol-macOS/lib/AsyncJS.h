@@ -136,42 +136,4 @@ inline jsi::Value makePromise(jsi::Runtime &rt,
       .callAsConstructor(rt, executor);
 }
 
-// A JS function kept for repeated calls from native code (e.g. a file watcher).
-// Copyable, and safe to call from any thread; calls after its runtime is gone
-// do nothing. Call forget() when native code is done with it.
-class KeptFunction {
-public:
-  KeptFunction(jsi::Runtime &rt, std::shared_ptr<react::CallInvoker> invoker,
-               const jsi::Value &fn)
-      : invoker_(std::move(invoker)), key_(kept::nextKey()) {
-    kept::put(rt, key_, fn);
-  }
-
-  // `body` runs on the JS thread with the function; capture only plain data.
-  void call(std::function<void(jsi::Runtime &, jsi::Function &)> body) const {
-    if (!invoker_) {
-      return;
-    }
-    invoker_->invokeAsync([key = key_, body = std::move(body)](jsi::Runtime &rt) {
-      auto fn = kept::get(rt, key);
-      if (!fn.isObject() || !fn.asObject(rt).isFunction(rt)) {
-        return;
-      }
-      auto f = fn.asObject(rt).asFunction(rt);
-      body(rt, f);
-    });
-  }
-
-  void forget() const {
-    if (!invoker_) {
-      return;
-    }
-    invoker_->invokeAsync([key = key_](jsi::Runtime &rt) { kept::remove(rt, key); });
-  }
-
-private:
-  std::shared_ptr<react::CallInvoker> invoker_;
-  double key_;
-};
-
 } // namespace sol

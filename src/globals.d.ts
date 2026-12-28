@@ -24,7 +24,6 @@ type LocationAuthorizationStatus =
 declare const global: {
 	__SolProxy: {
 		setHeight: (height: number) => void;
-		resetWindowSize: () => void;
 		hideWindow: (emptyField: boolean, keepTyped: boolean) => void;
 		typedSinceHide: () => boolean; // Fork
 		getLocationAuthorizationStatus: () => LocationAuthorizationStatus;
@@ -35,10 +34,12 @@ declare const global: {
 		readFile: (path: string, strict?: boolean) => string | null;
 		writeFile: (path: string, contents: string) => boolean;
 		userName: () => string;
-		getWifiPassword: () => { password: string; ssid: string } | null;
+		getWifiPassword: () => Promise<{
+			password: string;
+			ssid: string;
+		} | null>;
 		getWifiInfo: () => { ip: string | undefined };
 		showWindow: () => void;
-		log: (message: string) => void;
 		getApplications: () => Promise<
 			Array<{
 				name: string;
@@ -50,14 +51,6 @@ declare const global: {
 		mkdir: (path: string) => boolean;
 		/** Copies `<name>.json` to `<name>.backup-<time>.json` next to it (FS.swift). */
 		keepCopy: (path: string, time: string) => string | null;
-		createFolderWatcher: (
-			path: string,
-			callback: (
-				path: string,
-				changeType: "modified" | "created" | "deleted",
-			) => void,
-			// biome-ignore lint/complexity/noBannedTypes: reason
-		) => Object;
 	};
 };
 

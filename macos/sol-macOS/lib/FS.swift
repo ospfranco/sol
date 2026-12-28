@@ -96,8 +96,4 @@ import Foundation
       return false
     }
   }
-
-  static func delete(_ path: String) throws {
-    try FileManager.default.removeItem(at: URL(fileURLWithPath: path))
-  }
 }
