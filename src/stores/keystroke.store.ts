@@ -1,8 +1,5 @@
 import { ItemType, Widget } from "lib/item";
-import {
-	getSearchUrl,
-	isValidCustomSearchEngineUrl,
-} from "lib/searchEngines";
+import { getSearchUrl, isValidCustomSearchEngineUrl } from "lib/searchEngines";
 import { solNative } from "lib/SolNative";
 import { makeAutoObservable } from "mobx";
 import { Clipboard, type EmitterSubscription, Linking } from "react-native";
@@ -65,13 +62,8 @@ export const createKeystrokeStore = (root: IRootStore) => {
 				}
 				// delete key
 				case 51: {
-					// Without a query no list shows, so there is nothing selected to delete.
-					const item = root.ui.query ? root.ui.currentItem : undefined;
-					if (
-						shift &&
-						root.ui.focusedWidget === Widget.SEARCH &&
-						item?.type === ItemType.CUSTOM
-					) {
+					const item = root.ui.selectedQuickLink;
+					if (shift && item) {
 						root.ui.confirm(`Delete "${item.name}"`, () => {
 							root.ui.deleteCustomItem(item.id);
 							// The last row may be gone
@@ -87,22 +79,19 @@ export const createKeystrokeStore = (root: IRootStore) => {
 				}
 				// "e" key
 				case 14: {
-					if (
-						meta &&
-						root.ui.focusedWidget === Widget.SEARCH &&
-						root.ui.currentItem != null &&
-						root.ui.currentItem.type === ItemType.CUSTOM
-					) {
-						root.ui.openQuickLinkForm(root.ui.currentItem);
-					}
+					const item = root.ui.selectedQuickLink;
+					if (meta && item) root.ui.openQuickLinkForm(item);
 					break;
 				}
 
 				// enter key
 				case 36: {
+					// Holding the Enter that asked must not answer too, nor the one that answered run what
+					// is behind the question.
+					if (repeat) return;
+
 					if (root.ui.confirmDialogShown) {
-						// Holding the Enter that asked must not answer too.
-						if (!repeat) root.ui.executeConfirmCallback();
+						root.ui.executeConfirmCallback();
 						return;
 					}
 
@@ -140,8 +129,9 @@ export const createKeystrokeStore = (root: IRootStore) => {
 						}
 
 						case Widget.TRANSLATION: {
-							// Not while loading, nor after a failure
-							if (root.ui.selectedTranslation) {
+							if (root.ui.translationFailed) {
+								if (root.ui.query) root.ui.translateQuery();
+							} else if (root.ui.selectedTranslation) {
 								Clipboard.setString(root.ui.selectedTranslation);
 								solNative.hideWindow();
 								root.ui.translationResults = [];
@@ -372,7 +362,7 @@ export const createKeystrokeStore = (root: IRootStore) => {
 				case 124: {
 					switch (root.ui.focusedWidget) {
 						case Widget.TRANSLATION: {
-							const modulo = root.ui.thirdTranslationLanguage !== null ? 3 : 2;
+							const modulo = root.ui.translationLanguages.length;
 							root.ui.selectedIndex = (root.ui.selectedIndex + 1) % modulo;
 							break;
 						}
@@ -494,7 +484,7 @@ export const createKeystrokeStore = (root: IRootStore) => {
 						}
 
 						case Widget.TRANSLATION: {
-							const modulo = root.ui.thirdTranslationLanguage !== null ? 3 : 2;
+							const modulo = root.ui.translationLanguages.length;
 							root.ui.selectedIndex = (root.ui.selectedIndex + 1) % modulo;
 							break;
 						}

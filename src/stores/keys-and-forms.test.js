@@ -19,9 +19,16 @@ import {
 	startSol,
 } from "./stores.harness";
 
-const KEYS = { backspace: 51, enter: 36, escape: 53, down: 125, e: 14 };
-const press = (key, { shift = false, meta = false } = {}) =>
-	emit("keyDown", { keyCode: KEYS[key], meta, shift });
+const KEYS = {
+	backspace: 51,
+	enter: 36,
+	escape: 53,
+	down: 125,
+	right: 124,
+	e: 14,
+};
+const press = (key, { shift = false, meta = false, repeat = false } = {}) =>
+	emit("keyDown", { keyCode: KEYS[key], meta, shift, repeat });
 
 const WIKI = {
 	id: "wiki",
@@ -146,21 +153,55 @@ describe("translation", () => {
 		expect(ui.selectedTranslation).toBe("one in en");
 	});
 
-	test("Enter does nothing after a failure, and the next try can succeed", async () => {
+	test("Enter after a failure tries again, without copying or hiding", async () => {
 		await ask("one");
 		await fail("one");
 		expect(ui.translationFailed).toBe(true);
 		expect(ui.isLoading).toBe(false);
-		press("enter");
-		expect(callsOf("setClipboard")).toEqual([]);
-		expect(callsOf("hideWindow")).toEqual([]);
-
 		waiting = {};
-		ui.translateQuery();
+		press("enter", { repeat: true });
+		await settle();
+		expect(waiting).toEqual({}); // holding the key doesn't
+		press("enter");
 		await settle();
 		expect(ui.translationFailed).toBe(false);
+		expect(ui.isLoading).toBe(true);
+		expect(callsOf("setClipboard")).toEqual([]);
+		expect(callsOf("hideWindow")).toEqual([]);
 		await answer("one");
 		expect(ui.selectedTranslation).toBe("one in en");
+	});
+
+	test("after a failure and with the text gone, Enter does nothing", async () => {
+		await ask("one");
+		await fail("one");
+		ui.setQuery("");
+		waiting = {};
+		press("enter");
+		await settle();
+		expect(waiting).toEqual({});
+		expect(callsOf("hideWindow")).toEqual([]);
+	});
+
+	test('an empty third language ("" in config.json) is none', async () => {
+		files.set(
+			CONFIG,
+			JSON.stringify({
+				...JSON.parse(files.get(CONFIG)),
+				thirdTranslationLanguage: "",
+			}),
+		);
+		root = await startSol();
+		ui = root.ui;
+		expect(ui.translationLanguages).toEqual(["en", "de"]);
+		await ask("one");
+		await answer("one");
+		for (const key of ["down", "right"]) {
+			press(key);
+			expect(ui.selectedTranslation).toBe("one in de");
+			press(key);
+			expect(ui.selectedTranslation).toBe("one in en");
+		}
 	});
 
 	test("the third language can be unset, also for the next start", async () => {
@@ -232,6 +273,19 @@ describe("⇧⌫ on a quick link", () => {
 		expect(ui.selectedIndex).toBeLessThan(Math.max(1, ui.searchItems.length));
 	});
 
+	test("holding the Enter that deletes it doesn't run the row that is next", async () => {
+		ui.setQuery("s");
+		ui.setSelectedIndex(ui.searchItems.findIndex(({ id }) => id === "script"));
+		press("backspace", { shift: true });
+		press("enter");
+		press("enter", { repeat: true });
+		await settle();
+		expect(names()).toEqual(["Team Wiki"]);
+		expect(ui.searchItems.length).toBeGreaterThan(0);
+		expect(callsOf("hideWindow")).toEqual([]);
+		expect(ui.history).toHaveLength(0);
+	});
+
 	test("Escape keeps it", () => {
 		select("Team Wiki");
 		press("backspace", { shift: true });
@@ -257,6 +311,8 @@ describe("⇧⌫ on a quick link", () => {
 		expect(ui.currentItem.id).toBe("wiki");
 		press("backspace", { shift: true });
 		expect(ui.confirmDialogShown).toBe(false);
+		press("e", { meta: true }); // nor does ⌘E
+		expect(ui.focusedWidget).toBe("SEARCH");
 	});
 
 	test("goes by the shift of the key itself, not by one pressed before", () => {
@@ -389,6 +445,33 @@ describe("the quick-link form", () => {
 		expect(fields()).toEqual(["Handbook", WIKI.text]);
 		ui.saveQuickLink();
 		expect(ui.customItems).toEqual([SCRIPT, { ...WIKI, name: "Handbook" }]);
+	});
+
+	test("saves the same link when it was added by hand without an id and the file changed", async () => {
+		const { id: _, ...byHand } = { ...WIKI, name: "By hand" };
+		const reopen = (config) => {
+			emit("onHide");
+			const now = JSON.parse(files.get(CONFIG));
+			files.set(CONFIG, JSON.stringify({ ...now, ...config }));
+			emit("onShow");
+		};
+		reopen({ customItems: [byHand, byHand] });
+		const ids = ui.customItems.map(({ id }) => id);
+		expect(new Set(ids).size).toBe(2);
+		edit("By hand");
+		reopen({ searchEngine: "bing" });
+		expect(ui.customItems.map(({ id }) => id)).toEqual(ids);
+		ui.fillQuickLinkForm({ name: "Renamed" });
+		ui.saveQuickLink();
+		expect(ui.customItems.map(({ name }) => name).sort()).toEqual([
+			"By hand",
+			"Renamed",
+		]);
+
+		// The same one added again, now that Sol has written the ids
+		const saved = JSON.parse(files.get(CONFIG)).customItems;
+		reopen({ customItems: [...saved, byHand] });
+		expect(new Set(ui.customItems.map(({ id }) => id)).size).toBe(3);
 	});
 
 	test("is dropped with the link it edits", async () => {

@@ -98,7 +98,7 @@ Kept small, so upstream merges stay easy:
   - hiding Sol takes back the question of *Shut Down*, *Restart* and *Empty Trash*, holding Enter
     doesn't answer it, and their global shortcuts show it;
   - deleting a quick link (⇧⌫) and *Restore Defaults* of the shortcuts ask first. While a question
-    shows, only Enter and Escape do something.
+    shows, typing and other keys than Enter and Escape change nothing behind it.
 - **The quick-link form stays open** with its text while Sol is hidden, so an address can be copied
   elsewhere. Saving or Escape ends it; the text is only in memory (`ui.quickLinkForm`).
 - **Small fixes the tests needed**, useful in every build: time comes from `src/lib/clock.ts`;

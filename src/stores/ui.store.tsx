@@ -329,7 +329,7 @@ export const createUIStore = (root: IRootStore) => {
 				store.firstTranslationLanguage,
 				store.secondTranslationLanguage,
 				store.thirdTranslationLanguage,
-			].filter((language) => language != null);
+			].filter((language) => !!language) as string[];
 		},
 		/** Undefined while there is no translation to use: still loading, or failed. */
 		get selectedTranslation(): string | undefined {
@@ -339,6 +339,14 @@ export const createUIStore = (root: IRootStore) => {
 		},
 		get currentItem(): Item | undefined {
 			return store.searchItems[store.selectedIndex];
+		},
+		/** Undefined on an empty query too: no list shows then, so no row is selected. */
+		get selectedQuickLink(): Item | undefined {
+			const item =
+				store.focusedWidget === Widget.SEARCH && store.query
+					? store.currentItem
+					: undefined;
+			return item?.type === ItemType.CUSTOM ? item : undefined;
 		},
 		// Fork: the row shown when a query has no results. Not in `items` or `searchItems`: those
 		// stay empty, which is what makes Enter search the web (keystroke.store).

@@ -7,7 +7,7 @@ import { setupSol } from "../driver";
 const WIKI = { id: "team-wiki", name: "Team Wiki", icon: "Apple", color: "#007AFF", text: "https://wiki.example.com", type: "CUSTOM" };
 const DOCS = "https://docs.example.com";
 
-const sol = setupSol({ config: { customItems: [WIKI] } });
+const sol = setupSol({ config: { customItems: [WIKI], shortcuts: { empty_trash: "command+option+3" } } });
 
 async function openForm(query: string, row: string, key: string) {
 	await sol().press("cmd+a");
@@ -96,6 +96,22 @@ describe("the quick-link form", () => {
 		await expectLink("My Docs", DOCS);
 		await sol().show();
 		await expectLink("Team Wiki", WIKI.text);
+	});
+
+	test("typing and Tab change nothing while a global shortcut's question shows over it", async () => {
+		await openNew();
+		await sol().type("My Docs");
+		await sol().hotkey("empty_trash");
+		await sol().waitForText("Clear Trash");
+		await sol().type("xyz");
+		await sol().press("tab");
+		await sol().settled();
+		await sol().press("escape");
+		await sol().settled();
+		expect((await sol().tree()).map(({ text }) => text)).not.toContain("Clear Trash");
+		await expectForm("My Docs", "");
+		await sol().type("!");
+		await expectForm("My Docs!", "");
 	});
 
 	test("a link without an address isn't saved: Sol says so, and the form stays", async () => {

@@ -160,6 +160,8 @@ describe("text pasted in the search bar", () => {
 		["a Windows line break as one", "a\r\nb\r\nc", "a b c"],
 		["an old Mac line break", "a\rb\rc", "a b c"],
 		["each of several in a row", "a\n\nb\n", "a  b "],
+		["a soft line break and a paragraph break", "a\u2028b\u2029c", "a b c"],
+		["a next line, vertical tab and form feed", "a\u0085b\vc\fd", "a b c d"],
 		["nothing in a single line", "a b", "a b"],
 	]) {
 		test(`becomes one line: ${name}`, () =>

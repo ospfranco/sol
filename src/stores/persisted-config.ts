@@ -1,6 +1,7 @@
 // What Sol keeps between launches: the settings in config.json, which the user may edit by hand,
 // and what Sol remembers by itself in state.json.
 
+import { v5 as uuidv5 } from "uuid";
 import {
 	type EmojiSkinTone,
 	emojiSkinToneOptions,
@@ -72,6 +73,21 @@ const isItem = (value: unknown): value is Item =>
 	);
 const items = listOf(isItem);
 
+/**
+ * Old quick links, and those added by hand, may have no id. It comes from what is in them, so it is
+ * the same at every load until Sol writes it.
+ */
+function withIds(links?: Item[]) {
+	const ids = new Set(links?.map(({ id }) => id));
+	return links?.map((link) => {
+		if (link.id) return link;
+		let id = uuidv5(JSON.stringify(link), uuidv5.URL);
+		while (ids.has(id)) id = uuidv5(id, uuidv5.URL); // the same link twice
+		ids.add(id);
+		return { ...link, id };
+	});
+}
+
 const setting = <T>(fallback: T, parse: Parser<T>): Saved<T> => ({
 	file: "config.json",
 	fallback,
@@ -115,10 +131,7 @@ const UI_VALUES = {
 	showInAppBrowserBookMarks: setting(true, flag),
 	hasDismissedGettingStarted: setting(false, flag),
 	customItems: setting<Item[]>([], (value, drop) =>
-		// Old ones, and those added by hand, may have no id.
-		items(value, drop)?.map((item) =>
-			item.id ? item : { ...item, id: Math.random().toString() },
-		),
+		withIds(items(value, drop)),
 	),
 	disabledItemIds: setting<string[]>([], listOf(isText)),
 

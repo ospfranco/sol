@@ -26,7 +26,7 @@ describe("a translation that fails", () => {
 		await sol().press("shift+enter");
 		await sol().waitForText(MESSAGE);
 		const mark = await sol().effectsMark();
-		await sol().press("enter");
+		await sol().press("enter"); // tries again
 		await sol().settled();
 		expect(await sol().effects(mark)).toEqual([]);
 		expect(await sol().clipboard()).toBe("hallo welt");

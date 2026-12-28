@@ -39,7 +39,7 @@ export const TranslationWidget: FC<Props> = observer(({ style }) => {
 				<View className="flex-1 p-3 items-center justify-center">
 					<Text className="text-xs darker-text">
 						{translationFailed
-							? "Couldn't get a translation from Google Translate. Check your internet connection and try again."
+							? "Couldn't get a translation from Google Translate. Check your internet connection and press Enter to try again."
 							: "Translating..."}
 					</Text>
 				</View>

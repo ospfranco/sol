@@ -175,7 +175,7 @@ export function createTextTemporaryResult(
 
 /** The search field holds one line: each line break in pasted text becomes a space. */
 export function toSingleLine(text: string) {
-	return text.replace(/\r\n|\r|\n/g, " ");
+	return text.replace(/\r\n|[\n\v\f\r\u0085\u2028\u2029]/g, " ");
 }
 
 export function getInitials(name: string) {

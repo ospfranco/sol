@@ -37,7 +37,11 @@ export const CreateItemWidget: FC<Props> = observer(({ style }) => {
 	useEffect(() => {
 		const subscription = solNative.addListener("keyDown", (e) => {
 			// Tab key
-			if (e.keyCode === 48 && !iconSelectorOpen) {
+			if (
+				e.keyCode === 48 &&
+				!iconSelectorOpen &&
+				!store.ui.confirmDialogShown
+			) {
 				e.preventDefault?.();
 				if (focusedField === 0) {
 					// Move from name to text field
@@ -54,7 +58,7 @@ export const CreateItemWidget: FC<Props> = observer(({ style }) => {
 		return () => {
 			subscription.remove();
 		};
-	}, [iconSelectorOpen, focusedField]);
+	}, [store, iconSelectorOpen, focusedField]);
 
 	return (
 		<View className="flex-1" style={style}>
@@ -170,7 +174,10 @@ export const CreateItemWidget: FC<Props> = observer(({ style }) => {
 				</View>
 			)}
 			<View className="border-t border-lightBorder dark:border-darkBorder items-end px-3 py-2 bg-gray-100 dark:bg-neutral-700">
-				<SolButton title={isEditing ? "Update" : "Create"} onPress={store.ui.saveQuickLink} />
+				<SolButton
+					title={isEditing ? "Update" : "Create"}
+					onPress={store.ui.saveQuickLink}
+				/>
 			</View>
 		</View>
 	);
