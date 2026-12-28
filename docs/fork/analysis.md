@@ -95,7 +95,7 @@ There is no router. `ui.focusedWidget` (enum `Widget`, `ui.store.tsx:70-83`) sel
 | Unit conversion (convert-units) | `ui.store.helpers.ts` `parseUnitConversion` |
 | Timezone conversion (chrono/luxon) | `ui.store.helpers.ts` `parseTimezoneConversion` |
 | Show IP (`ip`) | `ui.store.tsx:801-806`, `JSIBindings.mm` `getWifiInfo` |
-| Open URL typed in the bar | `ui.store.tsx:565-582`, `lib/constants.ts` `LESS_VALID_URL` |
+| Open URL typed in the bar | `ui.store.tsx:565-582`, `lib/webAddress.ts` |
 | Web search fallback (Google/DDG/Bing/... or custom `%s` URL) | `lib/searchEngines.ts`, `keystroke.store.ts` SEARCH branch, settings `general.tsx` |
 | Google Translate (2 or 3 languages, Shift+Enter) | `lib/translator.ts` (unofficial translate.google endpoint), `widgets/translation.widget.tsx`, `settings/translate.tsx`, `lib/languages.ts` |
 | Custom items, called "Quick Links" (URL or AppleScript, icon, color, alias; Cmd+E edit, Shift+Del delete) | `widgets/createItem.widget.tsx`, `ui.store.tsx:644-659`, `settings/items.tsx` |

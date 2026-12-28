@@ -3,7 +3,6 @@ import { Assets } from "assets";
 import { canReadIcon, keepIcons } from "lib/bookmarkIcons";
 import { evaluateExpression } from "lib/calculator";
 import { now } from "lib/clock";
-import { CONSTANTS } from "lib/constants";
 import { getShortcodeQuery } from "lib/emojiSearch";
 import type { EmojiSkinTone } from "lib/emojiSkinTones";
 import { normalizeEmojiSkinTone } from "lib/emojiSkinTones";
@@ -26,6 +25,7 @@ import {
 	normalizeShortcutMap,
 } from "lib/shortcuts";
 import { googleTranslate } from "lib/translator";
+import { isWebAddress, toUrl } from "lib/webAddress";
 import {
 	autorun,
 	type IReactionDisposer,
@@ -386,7 +386,7 @@ export const createUIStore = (root: IRootStore) => {
 				: [];
 
 			const finalResults: Item[] = [
-				...(CONSTANTS.LESS_VALID_URL.test(store.query)
+				...(isWebAddress(store.query)
 					? [
 							{
 								id: "open_url",
@@ -394,11 +394,7 @@ export const createUIStore = (root: IRootStore) => {
 								name: "Open URL",
 								icon: "🌎",
 								callback: () => {
-									if (store.query.startsWith("https://")) {
-										Linking.openURL(store.query);
-									} else {
-										Linking.openURL(`https://${store.query}`);
-									}
+									Linking.openURL(toUrl(store.query));
 								},
 							},
 						]
