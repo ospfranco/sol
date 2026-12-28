@@ -14,6 +14,9 @@ enum PreferredScreen {
 
   @objc static public let shared = PanelManager()
 
+  /// Posted on the main thread when the panel is hidden.
+  static let didHide = Notification.Name("SolPanelDidHide")
+
   // Fork: whether the user typed since the last hide, if that hide emptied the search field: only
   // then is the text all new. JS asks while it handles onHide, which text typed after the panel is
   // shown again can overtake (docs/fork/e2e-step5.md, "The app's guard").
@@ -83,6 +86,7 @@ enum PreferredScreen {
         keepsTyped = emptied && keepTyped
       }
     }
+    NotificationCenter.default.post(name: Self.didHide, object: nil)
     E2E.record("hide")  // Fork: an effect the e2e tests observe
     SolEmitter.sharedInstance.onHide()
     HotKeyManager.shared.settingsHotKey?.isPaused = true
