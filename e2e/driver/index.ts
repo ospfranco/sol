@@ -694,6 +694,9 @@ function textsWithin(tree: TreeNode[], root: number): string[] {
 	return texts;
 }
 
+/** How many `setupSol` apps the running test has: one of its `describe` comes on top of the file's. */
+let appsInTest = 0;
+
 /**
  * One app instance for the test file (or the `describe` it is called in): launched once, reset to
  * `fixture` before every test, checked for test errors after every test, quit at the end.
@@ -710,6 +713,7 @@ export function setupSol(fixture: Fixture | (() => Fixture) = {}, launch: Pick<L
 	// A failing hook leaves failure artifacts too (artifacts.ts), and so does a failing test body
 	// (noted by preload.ts, gathered after the test).
 	beforeEach(async () => {
+		appsInTest++;
 		try {
 			await sol?.reset(typeof fixture === "function" ? fixture() : fixture);
 		} catch (error) {
@@ -718,10 +722,12 @@ export function setupSol(fixture: Fixture | (() => Fixture) = {}, launch: Pick<L
 		}
 	}, 40_000); // well above reset's own limit, so reset's error (naming its step) shows
 	afterEach(async () => {
+		appsInTest--;
 		// A failed test's artifacts first: the error check below clears the test errors.
 		await gatherAfterTest();
 		try {
-			if (sol) await collectCoverage(sol, file, "test"); // per-test coverage, when a run collects it
+			// Per-test coverage, when a run collects it: one `test` record, from the last app.
+			if (sol) await collectCoverage(sol, file, appsInTest > 0 ? "part" : "test");
 			await sol?.expectNoErrors();
 		} catch (error) {
 			await collectHookFailure("after-test", error);
