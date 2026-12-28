@@ -146,12 +146,10 @@ export const createUIStore = (root: IRootStore) => {
 		if (!isLaunch) root.emoji.hydrate();
 
 		// Not for a default that isn't the user's choice (yet).
-		if (
-			isConfigReadable &&
-			!isFirstLaunch &&
-			store.launchAtLogin !== store.appliedLaunchAtLogin
-		) {
-			applyLaunchAtLogin();
+		if (isLaunch) {
+			if (isConfigReadable && !isFirstLaunch) applyLaunchAtLogin("launch");
+		} else if (store.launchAtLogin !== current?.launchAtLogin) {
+			applyLaunchAtLogin("edit");
 		}
 		solNative.setGlobalShortcut(store.globalShortcut);
 		solNative.setShowWindowOn(store.showWindowOn);
@@ -162,23 +160,34 @@ export const createUIStore = (root: IRootStore) => {
 		savedJson.forEach(persist);
 	};
 
-	/** Has macOS do what `launchAtLogin` says, and tells the user when it doesn't. */
-	const applyLaunchAtLogin = async () => {
+	/**
+	 * Has macOS do what `launchAtLogin` says. The switch always asks. A launch or an edit of
+	 * config.json asks only if the status calls for it: a missing login item comes back, but one the
+	 * user switched off in System Settings (`requiresApproval`) stays off. Whoever just chose it hears
+	 * when macOS doesn't do it; after a launch only Settings shows that.
+	 */
+	const applyLaunchAtLogin = async (why: "launch" | "edit" | "switch") => {
 		const wanted = store.launchAtLogin;
-		const { status, error } = await solNative.setLaunchAtLogin(wanted);
-		const needsApproval = wanted && status === "requiresApproval";
-		const isDone = needsApproval || wanted === (status === "enabled");
-		runInAction(() => {
-			store.launchAtLoginStatus = status;
-			store.appliedLaunchAtLogin = isDone ? wanted : null;
-		});
-		if (needsApproval) {
+		let error: string | null = null;
+		let status: LaunchAtLoginStatus | null = null;
+		if (why !== "switch") {
+			status = await solNative.getLaunchAtLoginStatus();
+			if (wanted !== store.launchAtLogin) return; // chosen anew meanwhile
+		}
+		const isRegistered = status === "enabled" || status === "requiresApproval";
+		if (status == null || isRegistered !== wanted) {
+			({ status, error } = await solNative.setLaunchAtLogin(wanted));
+		}
+		store.setLaunchAtLoginStatus(status);
+		if (why === "launch") return;
+
+		if (wanted && status === "requiresApproval") {
 			solNative.showToast(
 				"To open Sol at login, allow it in System Settings → General → Login Items",
 				"error",
 				10,
 			);
-		} else if (!isDone) {
+		} else if (wanted !== (status === "enabled")) {
 			solNative.showToast(
 				`Could not switch ${wanted ? "on" : "off"} Open at Login${error ? `: ${error}` : ""}`,
 				"error",
@@ -244,7 +253,6 @@ export const createUIStore = (root: IRootStore) => {
 		openingTimestamps: savedDefaults.openingTimestamps,
 		history: savedDefaults.history,
 		onboardingStep: savedDefaults.onboardingStep,
-		appliedLaunchAtLogin: savedDefaults.appliedLaunchAtLogin,
 		apps: savedDefaults.apps,
 		query: "",
 		selectedIndex: 0,
@@ -755,14 +763,14 @@ export const createUIStore = (root: IRootStore) => {
 		},
 		setLaunchAtLogin: (v: boolean) => {
 			store.launchAtLogin = v;
-			applyLaunchAtLogin();
+			applyLaunchAtLogin("switch");
 		},
 		// Only Settings shows this, so it asks: the user may have changed it in System Settings.
 		getLaunchAtLoginStatus: async () => {
-			const status = await solNative.getLaunchAtLoginStatus();
-			runInAction(() => {
-				store.launchAtLoginStatus = status;
-			});
+			store.setLaunchAtLoginStatus(await solNative.getLaunchAtLoginStatus());
+		},
+		setLaunchAtLoginStatus: (status: LaunchAtLoginStatus) => {
+			store.launchAtLoginStatus = status;
 		},
 		getFullDiskAccessStatus: async () => {
 			const hadAccess = store.hasFullDiskAccess;

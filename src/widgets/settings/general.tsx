@@ -17,12 +17,7 @@ const emojiSkinToneDropdownOptions = emojiSkinToneOptions.map(
 
 export const General = observer(() => {
 	const store = useStore();
-	const {
-		launchAtLogin,
-		appliedLaunchAtLogin,
-		launchAtLoginStatus,
-		opensAtLogin,
-	} = store.ui;
+	const { launchAtLogin, launchAtLoginStatus, opensAtLogin } = store.ui;
 
 	// Hiding Sol closes Settings, so each show of this page mounts it anew.
 	useEffect(() => {
@@ -31,13 +26,10 @@ export const General = observer(() => {
 
 	let launchAtLoginNote = "Launch Sol when your computer starts";
 	if (launchAtLogin && !opensAtLogin) {
-		if (launchAtLoginStatus === "requiresApproval") {
-			launchAtLoginNote =
-				"Needs your approval in System Settings → General → Login Items";
-		} else if (appliedLaunchAtLogin == null) {
-			launchAtLoginNote =
-				"Not switched on yet: Sol does that the next time it starts";
-		}
+		launchAtLoginNote =
+			launchAtLoginStatus === "requiresApproval"
+				? "Needs your approval in System Settings → General → Login Items"
+				: "Not switched on: Sol tries that the next time it starts";
 	}
 
 	return (

@@ -42,7 +42,7 @@ describe("Open at Login", () => {
 		await sol().click(OFF);
 		await sol().expectElement(ON);
 		await sol().hide();
-		writeFileSync(join(sol().configRoot, FILE), answer("notRegistered"));
+		writeFileSync(join(sol().configRoot, FILE), answer("requiresApproval"));
 		const mark = await sol().effectsMark();
 		await sol().show();
 		await openSettings();
