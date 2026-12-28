@@ -21,6 +21,7 @@ fi
 
 echo "== bun test"
 bun test src || fail=1
+echo "== native tests"; ./scripts/native-tests.sh || fail=1
 
 echo "== typecheck (baseline $TSC_BASELINE errors)"
 errors=$(bunx tsc --noEmit 2>&1 | grep -c "error TS")
