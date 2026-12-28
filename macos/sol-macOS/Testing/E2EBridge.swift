@@ -319,19 +319,19 @@
       CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
     }
 
-    /// Experiment knob for e2e/settled.test.ts, read at launch: after `key` and `type`, keeps
+    /// Knob for tests of what a busy app does, read at launch: after `key` and `type`, keeps
     /// the main run loop from going idle for this many milliseconds, as a busy main thread
     /// does under load, so Fabric holds the input's UI events back that long.
     private let busyAfterInput =
       (Double(ProcessInfo.processInfo.environment["SOL_E2E_BUSY_AFTER_INPUT_MS"] ?? "") ?? 0) / 1000
 
-    /// Experiment knob for e2e/settled.test.ts, read at launch: after `key` and `type`, keeps
+    /// Knob for tests of what a busy app does, read at launch: after `key` and `type`, keeps
     /// the app's JS thread busy for this many milliseconds, as a slow JS thread is under load,
     /// so what reaches JS meanwhile waits in its queue (and Fabric's event beats with it).
     private let busyLogicAfterInput =
       Int(ProcessInfo.processInfo.environment["SOL_E2E_BUSY_LOGIC_AFTER_INPUT_MS"] ?? "") ?? 0
 
-    /// Experiment knobs for e2e/settled.test.ts, read at launch: block the main thread (it runs
+    /// Knobs for trying out the deadline (no test sets them now), read at launch: block the main thread (it runs
     /// nothing at all, unlike with SOL_E2E_BUSY_AFTER_INPUT_MS) for this many milliseconds,
     /// after each `key` and `type`, or while each waits for the app to catch up, once JS has
     /// been asked.
@@ -342,7 +342,7 @@
 
     /// How long `key`, `type`, `show` and `hide` wait for the app to catch up before they fail,
     /// counted from their arrival (PendingCommand). Below the driver's 5 s for a command, so this error, which names the step, is
-    /// the one a test shows. The knob is for e2e/settled.test.ts, read at launch.
+    /// the one a test shows. The knob is for trying it out (no test sets it now), read at launch.
     private let inputDeadline =
       (Double(ProcessInfo.processInfo.environment["SOL_E2E_INPUT_DEADLINE_MS"] ?? "") ?? 4000) / 1000
 

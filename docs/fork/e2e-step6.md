@@ -12,8 +12,8 @@ session.
   no black-box test can catch deterministically: `loadingbar-js-driver` (a rare crash) and
   `reset-skips-index-wait` (a search can't get ahead of the indexing). The runner marks them
   as such and reports them on every run. (Spec 6 has since removed `reset-skips-index-wait` and
-  `clipboard-history-not-recorded` with their features; `loadingbar-js-driver` is the only known
-  survivor left.)
+  `clipboard-history-not-recorded` with their features, and `loadingbar-js-driver` went on
+  2026-12-28, so no known survivor is left.)
 - **Runner** (`scripts/sabotage.sh`): builds the unpatched app and requires a green suite,
   then for each patch applies it, builds, runs the suite the way the gate does
   (`scripts/e2e-run.sh`: random order, quarantined tests apart and non-gating, acceptance
@@ -170,7 +170,7 @@ full run on that base (105 tests, random order). Earlier runs had the same count
 | `reset-skips-index-wait` (removed with its feature, spec 6) | `reset` no longer waits for the file index (`src/testing/bridge.ts`: no `await` on `indexPaths`, no `hasIndexedContent`) | 0 | known survivor (below) |
 | `loadingbar-js-driver` (removed 2026-12-28: no test can catch it, so it proved nothing) | `LoadingBar` back on the JS driver (`useNativeDriver: false`) | 0 | known survivor (below) |
 | `escape-does-not-hide` | Escape no longer hides from search and emoji (`keystroke.store.ts`; run again for spec 6, 2026-12-23) | 10 | Escape hides Sol and clears the query; spike: Escape goes through the native key handler; reopening Sol: the six that press Escape; the app's own hide (Escape) keeps its order… (two) |
-| `down-does-not-move` | Down (and Ctrl+N/J) no longer moves the search selection | 4 | Down and Up move…; Ctrl+N and Ctrl+P…; prefix matches…; Today: with a disabled item… |
+| `down-does-not-move` | Down (and Ctrl+N/J) no longer moves the search selection | 4 | Down and Up move…; Ctrl+N and Ctrl+P…; prefix matches…; with a disabled item, Down stays on the last row… |
 | `clipboard-history-not-recorded` (removed with its feature, spec 6) | Copied text no longer enters the clipboard history (`clipboard.store.tsx`) | 4 | the four clipboard-history tests that copy |
 | `quick-link-not-saved` | Create in the quick-link form saves nothing (`createCustomItem`) | 2 | create: the form adds a quick link…; settings… survive a relaunch |
 | `no-web-search-fallback` | Enter with no results no longer searches the web (only ⌘Enter does) | 8 | the four web-search fallback tests that press Enter; Up recalls the last query; settings: the search engine…; reset after a hidden panel… |
@@ -202,8 +202,8 @@ Choices the task left open:
 ### The two known survivors
 
 Neither is in the set any more; what follows is history. Both patches break a wait that guards a race, not a behaviour a user or a test can see on
-demand. Both stayed in the set, marked as known survivors. Since spec 6 only `loadingbar-js-driver`
-is left: `reset-skips-index-wait` went with file search, and what is said about it here is history.
+demand. Both stayed in the set, marked as known survivors. `reset-skips-index-wait` went
+with file search (spec 6), `loadingbar-js-driver` on 2026-12-28.
 
 - **`loadingbar-js-driver`.** The crash it brings back is a data race in React Native 0.81,
   about 1 in 2,000–3,000 tests (`e2e-step3.md`, *The app crashes*). Through the protocol the
