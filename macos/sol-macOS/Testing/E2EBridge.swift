@@ -687,6 +687,7 @@
             return fail("writing the fixture", error)
           }
           NSPasteboard.general.clearContents()
+          E2EFixtures.opensAtLogin = false
           let clock: Any = E2EFixtures.clock() ?? NSNull()
           self.askJS("resetLoad", ["clock": clock]) { loaded in
             if case .failure(let error) = loaded { return fail("loading the fixture", error) }

@@ -4,6 +4,7 @@ import { MySwitch } from "components/MySwitch";
 import { emojiSkinToneOptions, normalizeEmojiSkinTone } from "lib/emojiSkinTones";
 import { isValidCustomSearchEngineUrl } from "lib/searchEngines";
 import { observer } from "mobx-react-lite";
+import { useEffect } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useStore } from "store";
 
@@ -16,6 +17,29 @@ const emojiSkinToneDropdownOptions = emojiSkinToneOptions.map(
 
 export const General = observer(() => {
 	const store = useStore();
+	const {
+		launchAtLogin,
+		appliedLaunchAtLogin,
+		launchAtLoginStatus,
+		opensAtLogin,
+	} = store.ui;
+
+	// Hiding Sol closes Settings, so each show of this page mounts it anew.
+	useEffect(() => {
+		store.ui.getLaunchAtLoginStatus();
+	}, [store]);
+
+	let launchAtLoginNote = "Launch Sol when your computer starts";
+	if (launchAtLogin && !opensAtLogin) {
+		if (launchAtLoginStatus === "requiresApproval") {
+			launchAtLoginNote =
+				"Needs your approval in System Settings → General → Login Items";
+		} else if (appliedLaunchAtLogin == null) {
+			launchAtLoginNote =
+				"Not switched on yet: Sol does that the next time it starts";
+		}
+	}
+
 	return (
 		<ScrollView
 			showsVerticalScrollIndicator={false}
@@ -27,12 +51,13 @@ export const General = observer(() => {
 				<View className="flex-1">
 					<Text className="text-sm text">Open at Login</Text>
 					<Text className="text-xxs text-neutral-500 dark:text-neutral-400">
-						Launch Sol when your computer starts
+						{launchAtLoginNote}
 					</Text>
 				</View>
 				<MySwitch
-					value={store.ui.launchAtLogin}
+					value={opensAtLogin}
 					onValueChange={store.ui.setLaunchAtLogin}
+					testID={opensAtLogin ? "launch-at-login-on" : "launch-at-login-off"}
 				/>
 			</View>
 			<View className="z-20 p-3 subBg gap-3 rounded-lg border border-lightBorder dark:border-darkBorder">

@@ -292,7 +292,7 @@ clock but no saved settings, so the app starts with its onboarding.
 | `e2e/Applications/` | Application folders for tests of the scan itself. With this folder, the app scans it and `Applications` in `e2e/home/` (which may be missing) as it does the real ones, `e2e/apps.json` doesn't count, and each scan is recorded (`scanApplications`). |
 | `e2e/clock.json` | `{"now": ISO 8601}`: the time the clock is frozen at from launch on, and again after each reset. Absent or `{}`: the real clock. |
 | `e2e/network.json` | Recorded HTTP responses, first match wins, each usable any number of times: `[{"method"?: string, "url"?: string, "urlRegex"?: string, "bodyRegex"?: string, "status"?: n, "headers"?: {}, "body"?: string, "bodyBase64"?: string}]`. `url` (exact) or `urlRegex` is required; the status defaults to 200; without a `Content-Type` header one is chosen from the body (JSON, HTML or plain text). |
-| `e2e/permissions.json` | What macOS allows the app, read again at every check: `{"accessibility"?: status, "location"?: status}`, a status being `authorized`, `denied`, `restricted` or `notDetermined`. Left out: Accessibility is `authorized`, Location `notDetermined`. A test may rewrite the file while the app runs, as a user changes System Settings. Full Disk Access follows from `Library/Safari/Bookmarks.plist` in `e2e/home/`: granted when it can be read. |
+| `e2e/permissions.json` | What macOS allows the app, read again at every check: `{"accessibility"?: status, "location"?: status, "launchAtLogin"?: login status}`, a status being `authorized`, `denied`, `restricted` or `notDetermined`. Left out: Accessibility is `authorized`, Location `notDetermined`. `launchAtLogin` is what macOS says about the login item whatever the app asks for: `enabled`, `requiresApproval`, `notRegistered` or `notFound` (so with `notRegistered`, switching it on fails). Left out, macOS does what the app last asked for since launch or the last reset. A test may rewrite the file while the app runs, as a user changes System Settings. Full Disk Access follows from `Library/Safari/Bookmarks.plist` in `e2e/home/`: granted when it can be read. |
 | `e2e/home/` | The user's home directory: browser bookmarks (`Library/Application Support/Google/Chrome/Default/Bookmarks` and the other Chromium browsers, `Library/Safari/Bookmarks.plist`), their icons (`Favicons` next to `Bookmarks`, `Library/Safari/Favicon Cache/`) and preference panes (`Library/PreferencePanes`). |
 
 ## Element identifiers
@@ -309,6 +309,7 @@ Stable identifiers, the `id` in `tree`. Rows count from 0 at the top of the list
 | `bookmark-icon`, `bookmark-icon-generic` | A bookmark's icon as its browser keeps it on disk, or the generic one shown without |
 | `items-search` | The search field in Settings → Items |
 | `item-shortcut-clear` | The cross that clears an item's shortcut there |
+| `launch-at-login-on`, `launch-at-login-off` | The switch *Open at Login* in Settings → General, as it is |
 | `access-bar` | The bar on the empty search when access is missing |
 | `access-accessibility`, `access-full-disk-access`, `access-location` | The rows in Settings → Access |
 

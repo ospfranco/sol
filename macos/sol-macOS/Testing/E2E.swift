@@ -128,6 +128,23 @@ enum E2E {
     #endif
   }
 
+  /// In the E2E build: the status of Sol as a login item, from the fixture or else what Sol last
+  /// asked for. Elsewhere nil, and the caller asks macOS.
+  static func fixtureLaunchAtLogin() -> String? {
+    #if SOL_E2E
+      return E2EFixtures.launchAtLogin()
+    #else
+      return nil
+    #endif
+  }
+
+  /// In the E2E build: Sol asked to open at login, or not to. No-op elsewhere.
+  static func setFixtureLaunchAtLogin(_ enabled: Bool) {
+    #if SOL_E2E
+      E2EFixtures.opensAtLogin = enabled
+    #endif
+  }
+
   /// In the E2E build: shows the panel without making it key (no focus taken), invisible
   /// and click-through unless SOL_E2E_VISIBLE=1, and returns true. Elsewhere returns false.
   static func showWithoutFocus(_ window: NSWindow) -> Bool {

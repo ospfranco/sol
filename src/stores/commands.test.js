@@ -6,11 +6,14 @@ import {
 	CONFIG,
 	callsOf,
 	emit,
+	failOnErrors,
 	files,
 	STATE,
 	settle,
 	startSol,
 } from "./stores.harness";
+
+failOnErrors();
 
 const ENTER = 36;
 const enter = (repeat = false) =>

@@ -37,7 +37,7 @@ e2e/characterization/reopen.test.ts > reopening Sol while the app and its main t
 e2e/characterization/reopen.test.ts > reopening Sol while the app and its main thread are busy > Enter in the emoji picker leaves none of its text # spec 6 removed the feature it used as an example, not the behaviour
 e2e/characterization/quick-link-form.test.ts > the quick-link form > after saving, Sol opens on the search again # what keeping the form open must not break
 e2e/characterization/quick-link-form.test.ts > the quick-link form > Escape drops what was typed # what keeping the form open must not break
-e2e/characterization/ask-first.test.ts > ⇧⌫ on a quick link > without a query, where no row is selected, it asks nothing # what asking must not add
+e2e/characterization/ask-first.test.ts > ⇧⌫ on a quick link > without a query, where no row is selected, it asks nothing # the guard (store.query in selectedQuickLink) is older than the test that can see it: without it this fails
 e2e/characterization/typed-and-pasted.test.ts > web addresses > "Open URL" opens example.com:8080/a # recognised already, which replacing the pattern must not break
 e2e/characterization/typed-and-pasted.test.ts > emoji > the first search right after launch finds them @relaunch # what building the index later must not break
 e2e/characterization/scripts.test.ts > an AppleScript that takes long > Sol opens apps while one runs and the switch to dark mode waits for it # the base has no SOL_E2E_APPLESCRIPT_MS, so no script takes long there; with only that added it fails

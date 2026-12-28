@@ -13,6 +13,9 @@ let keyUpListener: EmitterSubscription | undefined;
 export type KeystrokeStore = ReturnType<typeof createKeystrokeStore>;
 
 export const createKeystrokeStore = (root: IRootStore) => {
+	// Escape closed a question and hasn't been pressed anew since
+	let escapeClosedQuestion = false;
+
 	const store = makeAutoObservable({
 		commandPressed: false,
 		controlPressed: false,
@@ -294,8 +297,12 @@ export const createKeystrokeStore = (root: IRootStore) => {
 				case 53: {
 					if (root.ui.confirmDialogShown) {
 						root.ui.closeConfirm();
+						escapeClosedQuestion = true;
 						return;
 					}
+					// Holding that Escape must not close what is behind the question too.
+					if (repeat && escapeClosedQuestion) return;
+					escapeClosedQuestion = false;
 
 					switch (root.ui.focusedWidget) {
 						case Widget.SEARCH:
@@ -362,8 +369,11 @@ export const createKeystrokeStore = (root: IRootStore) => {
 				case 124: {
 					switch (root.ui.focusedWidget) {
 						case Widget.TRANSLATION: {
-							const modulo = root.ui.translationLanguages.length;
-							root.ui.selectedIndex = (root.ui.selectedIndex + 1) % modulo;
+							// The cards shown: a language can be added meanwhile
+							const count = root.ui.translationResults.length;
+							if (count > 0) {
+								root.ui.selectedIndex = (root.ui.selectedIndex + 1) % count;
+							}
 							break;
 						}
 
@@ -484,8 +494,11 @@ export const createKeystrokeStore = (root: IRootStore) => {
 						}
 
 						case Widget.TRANSLATION: {
-							const modulo = root.ui.translationLanguages.length;
-							root.ui.selectedIndex = (root.ui.selectedIndex + 1) % modulo;
+							// The cards shown: a language can be added meanwhile
+							const count = root.ui.translationResults.length;
+							if (count > 0) {
+								root.ui.selectedIndex = (root.ui.selectedIndex + 1) % count;
+							}
 							break;
 						}
 					}

@@ -129,6 +129,7 @@ const handlers: Record<string, (args: Args) => Promise<unknown>> = {
 			ui.apps = [];
 			ui.bookmarks = [];
 			ui.translationResults = [];
+			ui.launchAtLoginStatus = null;
 			keystroke.commandPressed = false;
 			keystroke.controlPressed = false;
 			emoji.frequentlyUsedEmojis = {};

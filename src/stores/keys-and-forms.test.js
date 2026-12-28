@@ -13,11 +13,14 @@ import {
 	CONFIG,
 	callsOf,
 	emit,
+	failOnErrors,
 	files,
 	STATE,
 	settle,
 	startSol,
 } from "./stores.harness";
+
+failOnErrors();
 
 const KEYS = {
 	backspace: 51,
@@ -204,6 +207,46 @@ describe("translation", () => {
 		}
 	});
 
+	test("an empty first or second language is its default", async () => {
+		files.set(
+			CONFIG,
+			JSON.stringify({
+				...JSON.parse(files.get(CONFIG)),
+				firstTranslationLanguage: "",
+				secondTranslationLanguage: "",
+				thirdTranslationLanguage: "",
+			}),
+		);
+		root = await startSol();
+		ui = root.ui;
+		expect(ui.translationLanguages).toEqual(["en", "de"]);
+		expect(callsOf("showToast")).toEqual([]);
+	});
+
+	test("Down and Right select nothing while there is no translation", async () => {
+		await ask("one");
+		for (const key of ["down", "right"]) {
+			press(key);
+			expect(ui.selectedIndex).toBe(0);
+		}
+		await fail("one");
+		press("down");
+		expect(ui.selectedIndex).toBe(0);
+	});
+
+	test("Down and Right go round the translations shown, also after a language is added", async () => {
+		ui.setThirdTranslationLanguage(null);
+		await ask("one");
+		await answer("one");
+		ui.setThirdTranslationLanguage("fr");
+		for (const key of ["down", "right"]) {
+			press(key);
+			expect(ui.selectedTranslation).toBe("one in de");
+			press(key);
+			expect(ui.selectedTranslation).toBe("one in en");
+		}
+	});
+
 	test("the third language can be unset, also for the next start", async () => {
 		ui.setThirdTranslationLanguage(null);
 		expect(ui.translationLanguages).toEqual(["en", "de"]);
@@ -315,12 +358,63 @@ describe("⇧⌫ on a quick link", () => {
 		expect(ui.focusedWidget).toBe("SEARCH");
 	});
 
+	test("does nothing on another screen, whatever the query matches", () => {
+		select("Team Wiki");
+		ui.focusWidget("TRANSLATION");
+		expect(ui.currentItem.id).toBe("wiki");
+		press("backspace", { shift: true });
+		expect(ui.confirmDialogShown).toBe(false);
+		press("e", { meta: true }); // nor does ⌘E
+		expect(ui.focusedWidget).toBe("TRANSLATION");
+		expect(ui.quickLinkForm).toBeNull();
+	});
+
 	test("goes by the shift of the key itself, not by one pressed before", () => {
 		select("Team Wiki");
 		emit("keyDown", { keyCode: 60, meta: false, shift: true });
 		press("backspace");
 		expect(ui.confirmDialogShown).toBe(false);
 		expect(names()).toEqual(["Team Wiki", "Say Hello"]);
+	});
+});
+
+describe("holding Escape", () => {
+	const hold = (times = 3) => {
+		press("escape");
+		for (let i = 0; i < times; i++) press("escape", { repeat: true });
+	};
+
+	test("on a question over the quick-link form keeps the form and its text", () => {
+		ui.openQuickLinkForm();
+		ui.fillQuickLinkForm({ name: "Docs" });
+		emit("hotkey", { id: "empty_trash" });
+		expect(ui.confirmDialogShown).toBe(true);
+		hold();
+		expect(ui.confirmDialogShown).toBe(false);
+		expect(ui.focusedWidget).toBe("CREATE_ITEM");
+		expect(ui.quickLinkForm.name).toBe("Docs");
+		press("escape"); // a new press closes it
+		expect(ui.quickLinkForm).toBeNull();
+	});
+
+	test("on a question over the search doesn't hide Sol; a new press does", () => {
+		select("Team Wiki");
+		press("backspace", { shift: true });
+		hold();
+		expect(ui.query).toBe("Team Wiki");
+		expect(callsOf("hideWindow")).toEqual([]);
+		press("escape");
+		expect(callsOf("hideWindow")).toHaveLength(1);
+	});
+
+	test("without a question goes back to the search and then hides Sol", () => {
+		select("Team Wiki");
+		press("backspace", { shift: true });
+		press("escape");
+		ui.showSettings();
+		hold(1);
+		expect(ui.focusedWidget).toBe("SEARCH");
+		expect(callsOf("hideWindow")).toHaveLength(1);
 	});
 });
 
@@ -447,6 +541,65 @@ describe("the quick-link form", () => {
 		expect(ui.customItems).toEqual([SCRIPT, { ...WIKI, name: "Handbook" }]);
 	});
 
+	test("a script stays one when that edit took it away", async () => {
+		edit("Say Hello");
+		ui.fillQuickLinkForm({ name: "Say Goodbye" });
+		await editFile([WIKI]);
+		ui.saveQuickLink();
+		expect(ui.customItems).toEqual([WIKI, { ...SCRIPT, name: "Say Goodbye" }]);
+	});
+
+	test("saves the same link when that edit gave it another id", async () => {
+		edit("Say Hello");
+		ui.fillQuickLinkForm({ name: "Say Goodbye" });
+		const renamed = { ...SCRIPT, id: "hello", alias: "hi" };
+		await editFile([WIKI, renamed]);
+		ui.saveQuickLink();
+		expect(ui.customItems).toEqual([WIKI, { ...renamed, name: "Say Goodbye" }]);
+	});
+
+	test("saves the same link when it has no id and that edit changed another field", async () => {
+		const { id: _, ...byHand } = SCRIPT;
+		const write = (customItems) => {
+			emit("onHide");
+			files.set(CONFIG, JSON.stringify({ customItems }));
+			emit("onShow");
+		};
+		write([WIKI, byHand]);
+		ui.openQuickLinkForm(ui.customItems[1]);
+		ui.fillQuickLinkForm({ name: "Say Goodbye" });
+		write([WIKI, { ...byHand, alias: "hi" }]);
+		ui.saveQuickLink();
+		expect(ui.customItems).toEqual([
+			WIKI,
+			{
+				...byHand,
+				alias: "hi",
+				name: "Say Goodbye",
+				id: expect.any(String),
+			},
+		]);
+	});
+
+	test("never saves over a link that was there besides it, however alike", async () => {
+		const twin = { ...WIKI, id: "twin" };
+		await editFile([WIKI, twin]);
+		ui.openQuickLinkForm(ui.customItems[0]);
+		ui.fillQuickLinkForm({ name: "Handbook" });
+		await editFile([twin]);
+		ui.saveQuickLink();
+		expect(ui.customItems).toEqual([twin, { ...WIKI, name: "Handbook" }]);
+	});
+
+	test("never picks one of two new links that look like it", async () => {
+		edit("Team Wiki");
+		ui.fillQuickLinkForm({ name: "Handbook" });
+		const twins = ["a", "b"].map((id) => ({ ...WIKI, id }));
+		await editFile(twins);
+		ui.saveQuickLink();
+		expect(ui.customItems).toEqual([...twins, { ...WIKI, name: "Handbook" }]);
+	});
+
 	test("saves the same link when it was added by hand without an id and the file changed", async () => {
 		const { id: _, ...byHand } = { ...WIKI, name: "By hand" };
 		const reopen = (config) => {
@@ -480,5 +633,43 @@ describe("the quick-link form", () => {
 		ui.deleteCustomItem("wiki");
 		await hideAndShow();
 		expect(ui.focusedWidget).toBe("SEARCH");
+	});
+});
+
+describe("two quick links with the same id in config.json", () => {
+	const DOCS = { ...WIKI, name: "Docs", text: "https://docs.example.com" };
+	const write = (config) => {
+		emit("onHide");
+		const now = JSON.parse(files.get(CONFIG));
+		files.set(CONFIG, JSON.stringify({ ...now, ...config }));
+		emit("onShow");
+	};
+	beforeEach(() => write({ customItems: [WIKI, DOCS] }));
+
+	test("the first keeps it, the other gets one that stays the same", () => {
+		const ids = ui.customItems.map(({ id }) => id);
+		expect(ids[0]).toBe("wiki");
+		expect(ids[1]).not.toBe("wiki");
+		write({ searchEngine: "bing" });
+		expect(ui.customItems.map(({ id }) => id)).toEqual(ids);
+		ui.setSearchEngine("google"); // writes the file
+		expect(JSON.parse(files.get(CONFIG)).customItems[1].id).toBe(ids[1]);
+	});
+
+	test("editing one leaves the other alone", () => {
+		ui.openQuickLinkForm(ui.customItems[1]);
+		ui.fillQuickLinkForm({ name: "Handbook" });
+		ui.saveQuickLink();
+		expect(ui.customItems.map(({ name }) => name)).toEqual([
+			"Team Wiki",
+			"Handbook",
+		]);
+		expect(ui.customItems[1].text).toBe(DOCS.text);
+	});
+
+	test("deleting one keeps the other, with its shortcut", () => {
+		ui.deleteCustomItem(ui.customItems[1].id);
+		expect(ui.customItems).toEqual([WIKI]);
+		expect(ui.shortcuts.wiki).toBe("command+option+1");
 	});
 });
