@@ -45,7 +45,8 @@ RCT_EXTERN_METHOD(getAccessibilityStatus : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(requestAccessibilityAccess : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
-RCT_EXTERN_METHOD(insertToFrontmostApp : (NSString)content)
+RCT_EXTERN_METHOD(insertToFrontmostApp : (NSString)content emptyField : (
+    BOOL)emptyField keepTyped : (BOOL)keepTyped) // Fork: the field, as for hideWindow
 RCT_EXTERN_METHOD(pasteToFrontmostApp : (NSString)content)
 RCT_EXTERN_METHOD(copyPassword : (NSString)password) // Fork
 RCT_EXTERN_METHOD(turnOnHorizontalArrowsListeners)

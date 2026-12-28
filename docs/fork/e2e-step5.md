@@ -545,14 +545,19 @@ Escape can reach JS after it, and then nothing would clear it).
   query stays over the hide, so text typed next lands behind it ("2+2x"). That change drops the
   result, and the late `onHide` can then wipe all of it.
 - **Another screen than the search** (Enter in the file search, processes, translation, or ⌘Enter in
-  the clipboard list; Escape in the emoji picker, clipboard list or scratchpad). Text typed before
-  Sol is back on the search can be lost. The old text doesn't come back.
-- **Hides that native starts** (the hotkey, clicking away, and pasting or inserting from the
-  clipboard, emoji and generator items). These are as before: the field isn't emptied as the panel
-  hides, so new text can be wiped, or land behind the old text ("calx"), and text typed just before
-  the hide can be there on reopening.
+  the clipboard list; Escape or Enter in the emoji picker, Escape in the clipboard list or
+  scratchpad). Text typed before Sol is back on the search can be lost. The old text doesn't come
+  back.
+- **Hides that native starts** (the hotkey, clicking away, and *Paste as JSON* run by a shortcut of
+  its own while Sol is open). These are as before: the field isn't emptied as the panel hides, so new
+  text can be wiped, or land behind the old text ("calx"), and text typed just before the hide can be
+  there on reopening. Inserting an emoji was one of them until 2026-12-28 (*Inserting an emoji*,
+  below).
 - **A query recalled with Up** that hasn't been drawn yet when Escape hides Sol can be in front of
   what is typed next (by reading the code; not seen).
+- **The emoji picker opened by its shortcut over a result**: the result is kept until the first letter
+  typed in the picker reaches JS. If Enter gets there first, the field isn't emptied (by reading the
+  code; not seen). The same goes for Escape.
 
 Emptying the field for native's own hides isn't safe as it is: native can't tell the search field
 from, say, a field in the settings, where deleting the text would save an empty setting. Also
@@ -592,6 +597,51 @@ the search with only JS busy, 5 runs each:
 | both | 15 of 15 |
 
 The panel is never key in the E2E build, so the second hide is the test's, not AppKit's.
+
+### Inserting an emoji
+
+Fixed on 2026-12-28 (branch `fork/10-emoji-race`). Under load the test "Enter in the emoji picker
+leaves none of its text" could find "smisaf": the picker's old text in the search, with the new text
+behind it.
+
+**Cause.** `insertToFrontmostApp` hides the panel from native, and that hide left the field's text
+where it was. An experiment (not committed) recorded the text changes, `onHide`, `setQuery` and the
+renders; all 10 failing runs it recorded show the same order:
+
+1. Enter inserts the emoji and native hides the panel; the picker's field still holds "smi".
+2. Sol is shown again and "saf" is typed. The picker is still mounted, so its field now holds
+   "smisaf". Fabric keeps the change until the main thread goes idle.
+3. JS gets to `onHide`: the search is the current screen and the query is empty. React draws that
+   later, in a task of its own, so the picker's field is still mounted.
+4. The change arrives before that task: `onChangeText` of the picker's field sets the query to
+   "smisaf", and the search then appears with it.
+
+When the change reaches JS before `onHide`, `onHide` clears it; once the picker is gone, its field
+should have nobody left to tell (by reading the code; passing runs weren't recorded). So it takes a JS
+thread slow enough to draw the search only after the change arrives.
+
+**Fix.** The hide of an insert treats the field as `hideWindow()` does. JS knows whether a
+`MainInput` is on screen (`fieldOnHide`) and passes the answer along with the emoji, and
+`PanelManager.hideWindow(emptyField:keepTyped:)` empties the field as the panel hides. What the field
+sends after that is new text only. Without a `MainInput` (a settings field) nothing is emptied. After
+an emoji inserted from the search (`:smi`, Enter) the same makes the new text stay, as after any other
+Enter there; it was wiped before.
+
+Pasting (*Paste as JSON*) with Enter needed no change: Enter hides Sol through `hideWindow()` first.
+Run by a shortcut of its own, it is still exposed (above).
+
+**Regression proof.** Two tests in `reopen.test.ts` fail without the fix on a quiet Mac too: Enter in
+the emoji picker with JS busy for longer than the main thread ("smisaf"), and Enter on an emoji in the
+search (the field was empty instead of "saf").
+
+Under load (40 `yes` processes on 10 cores, load average up to about 125, nothing else building or
+testing), one `bun test` with its own launch per run. With 12 `yes` processes the unchanged app passed
+25 of 25, so that load proves nothing.
+
+| Runs that passed | Without the fix | With the fix |
+|---|---|---|
+| "Enter in the emoji picker leaves none of its text", the test that was there ("the app and its main thread are busy") | 0 of 50 ("smisaf") | 50 of 50 |
+| All of `reopen.test.ts` (12 tests) | 0 of 10: that test and the two new ones each time, the other nine passed | 10 of 10 |
 
 ## Timings
 

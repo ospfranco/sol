@@ -91,7 +91,15 @@ class SolNative extends NativeEventEmitter {
 		this.getAccessibilityStatus = module.getAccessibilityStatus;
 		this.pasteToFrontmostApp = module.pasteToFrontmostApp;
 		this.copyPassword = module.copyPassword;
-		this.insertToFrontmostApp = module.insertToFrontmostApp;
+		// Fork: this hides Sol too, so the field is emptied as hideWindow does
+		this.insertToFrontmostApp = (content) => {
+			const field = this.fieldOnHide?.();
+			module.insertToFrontmostApp(
+				content,
+				!!field?.empty,
+				!!field?.keepTyped,
+			);
+		};
 		this.turnOnHorizontalArrowsListeners =
 			module.turnOnHorizontalArrowsListeners;
 		this.turnOffHorizontalArrowsListeners =

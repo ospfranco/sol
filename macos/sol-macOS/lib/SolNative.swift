@@ -207,8 +207,9 @@ class SolNative: RCTEventEmitter {
     ClipboardHelper.copyPassword(password)
   }
 
-  @objc func insertToFrontmostApp(_ content: String) {
-    ClipboardHelper.insertToFrontmostApp(content)
+  // Fork: emptyField and keepTyped, for the hide (PanelManager.hideWindow)
+  @objc func insertToFrontmostApp(_ content: String, emptyField: Bool, keepTyped: Bool) {
+    ClipboardHelper.insertToFrontmostApp(content, emptyField: emptyField, keepTyped: keepTyped)
   }
 
   @objc func turnOnHorizontalArrowsListeners() {

@@ -1,9 +1,10 @@
 import Foundation
 
 class ClipboardHelper {
-  static func insertToFrontmostApp(_ content: String) {
+  // Fork: emptyField and keepTyped, for the hide (PanelManager.hideWindow)
+  static func insertToFrontmostApp(_ content: String, emptyField: Bool, keepTyped: Bool) {
     DispatchQueue.main.async {
-      PanelManager.shared.hideWindow()
+      PanelManager.shared.hideWindow(emptyField: emptyField, keepTyped: keepTyped)
       // Fork: the E2E build records the insert instead of typing into the frontmost app.
       if E2E.intercept("insert", ["text": content]) { return }
 

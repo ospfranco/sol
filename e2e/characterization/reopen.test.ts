@@ -109,6 +109,19 @@ describe("reopening Sol while the app is busy", () => {
 		await expectNoOldText(sol());
 	});
 
+	test("after Enter inserted an emoji from the search, the field holds only what is typed next", async () => {
+		await sol().type(":smi");
+		await sol().settled();
+		await sol().press("enter");
+		await hidden(sol());
+		await sol().expectEffects([{ kind: "hide" }, { kind: "insert" }]);
+		await hideAgain(sol());
+		await sol().show();
+		await sol().type("saf");
+		await expectQuery(sol(), "saf");
+		await sol().expectRow(0, { text: "Safari" }); // the query, not only the field
+	});
+
 	test("after a hide by the hotkey, old text isn't kept in front of what is typed next", async () => {
 		await sol().type("ca");
 		await sol().settled();
@@ -174,6 +187,30 @@ describe("reopening Sol while the app and its main thread are busy", () => {
 		await sol().type("saf");
 		await expectQuery(sol(), "saf");
 	});
+
+	test("Enter in the emoji picker leaves none of its text", async () => {
+		await open(sol(), "Emoji Picker", "😀");
+		await sol().type("smi");
+		await sol().settled();
+		await sol().press("enter");
+		await hidden(sol());
+		await expectNoOldText(sol());
+	});
+});
+
+// Here the logic is busy for longer than the main thread: it handles the hide first, and then, before
+// it has drawn the search, what was typed in the field of the screen that is about to go.
+describe("reopening Sol while its main thread is busy, and the app for longer", () => {
+	const sol = setupSol(
+		{},
+		{
+			env: {
+				SOL_E2E_INPUT_AT_ONCE: "1",
+				SOL_E2E_BUSY_LOGIC_AFTER_INPUT_MS: String(BUSY_MS * 2),
+				SOL_E2E_BUSY_AFTER_INPUT_MS: String(BUSY_MS / 2),
+			},
+		},
+	);
 
 	test("Enter in the emoji picker leaves none of its text", async () => {
 		await open(sol(), "Emoji Picker", "😀");
