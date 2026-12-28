@@ -1,6 +1,6 @@
 import { makeAutoObservable, runInAction } from "mobx";
+import { type Item, ItemType } from "lib/item";
 import { solNative } from "lib/SolNative";
-import { ItemType } from "./ui.store";
 import type { IRootStore } from "store";
 
 const getScriptsPath = () => `${solNative.configRoot}/scripts`; // Fork: config root

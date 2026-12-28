@@ -26,7 +26,7 @@ index.js -> src/app.tsx -> StoreProvider(root) -> containers/root.container.tsx 
 ```
 
 - **RN setup.** react-native-macos 0.81.7 with Fabric on (`macos/Podfile` `fabric_enabled => true`, Info.plist `RCTNewArchEnabled`), but **bridgeless is off** (`AppDelegate.swift` `bridgelessEnabled() -> false`). The JSI install relies on the old `RCTCxxBridge` (`SolNative.mm:12-27`). Hermes is on. Two local patches: `patches/react-native-macos@0.81.7.patch` (TextInput, Appearance, AnimatedScrollView) and `patches/react-native-restart-newarch@1.0.85.patch`, applied by bun's `patchedDependencies` (`package.json`).
-- **App boot (native).** `AppDelegate.applicationDidFinishLaunching` (`AppDelegate.swift`) starts React Native with an `RCTReactNativeFactory` (no window of its own), creates the RN root view, puts it inside the custom `Panel` via `PanelManager.shared.setRootView`, and shows the panel. Sparkle's `SPUStandardUpdaterController` starts in `init()` (`AppDelegate.swift:25-32`). The app is `LSUIElement` (no Dock icon).
+- **App boot (native).** `AppDelegate.applicationDidFinishLaunching` (`AppDelegate.swift`) starts React Native with an `RCTReactNativeFactory` (no window of its own), creates the RN root view, puts it inside the custom `Panel` via `PanelManager.shared.setRootView`, and shows the panel. Sparkle's `SPUStandardUpdaterController` is created in `init()` with `startingUpdater: false`, so it never looks for updates. The app is `LSUIElement` (no Dock icon).
 - **App boot (JS).** `index.js` registers `App` (`src/app.tsx`). `src/config.ts` is imported for its side effects: it sets up Sentry in release builds (DSN from gitignored `src/env.ts`). `src/store.ts:29-49` builds the root store eagerly at import time (`export const root = createRootStore()`). Each store sets up its own native listeners in its factory.
 
 ### 1.2 JS <-> native channels
@@ -62,11 +62,11 @@ All key logic lives in one large switch in `src/stores/keystroke.store.ts` (862 
 | `scripts` | `scripts.store.tsx` (77) | Loads `~/.config/sol/scripts/*.sh|*.applescript` with `# name:` / `# icon:` metadata, again on every `scriptsChanged` event. |
 | helpers | `ui.store.helpers.ts` (557) | Pure functions: calculator normalization (EU decimals), unit and timezone parsing, match tiers, bookmark traversal. Good unit-test targets. |
 | static items | `items.tsx` (842), `systemPreferences.tsx` (292) | The built-in command list (`createBaseItems`) and the System Settings panes. |
-| persistence | `config.ts`, `persisted-config.ts` | JSON file I/O (see section 4). |
+| persistence | `config.ts` (file I/O), `persisted-config.ts` (the table of saved values) | See section 4. |
 
 ### 1.6 Widget / screen model (`src/widgets`)
 
-There is no router. `ui.focusedWidget` (enum `Widget`, `ui.store.tsx:70-83`) selects one subtree in `src/containers/root.container.tsx:20-109`. Values: `SEARCH` (default), `EMOJIS`, `CREATE_ITEM`, `ONBOARDING`, `TRANSLATION`, `SETTINGS`. `GOOGLE_MAP` is referenced in keystroke code but has no rendered widget. Settings is a sidebar plus pages in `widgets/settings/` (general, items, translate, scripts, access, about). The confirm dialog is an overlay in the root container driven by `ui.confirm(...)`.
+There is no router. `ui.focusedWidget` (enum `Widget`, `lib/item.ts`) selects one subtree in `src/containers/root.container.tsx:20-109`. Values: `SEARCH` (default), `EMOJIS`, `CREATE_ITEM`, `ONBOARDING`, `TRANSLATION`, `SETTINGS`. `GOOGLE_MAP` is referenced in keystroke code but has no rendered widget. Settings is a sidebar plus pages in `widgets/settings/` (general, items, translate, scripts, access, about). The confirm dialog is an overlay in the root container driven by `ui.confirm(...)`.
 
 ### 1.7 The search pipeline
 
@@ -124,11 +124,11 @@ There is no router. `ui.focusedWidget` (enum `Widget`, `ui.store.tsx:70-83`) sel
 
 ### 3.1 New command in the main list (no native work)
 1. Add an object to the array in `createBaseItems` in `src/stores/items.tsx` (copy e.g. `paste_as_json`): `id` (stable, used for frequencies, shortcuts and disabling), `name`, optional `alias`, `icon`/`iconImage` (`src/assets.ts`), `type: ItemType.CONFIGURATION`, `callback`, optional `metaCallback` (Cmd+Enter), optional `preventClose`.
-2. If it should open a widget instead of hiding the panel when fired from a global shortcut, add its id to `itemsThatShouldShowWindow` (`ui.store.tsx:146-151`).
+2. If it should open a widget instead of hiding the panel when fired from a global shortcut, add its id to `itemsThatShouldShowWindow` (`ui.store.tsx`). One that asks to be confirmed (`ui.confirm`) shows Sol by itself.
 3. Optionally give it a default shortcut in `defaultShortcuts` (`lib/shortcuts.tsx:53-69`).
 
 ### 3.2 New search source merged into the main list (e.g. Raycast-style "projects", SSH hosts, Notion pages)
-1. Add a new `ItemType` value (`ui.store.tsx:85-94`), or reuse `CUSTOM`/`BOOKMARK` and their rendering.
+1. Add a new `ItemType` value (`lib/item.ts`), or reuse `CUSTOM`/`BOOKMARK` and their rendering.
 2. Own the data in a store. Either add a field to `ui` (like `bookmarks`) or create a new store (see 3.4) exposing `items: Item[]`.
 3. Add it to the concatenation in **both** `get searchEntries()` **and** `onHotKey` (`ui.store.tsx`), which duplicates that list.
 4. No index to update: `ui.searchEntries` is a MobX computed over the items, so a change to a source shows in the next search (since fork spec 4).
@@ -139,7 +139,7 @@ There is no router. `ui.focusedWidget` (enum `Widget`, `ui.store.tsx:70-83`) sel
 Add a parser in `ui.store.helpers.ts` returning a `TemporaryResult` (see `createTextTemporaryResult`), call it from `setQuery` (`ui.store.tsx:749-807`). Order matters because the first match wins. Copy-on-Enter is already generic (`formatTemporaryResultForClipboard`). Rendering is in `search.widget.tsx` around line 116. Unit-test it with `bun test` (pattern: `src/lib/searchEngines.test.js`).
 
 ### 3.4 New widget / screen
-1. Add a value to `enum Widget` (`ui.store.tsx:70-83`).
+1. Add a value to `enum Widget` (`lib/item.ts`).
 2. Create `src/widgets/<name>.widget.tsx` (copy `translation.widget.tsx`: `MainInput` with a back button + `selectedIndex`; `search.widget.tsx` has a `LegendList`).
 3. Mount it in `containers/root.container.tsx` (a new `if (widget === Widget.X)` block).
 4. Add an entry item that calls `store.ui.focusWidget(Widget.X)` with `preventClose: true` (`items.tsx`, e.g. `emoji_picker`).
@@ -148,12 +148,12 @@ Add a parser in `ui.store.helpers.ts` returning a `TemporaryResult` (see `create
 7. To open it from a global hotkey or `onShow({target})`, extend the `onShow` switch (`ui.store.tsx:880-897`).
 
 ### 3.5 New setting
-1. Add an observable with a default to the `ui` store (`ui.store.tsx:432-490`) and a setter action.
-2. Add the key to `PORTABLE_KEYS` (user config in `config.json`) or `RUNTIME_CONFIG_KEYS` (machine state in `state.json`) in `src/stores/config.ts:6-38`. The autorun at `ui.store.tsx:1356-1359` persists it automatically.
-3. Hydrate it in **two** places: `hydrate()` (`ui.store.tsx:292-318`) **and** `reloadJsonConfig()` (lines 358-410). This duplication is easy to forget.
-4. If it has a native side effect, apply it in both hydrate (lines 333-338) and reload (lines 412-417), and in the setter.
+1. Add a line to `UI_VALUES` in `src/stores/persisted-config.ts`: `setting(default, parser)` for `config.json` (the user's settings), `memory(default, parser)` for `state.json` (what Sol remembers itself). The parser returns `undefined` for a value of the wrong type. Loading, reloading and saving follow from this line.
+2. Add the field to the `ui` store (`searchEngine: savedDefaults.searchEngine`; the types fail without it) and a setter action.
+3. If it has a native side effect, apply it in `load()` in `ui.store.tsx` and in the setter.
+4. Add it to the files in `src/stores/saved-files.test.js`.
 5. UI: add a row to `widgets/settings/general.tsx` (`MySwitch`, `Dropdown`, `SelectableButton` components exist).
-6. Stores other than `ui` persist through `writePersistedStore("<key>")`, which only accepts `"emoji"` (`persisted-config.ts:14`). Extend that union for a new store.
+6. Another store saves with `save(file, json)` from `persisted-config.ts`, as the emoji store does; add its key to `VALUES` there.
 
 ### 3.6 New native capability
 - **Async method** (simplest): add `@objc func foo(...)` in `SolNative.swift`, export it with `RCT_EXTERN_METHOD(foo : ...)` in `SolNative.mm`, declare and assign it in `src/lib/SolNative.ts` (both the field and the constructor assignment). Use `DispatchQueue.main.async` for UI/AX work.
@@ -173,8 +173,8 @@ Drop `foo.sh` or `foo.applescript` into `~/.config/sol/scripts/` with `# name: F
 
 | Data | Location | Code |
 |---|---|---|
-| User config (portable: languages, global shortcut, showWindowOn, launchAtLogin, searchEngine, emojiSkinTone, customSearchUrl, shortcuts, bookmarks toggle, customItems, disabledItemIds, ...) | `~/.config/sol/config.json` | `src/stores/config.ts:6-28,68-70`, `persisted-config.ts:146-166` |
-| Runtime state: frequencies, selectionTimestamps, openingTimestamps (the last 10 openings per item, fork spec 4), history (the last 500 searches in the fork), onboardingStep, cached apps list, plus the sub-object `emoji` (frequently used) | `~/.config/sol/state.json` | `config.ts:30-38,72-74`, `persisted-config.ts:181-188` |
+| User config (portable: languages, global shortcut, showWindowOn, launchAtLogin, searchEngine, emojiSkinTone, customSearchUrl, shortcuts, bookmarks toggle, customItems, disabledItemIds, ...) | `~/.config/sol/config.json` | `src/stores/persisted-config.ts` (`UI_VALUES`), `config.ts` |
+| Runtime state: frequencies, selectionTimestamps, openingTimestamps (the last 10 openings per item, fork spec 4), history (the last 500 searches in the fork), onboardingStep, cached apps list, plus the sub-object `emoji` (frequently used) | `~/.config/sol/state.json` | the same |
 | User scripts | `~/.config/sol/scripts/` | `config.ts:4`, `scripts.store.tsx` |
 | Launch at login | LaunchAtLogin-Legacy helper (SMLoginItem) | `SolNative.swift:203-207` |
 | TCC permissions (Accessibility, Location, Full Disk Access, Automation) | keyed by bundle id: `com.ospfranco.sol` (release) / `com.ospfranco.sol.debug` (debug) | pbxproj lines 696, 735 |
@@ -182,7 +182,10 @@ Drop `foo.sh` or `foo.applescript` into `~/.config/sol/scripts/` with `# name: F
 Notes:
 - Paths are built as `/Users/${userName}/...` (`config.ts:3`, `ui.store.tsx:135-142`) instead of `$HOME`. This breaks for home directories outside `/Users`.
 - All of these locations **ignore the bundle id**. A debug build, a fork build and an installed upstream Sol all share `~/.config/sol`. Running the fork next to the upstream Sol means both mutate the same config and both register the same global hotkeys.
-- Every persisted write re-reads both JSON files (`getPersistedState` -> `migrateLegacyRuntimeState`, `persisted-config.ts:79-120`) and rewrites both. The `ui` autorun fires on any change to a persisted observable (including `apps` on each show and `frequencies` on each launch).
+- **Loading** (`loadSaved`, called by `load` in `ui.store.tsx`): at launch, with *Reload Config*, and when the panel opens and the text of a file isn't what Sol last read or wrote. So Sol has edits by hand before anything can be changed in it. Opening by itself writes nothing; what Sol would complete in the file (a default, an id) goes in with the next change.
+- **Saving** (`save`): each file is written only when a value of its own changed, and then only the changed values are put into what is on disk at that moment. A value that also changed on disk meanwhile is replaced by Sol's after a copy of the file, with a toast; without a copy it isn't replaced. Defaults never replace what is in a file that was missing or unreadable at launch. A file that is a symbolic link stays one (`FS.writeFile`).
+- **A file that can't be read** (broken JSON, not UTF-8, no access) is copied, and a toast says so. `config.json` is then left alone until it is repaired; `state.json` starts anew once there is a copy. A value of the wrong type gets its default and a wrong entry in a list or map is left out, also after a copy; without a copy they stay in the file.
+- **Copies** (`FS.keepCopy`) are `config.backup-<time>.json` and `state.backup-<time>.json` next to the file, for the user only. The same text is copied once, and the newest five per file stay.
 - `config.json` is the "dotfile-friendly" part and could be synced or committed. `state.json` is machine-local.
 
 ---
@@ -243,7 +246,7 @@ Notes:
 - **Large files / hotspots:** `lib/emojis.ts` 17,665 (data), `ui.store.tsx` 1,394 (god store), `keystroke.store.ts` 862 (big switch with a lot of commented-out code), `items.tsx` 842, `JSIBindings.mm` 822.
 - **TODO/FIXME:** only 1. `ui.store.tsx:1198` (onHotKey duplicates keystroke Enter logic). The real debt is undocumented (section 8).
 - **Dead code:** `Widget.GOOGLE_MAP` branches and the commented-out `applicationsChanged` listener.
-- **Duplication:** item-list assembly (`ui.store.tsx:525-531` vs `1186-1192`), Enter execution (`keystroke.store.ts` vs `ui.onHotKey`), hydrate vs reloadJsonConfig.
+- **Duplication:** item-list assembly (`ui.store.tsx:525-531` vs `1186-1192`), Enter execution (`keystroke.store.ts` vs `ui.onHotKey`).
 
 ---
 

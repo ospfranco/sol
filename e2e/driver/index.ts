@@ -26,7 +26,7 @@ import { rootPrefix } from "./sweep";
 const REPO = resolve(import.meta.dir, "../..");
 const DEFAULT_APP = join(REPO, "build/Build/Products/E2E/sol-e2e.app/Contents/MacOS/sol-e2e");
 const FIXTURES = resolve(import.meta.dir, "../fixtures");
-const PROTOCOL = 8;
+const PROTOCOL = 9;
 /** A file to append each command's round trip to (`{"cmd", "ms"}` per line), for timing tables. */
 const TIMINGS = process.env.SOL_E2E_TIMINGS;
 /** Default time a wait polls before it fails. */
@@ -434,9 +434,19 @@ export class Sol {
 		return this.send("type", { text, via });
 	}
 
+	/** Presses the global shortcut of the item with this id; fails if Sol has none registered for it. */
+	hotkey(item: string) {
+		return this.send("hotkey", { item });
+	}
+
 	/** Presses a key by name: "enter", "escape", "down", "cmd+a", "cmd+shift+z", "ctrl+n", "cmd+1". */
 	press(name: string) {
 		return this.send("key", parseKey(name));
+	}
+
+	/** What a key that is held down sends after its press: one more press, marked as a repeat. */
+	repeat(name: string) {
+		return this.send("key", { ...parseKey(name), repeat: true });
 	}
 
 	/**

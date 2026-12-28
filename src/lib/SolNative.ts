@@ -51,6 +51,7 @@ class SolNative extends NativeEventEmitter {
 	updateHotkeys: (v: Record<string, string>) => void;
 	getApplications: typeof global.__SolProxy.getApplications;
 	mkdir: typeof global.__SolProxy.mkdir;
+	keepCopy: typeof global.__SolProxy.keepCopy;
 
 	// Constants
 	accentColor: string;
@@ -112,6 +113,7 @@ class SolNative extends NativeEventEmitter {
 		this.writeFile = global.__SolProxy.writeFile;
 		this.userName = global.__SolProxy.userName;
 		this.mkdir = global.__SolProxy.mkdir;
+		this.keepCopy = global.__SolProxy.keepCopy;
 
 		const constants = module.getConstants();
 
