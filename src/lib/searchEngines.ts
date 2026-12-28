@@ -22,6 +22,13 @@ export function getSearchUrl(
 	return template.replace("%s", encodeURIComponent(query));
 }
 
+export function isValidCustomSearchEngineUrl(url: string): boolean {
+	if (url.trim() === "") return false;
+	const searchPatternRegex =
+		/^https?:\/\/(?:(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?|localhost|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})(:\d+)?(\/[^\s?#]*)?\?[\w-]+=%s$/;
+	return searchPatternRegex.test(url);
+}
+
 const ENGINE_NAMES: Record<Exclude<SearchEngine, "custom">, string> = {
 	google: "Google",
 	bing: "Bing",

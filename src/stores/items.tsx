@@ -1,11 +1,11 @@
 import { Assets } from "assets";
 import { FileIcon } from "components/FileIcon";
 import { formatJson } from "lib/formatJson";
+import { type Item, ItemType, Widget } from "lib/item";
 import { solNative } from "lib/SolNative";
 import { Clipboard, Linking } from "react-native";
 import type { IRootStore } from "store";
 import { systemPreferenceItems } from "./systemPreferences";
-import { ItemType, Widget } from "./ui.store";
 
 export function createBaseItems(store: IRootStore) {
 	const items: Item[] = [

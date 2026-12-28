@@ -8,7 +8,7 @@
   // user could observe: the view tree, the clipboard and recorded side effects.
   final class E2EBridge {
     static let shared = E2EBridge()
-    static let protocolVersion = 8
+    static let protocolVersion = 9
 
     private var listener: NWListener?
     private let queue = DispatchQueue(label: "com.weaselandfox.sol.e2e.bridge")
@@ -18,6 +18,8 @@
     private var effects: [[String: Any]] = []
     private var effectSeq = 0
     private var errors: [[String: Any]] = []
+    /// The items' global shortcuts as the app last registered them, by item id.
+    private var hotkeys: [String: String] = [:]
 
     // MARK: Startup
 
@@ -135,7 +137,7 @@
     }
 
     /// The commands that must not act after their deadline (deliver).
-    private static let inputCommands: Set<String> = ["key", "type", "show", "hide"]
+    private static let inputCommands: Set<String> = ["key", "type", "show", "hide", "hotkey"]
 
     /// A command between its arrival and its one reply. Input (`inputCommands`) has a deadline,
     /// counted from its arrival on the bridge's queue. The main thread may be blocked by then,
@@ -214,6 +216,7 @@
       effect["kind"] = kind
       effect["seq"] = effectSeq
       effects.append(effect)
+      if kind == "updateHotkeys" { hotkeys = payload["hotkeys"] as? [String: String] ?? [:] }
     }
 
     /// Something a test must not do (an unrecorded network request, a JS exception): the
@@ -495,6 +498,17 @@
         } catch {
           done(.failure(error))
         }
+      case "hotkey":
+        // What a registered shortcut's handler does (HotKeyManager.updateHotkeys).
+        guard let item = request["item"] as? String else {
+          return done(.failure(BridgeError(description: "hotkey needs an item")))
+        }
+        deliver(pending, {
+          guard let shortcut = self.lock.withLock({ self.hotkeys[item] }), !shortcut.isEmpty else {
+            throw BridgeError(description: "no global shortcut registered for \(item)")
+          }
+          SolEmitter.sharedInstance.onHotkey(id: item)
+        }, done)
       case "clock":
         var args: [String: Any] = [:]
         if let set = request["set"] { args["set"] = set }
@@ -567,7 +581,8 @@
         }
         let mods = request["mods"] as? [String] ?? []
         let chars = request["chars"] as? String
-        return { try self.press(keyCode: code, characters: chars, mods: mods) }
+        let isRepeat = request["repeat"] as? Bool ?? false
+        return { try self.press(keyCode: code, characters: chars, mods: mods, isRepeat: isRepeat) }
       }
       guard let text = request["text"] as? String else { throw BridgeError(description: "type needs text") }
       if (request["via"] as? String) == "insert" {
@@ -765,7 +780,7 @@
     /// flagsChanged events, then the app's local keyDown monitor (HotKeyManager); unless that
     /// swallowed the event, ⌘ keys go to the panel's and the main menu's key equivalents,
     /// and what nobody handled to the panel (its first responder).
-    private func press(keyCode: UInt16, characters: String?, mods: [String]) throws {
+    private func press(keyCode: UInt16, characters: String?, mods: [String], isRepeat: Bool = false) throws {
       guard let panel else { throw BridgeError(description: "no panel") }
       var flags: NSEvent.ModifierFlags = []
       for mod in mods {
@@ -786,7 +801,7 @@
           timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
           context: nil, characters: isFlags ? "" : chars,
           charactersIgnoringModifiers: isFlags ? "" : unmodified,
-          isARepeat: false, keyCode: code)
+          isARepeat: isRepeat && type == .keyDown, keyCode: code)
       }
       guard let handler = HotKeyManager.shared.keyDownHandler,
         let flagsHandler = HotKeyManager.shared.flagsChangedHandler

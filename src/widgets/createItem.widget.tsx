@@ -17,7 +17,7 @@ import {
 	type ViewStyle,
 } from "react-native";
 import { useStore } from "store";
-import { ItemType } from "stores/ui.store";
+import { ItemType } from "lib/item";
 import { v4 as uuidv4 } from "uuid";
 
 interface Props {

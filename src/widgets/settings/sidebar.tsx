@@ -3,7 +3,7 @@ import { BackButton } from "components/BackButton";
 import { SelectableButton } from "components/SelectableButton";
 import { View } from "react-native";
 import { useStore } from "store";
-import { Widget } from "stores/ui.store";
+import { Widget } from "lib/item";
 
 export const Sidebar = ({
 	selected,

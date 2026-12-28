@@ -7,7 +7,7 @@ import { observer } from "mobx-react-lite";
 import { type FC, useEffect, useState } from "react";
 import { Image, Text, View, type ViewStyle } from "react-native";
 import { useStore } from "store";
-import { Widget } from "stores/ui.store";
+import { Widget } from "lib/item";
 
 interface Props {
 	style?: ViewStyle;

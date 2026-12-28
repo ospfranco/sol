@@ -60,7 +60,8 @@ final class HotKeyManager {
         meta: metaPressed,
         shift: shiftPressed,
         control: controlPressed,
-        alt: $0.modifierFlags.contains(.option)  // Fork
+        alt: $0.modifierFlags.contains(.option),  // Fork
+        isRepeat: $0.isARepeat
       )
 
       if self.handledKeys.contains($0.keyCode) {

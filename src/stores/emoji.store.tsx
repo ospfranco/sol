@@ -16,7 +16,7 @@ import { applyEmojiSkinTone } from "../lib/emojiSkinTones";
 import { emojis as rawEmojis_ } from "../lib/emojis";
 import { slackShortcodes } from "../lib/slackShortcodes";
 import { extraSymbols } from "../lib/symbols";
-import { readPersistedStore, writePersistedStore } from "./persisted-config";
+import { save, savedEmoji } from "./persisted-config";
 
 export interface Emoji {
 	emoji: string;
@@ -89,21 +89,14 @@ export const createEmojiStore = (root: IRootStore) => {
 			validEmojiChars,
 		);
 
-		writePersistedStore("emoji", { frequentlyUsedEmojis });
+		save("state.json", { emoji: JSON.stringify({ frequentlyUsedEmojis }) });
 	};
 
-	const hydrate = async () => {
-		const persistedState = await readPersistedStore<{
-			frequentlyUsedEmojis?: Record<string, unknown>;
-		}>("emoji");
-
-		if (!persistedState) {
-			return;
-		}
-
+	// The UI store has loaded the files.
+	const hydrate = () => {
 		runInAction(() => {
 			store.frequentlyUsedEmojis = normalizePersistedFrequentlyUsedEmojis(
-				persistedState.frequentlyUsedEmojis,
+				savedEmoji().frequentlyUsedEmojis,
 				validEmojiChars,
 				supportedEmojiChars,
 				EMOJI_ROW_SIZE,
@@ -248,10 +241,9 @@ export const createEmojiStore = (root: IRootStore) => {
 		},
 	});
 
-	hydrate().then(() => {
-		autorun(persist);
-		setTimeout(buildIndexInSteps, BUILD_INDEX_AFTER_MS);
-	});
+	hydrate();
+	autorun(persist);
+	setTimeout(buildIndexInSteps, BUILD_INDEX_AFTER_MS);
 
 	return store;
 };

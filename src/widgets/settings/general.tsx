@@ -2,6 +2,7 @@ import { Dropdown } from "components/Dropdown";
 import { Input } from "components/Input";
 import { MySwitch } from "components/MySwitch";
 import { emojiSkinToneOptions, normalizeEmojiSkinTone } from "lib/emojiSkinTones";
+import { isValidCustomSearchEngineUrl } from "lib/searchEngines";
 import { observer } from "mobx-react-lite";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useStore } from "store";
@@ -12,13 +13,6 @@ const emojiSkinToneDropdownOptions = emojiSkinToneOptions.map(
 		label: `${emoji} ${label}`,
 	}),
 );
-
-export const isValidCustomSearchEngineUrl = (url: string) => {
-	if (url.trim() === "") return false;
-	const searchPatternRegex =
-		/^https?:\/\/(?:(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?|localhost|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})(:\d+)?(\/[^\s?#]*)?\?[\w-]+=%s$/;
-	return searchPatternRegex.test(url);
-};
 
 export const General = observer(() => {
 	const store = useStore();
