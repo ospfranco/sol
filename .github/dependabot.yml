@@ -1,0 +1,18 @@
+# Monthly updates of the pinned GitHub Actions, in one pull request. See FORK.md.
+# Actions only: npm, bun and Ruby dependencies follow upstream.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    # "/" covers .github/workflows, but not the composite actions in .github/actions.
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    schedule:
+      interval: monthly
+    # A new release waits 7 days. Actions support only default-days, not the semver-* ones.
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns:
+          - "*"

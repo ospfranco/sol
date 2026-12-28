@@ -137,8 +137,22 @@ Where things that must stay secret go instead:
 
 Commits in this clone use the GitHub noreply address, so they expose no email.
 
+### Dependencies
+
+- **GitHub Actions** are pinned to commits, and the gitleaks image in `secret-scan.yml` to a digest.
+  Dependabot (`.github/dependabot.yml`) opens one pull request a month that updates the actions, with
+  releases at least 7 days old; security updates come separately, without the wait. The gitleaks
+  image is updated by hand. When that pull request
+  changes `e2e*.yml` or `.github/actions/setup-sol/`, which are locked, the E2E gates fail until a
+  commit on its branch has `[acceptance-change]` in its message: review the update, then add one.
+- **npm packages and Ruby gems** follow upstream, without version updates from Dependabot. When bun resolves a
+  new version it leaves out releases younger than 7 days (`minimumReleaseAge` in `bunfig.toml`);
+  what `bun.lock` already holds installs as before.
+
 ### Public-repo settings (2026-12-19)
 
-Secret scanning with push protection, Dependabot alerts and security updates are on. Actions run
+Secret scanning with push protection, Dependabot alerts and security updates are on. Since
+2026-12-27 CodeQL's default setup scans JavaScript/TypeScript and the workflows (not Swift, which
+needs a full build). On a fork, Dependabot's version updates must also be enabled in the settings. Actions run
 with a read-only token, can't approve PRs, and need approval for every outside contributor's PR.
 Never attach a self-hosted runner on a personal machine: PRs from forks could run code on it.

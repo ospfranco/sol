@@ -13,3 +13,8 @@ pathIgnorePatterns = [
 ]
 # Failing e2e tests leave artifacts (e2e/driver/preload.ts); no effect on tests without an app.
 preload = ["./e2e/driver/preload.ts"]
+
+[install]
+# Fork: a new or updated package must have been published at least 7 days ago (in seconds).
+# Versions already in bun.lock install as they are.
+minimumReleaseAge = 604800
