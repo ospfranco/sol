@@ -1,7 +1,7 @@
 import {Assets} from 'assets'
 import {Image, View} from 'react-native'
 
-// Fork: a bookmark's icon as its browser keeps it on disk (`ui.getBookmarkIcons`), or a generic one.
+// Fork: a bookmark's icon as its browser keeps it on disk (`bookmarks.getBookmarkIcons`), or a generic one.
 // Never from the network: that would tell others which sites are bookmarked.
 const Favicon = ({
   icon,

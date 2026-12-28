@@ -7,8 +7,9 @@ session.
 
 ## Result
 
-- **Sabotage set** (`e2e/sabotage/*.patch`, 11 patches): each breaks one critical behaviour
-  in a few lines. **9 of 11 turn the suite red; 2 are known survivors** (below), races that
+- **Sabotage set** (`e2e/sabotage/*.patch`, 11 patches then, 15 on 2026-12-28): each breaks one
+  critical behaviour in a few lines. **9 of those 11 turned the suite red; 2 were known survivors**
+  (below), races that
   no black-box test can catch deterministically: `loadingbar-js-driver` (a rare crash) and
   `reset-skips-index-wait` (a search can't get ahead of the indexing). The runner marks them
   as such and reports them on every run. (Spec 6 has since removed `reset-skips-index-wait` and
@@ -179,7 +180,8 @@ full run on that base (105 tests, random order). Earlier runs had the same count
 | `usage-not-ranked` | How often and how recently an item was opened no longer counts in the order of the results (`rankItems` in `lib/searchRanking.ts`; added with spec 4, 2026-12-22, 161 tests) | 5 | app search: the much-used app with only the letters in order, earlier openings after a restart, prefix matches…; spec 4: `cal`, opened once yesterday against every day |
 | `emoji-mode-missing` | A `:shortcode` in the search bar no longer starts emoji mode (`isEmojiMode` in `ui.store.tsx`; added with spec 5, 2026-12-22, 200 tests) | 14 | emoji mode: all seven; spec 5: all seven |
 | `confirm-skipped` | Shut Down, Restart and Empty Trash run at once, without asking (`confirm` in `ui.store.tsx`; added 2026-12-28; the E2E build records their AppleScripts) | | commands that ask first |
-| `item-shortcut-ignored` | Pressing an item's global shortcut does nothing (`onHotKey` in `ui.store.tsx`; added 2026-12-28) | | pressing an item's shortcut while Sol is hidden |
+| `item-shortcut-ignored` | Pressing an item's global shortcut does nothing (`onHotKey` in `shortcuts.store.ts`; added 2026-12-28) | | pressing an item's shortcut while Sol is hidden |
+| `bookmark-ids-by-place` | A bookmark's id is its place in the browser's list again, not the browser's own id (`bookmarkIds` in `lib/bookmarks.ts`; added 2026-12-28) | 3 | bookmarks: a shortcut from before stays with its bookmark (chrome, edge, safari) |
 
 Choices the task left open:
 

@@ -98,7 +98,7 @@ const STATE_IN_USE = {
 			url: "/Applications/Safari.app/",
 			name: "Safari",
 			localizedName: "Safari",
-			isRunning: true,
+			isRunning: false, // whatever it is
 			alias: "s",
 		},
 	],
@@ -139,7 +139,9 @@ describe("loading", () => {
 		expect(inStore(ui, Object.keys(CONFIG_IN_USE))).toEqual(CONFIG_IN_USE);
 		const { apps, emoji: savedEmoji, ...state } = STATE_IN_USE;
 		expect(inStore(ui, Object.keys(state))).toEqual(state);
-		expect(inStore(ui, ["apps"])).toEqual({ apps });
+		expect(inStore(ui, ["apps"])).toEqual({
+			apps: [{ ...apps[0], isRunning: true }],
+		});
 		expect(emoji.frequentlyUsedEmojis).toEqual({ "😀": 4 });
 		expect(ui.focusedWidget).toBe("SEARCH");
 		expect(callsOf("setGlobalShortcut")).toEqual([["control"]]);
@@ -479,15 +481,61 @@ describe("saving", () => {
 		save(CONFIG, CONFIG_IN_USE);
 		save(STATE, STATE_IN_USE);
 		await startSol();
-		// Whether apps run is not kept from the last time, so the scan may save state.json.
-		expect(writes).not.toContain(CONFIG);
-		writes.length = 0;
 		emit("onShow");
 		await settle();
 		emit("onHide");
 		emit("onShow");
 		await settle();
 		expect(writes).toEqual([]);
+	});
+
+	test("an app that starts or quits shows, with the same list and nothing written", async () => {
+		const { ui } = await startInUse();
+		const { apps, searchEntries } = ui;
+		expect(apps[0].isRunning).toBe(true);
+		applications[0] = { ...SAFARI, isRunning: false };
+		emit("onShow");
+		await settle();
+		expect(apps[0].isRunning).toBe(false);
+		expect(ui.apps).toBe(apps);
+		expect(searchEntries[0]).toBeDefined();
+		expect(writes).toEqual([]);
+	});
+
+	test("the same apps in another order are no change; one more, one less or another name is", async () => {
+		const NOTES = {
+			name: "Notes",
+			localizedName: "Notes",
+			url: "file:///System/Applications/Notes.app/",
+			isRunning: false,
+		};
+		applications.push(NOTES);
+		const { ui } = await startInUse();
+		const names = () => ui.apps.map((app) => app.localizedName).sort();
+		const show = async () => {
+			writes.length = 0;
+			emit("onShow");
+			await settle();
+		};
+		expect(names()).toEqual(["Notes", "Safari"]);
+		applications.reverse();
+		await show();
+		expect(writes).toEqual([]);
+
+		applications[0] = { ...NOTES, localizedName: "Notities" };
+		await show();
+		expect(names()).toEqual(["Notities", "Safari"]);
+		expect(writes).toEqual([STATE]);
+
+		applications[0] = { ...NOTES, url: "file:///Applications/Notes.app/" };
+		await show();
+		expect(ui.apps.map(({ id }) => id)).toContain(
+			"file:///Applications/Notes.app/",
+		);
+		applications.shift();
+		await show();
+		expect(names()).toEqual(["Safari"]);
+		expect(json(STATE).apps.map(({ name }) => name)).toEqual(["Safari"]);
 	});
 
 	test("each file is written only when something in it changed", async () => {
@@ -513,7 +561,8 @@ describe("saving", () => {
 	};
 
 	test("opening Sol loads a hand edit and writes nothing; the next change keeps it", async () => {
-		const { ui } = await startInUse();
+		const root = await startInUse();
+		const { ui } = root;
 		calls.length = 0;
 		save(CONFIG, EDITED);
 		emit("onShow");
@@ -526,7 +575,7 @@ describe("saving", () => {
 		expect(writes).toEqual([]);
 
 		ui.createCustomItem(NEW);
-		ui.setShortcut("new", "command+option+n");
+		root.shortcuts.setShortcut("new", "command+option+n");
 		expect(json(CONFIG)).toEqual({
 			...EDITED,
 			customItems: [WIKI, BY_HAND, NEW],
@@ -722,7 +771,8 @@ describe("saving", () => {
 	});
 
 	test("a clash says Sol's value is saved only once it is", async () => {
-		const { ui } = await startInUse();
+		const root = await startInUse();
+		const { ui } = root;
 		emit("onShow");
 		save(CONFIG, EDITED);
 		const edited = files.get(CONFIG);
@@ -736,7 +786,7 @@ describe("saving", () => {
 
 		locked.clear();
 		ui.setSearchEngine("bing");
-		ui.removeShortcut("lock");
+		root.shortcuts.removeShortcut("lock");
 		expect(json(CONFIG).searchEngine).toBe("bing");
 		expect(json(CONFIG).customItems).toEqual([WIKI, NEW]);
 		expect(toasts().slice(1).join()).toContain("Sol's is saved");
@@ -1006,5 +1056,109 @@ describe("launch at login", () => {
 			expect(ui.searchEngine).toBe("bing");
 			expect(switched()).toEqual([true]); // the launch
 		});
+	});
+});
+
+describe("shortcuts of quick links that are deleted", () => {
+	const UUID = "3f0c6b1e-8a52-4c1d-9e0f-1a2b3c4d5e6f";
+	const NEW_ID = `${Date.now().toString(36)}-k3j9x0q2abc`;
+	const KEPT = {
+		lock: "command+1",
+		emoji_picker: "",
+		[SAFARI.url]: "command+2",
+		"file:///Applications/Gone.app/": "command+3",
+		"script-gone.sh": "command+4",
+		"chrome:0a000000-0000-4000-8000-000000000001": "command+5",
+		Docs_chrome_3: "command+6",
+		"my-wiki": "command+7",
+		0.7234501928374651: "command+0", // as Sol once made them for quick links
+		"meetings-standup": "command+8", // reads as a time, but not one Sol made ids at
+	};
+	const config = (values) =>
+		save(CONFIG, {
+			...CONFIG_IN_USE,
+			shortcuts: { ...KEPT, [UUID]: "command+8", [NEW_ID]: "command+9" },
+			...values,
+		});
+
+	test("go at launch; those of anything else stay", async () => {
+		config();
+		const { ui } = await startSol();
+		expect(inStore(ui, ["shortcuts"]).shortcuts).toEqual(KEPT);
+		expect(json(CONFIG).shortcuts).toEqual(KEPT);
+		expect(callsOf("updateHotkeys").at(-1)).toEqual([KEPT]);
+	});
+
+	test("stay while their link is there", async () => {
+		const customItems = [UUID, NEW_ID].map((id) => ({ ...WIKI, id }));
+		config({ customItems });
+		const { ui } = await startSol();
+		expect(ui.shortcuts).toHaveProperty([UUID], "command+8");
+		expect(ui.shortcuts).toHaveProperty([NEW_ID], "command+9");
+	});
+
+	for (const [what, customItems] of [
+		["one link can't be read", [WIKI, { ...WIKI, id: UUID, name: 7 }]],
+		["the list isn't one", { links: [] }],
+		["there is no list", undefined],
+	]) {
+		test(`stay if ${what}`, async () => {
+			config({ customItems });
+			const { ui } = await startSol();
+			expect(ui.shortcuts).toHaveProperty([UUID], "command+8");
+			expect(json(CONFIG).shortcuts).toHaveProperty([UUID], "command+8");
+		});
+	}
+
+	describe("with the link open in the form", () => {
+		const LINK = { ...WIKI, id: UUID };
+		const TWIN = { ...LINK, name: "Twin" };
+		/** Renames the first of the links in the form, saves it after an edit by hand, and launches. */
+		const saveAfterEdit = async (customItems, edited) => {
+			const shortcuts = { [UUID]: "command+8" };
+			save(CONFIG, { ...CONFIG_IN_USE, shortcuts, customItems });
+			const { ui } = await startSol();
+			ui.openQuickLinkForm(ui.customItems[0]);
+			ui.fillQuickLinkForm({ name: "Renamed" });
+			emit("onHide");
+			save(CONFIG, { ...json(CONFIG), customItems: edited });
+			emit("onShow");
+			ui.saveQuickLink();
+			const next = await startSol();
+			expect(inStore(next.ui, ["shortcuts"]).shortcuts).toEqual(shortcuts);
+			return next.ui.customItems.find(({ id }) => id === UUID).name;
+		};
+
+		test("stay with it when an edit by hand took it away and the form brings it back", async () => {
+			expect(await saveAfterEdit([LINK], [])).toBe("Renamed");
+		});
+
+		test("stay with it when that edit changed it and the form adds a copy", async () => {
+			const changed = { ...LINK, alias: "tw" };
+			expect(await saveAfterEdit([LINK], [changed])).toBe(LINK.name);
+		});
+
+		test("stay with the id when another link has that now", async () => {
+			expect(await saveAfterEdit([LINK, TWIN], [TWIN])).toBe("Twin");
+		});
+
+		test("go when the link is deleted in Sol, also of two with the same id", async () => {
+			config({ customItems: [LINK, TWIN] });
+			const { ui } = await startSol();
+			ui.openQuickLinkForm(ui.customItems[0]);
+			ui.deleteCustomItem(UUID);
+			expect(ui.quickLinkForm).toBeNull();
+			const next = await startSol();
+			expect(next.ui.customItems.map(({ name }) => name)).toEqual(["Twin"]);
+			expect(inStore(next.ui, ["shortcuts"]).shortcuts).toEqual(KEPT);
+		});
+	});
+
+	test("stay in a config.json that can't be read", async () => {
+		config();
+		const broken = files.get(CONFIG).slice(0, -5);
+		files.set(CONFIG, broken);
+		await startSol();
+		expect(files.get(CONFIG)).toBe(broken);
 	});
 });

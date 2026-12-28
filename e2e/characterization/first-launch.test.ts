@@ -26,6 +26,9 @@ test("onboarding picks a global shortcut and leads to the search; it doesn't com
 	await sol.settled(); // the field has taken the focus
 	await sol.type("2+2");
 	await sol.expectRow(0, { text: "4" });
+	await sol.press("cmd+a");
+	await sol.type("safari"); // apps too, without hiding Sol first
+	await sol.expectRow(0, { text: "Safari" });
 
 	await sol.relaunch(); // waits for the search field
 

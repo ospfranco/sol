@@ -161,10 +161,21 @@ enum E2E {
   }
 
   /// In the E2E build: the app list from the fixture (`<configRoot>/e2e/apps.json`) instead
-  /// of scanning /Applications. Elsewhere nil, and the caller scans.
+  /// of scanning /Applications; nil if the fixture has application folders to scan. Elsewhere
+  /// nil, and the caller scans.
   static func fixtureApplications() -> [[String: Any]]? {
     #if SOL_E2E
-      return E2EFixtures.applications()
+      return E2EFixtures.hasApplicationFolders ? nil : E2EFixtures.applications()
+    #else
+      return nil
+    #endif
+  }
+
+  /// In the E2E build: the folders to scan for apps, `<configRoot>/e2e/Applications` and
+  /// `Applications` in the fixture's home, which may be missing. Elsewhere nil: the real ones.
+  static func fixtureApplicationFolders() -> [URL]? {
+    #if SOL_E2E
+      return [E2EFixtures.applicationsFolder, homeDirectory.appendingPathComponent("Applications", isDirectory: true)]
     #else
       return nil
     #endif

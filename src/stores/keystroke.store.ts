@@ -5,6 +5,7 @@ import { makeAutoObservable } from "mobx";
 import { Clipboard, type EmitterSubscription, Linking } from "react-native";
 import type { IRootStore } from "store";
 import { EMOJI_ROW_SIZE } from "./emoji.store";
+import { runItem } from "./runItem";
 import { formatTemporaryResultForClipboard } from "./ui.store.helpers";
 
 let keyDownListener: EmitterSubscription | undefined;
@@ -245,48 +246,7 @@ export const createKeystrokeStore = (root: IRootStore) => {
 								solNative.hideWindow();
 							}
 
-							if (store.commandPressed && item.metaCallback) {
-								item.metaCallback();
-								return;
-							}
-
-							if (item.callback) {
-								item.callback();
-								return;
-							}
-
-							if (item.url) {
-								solNative.openFile(item.url);
-								return;
-							}
-
-							if (item.type === ItemType.CUSTOM) {
-								if (!item.text) {
-									return;
-								}
-
-								if (item.isApplescript) {
-									solNative.executeAppleScript(item.text);
-								} else {
-									try {
-										const canOpenURL = await Linking.canOpenURL(item.text);
-										if (canOpenURL) {
-											await Linking.openURL(item.text);
-										} else {
-											solNative.showToast(
-												`Could not open URL: ${item.text}`,
-												"error",
-											);
-										}
-									} catch (e) {
-										solNative.showToast(
-											`Could not open URL: ${item.text}`,
-											"error",
-										);
-									}
-								}
-							}
-
+							await runItem(item, store.commandPressed);
 							break;
 						}
 					}

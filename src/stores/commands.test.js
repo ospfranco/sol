@@ -4,6 +4,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import {
 	CONFIG,
+	calls,
 	callsOf,
 	emit,
 	failOnErrors,
@@ -148,8 +149,87 @@ describe("global shortcuts of items", () => {
 		const { wiki, ...others } = SHORTCUTS;
 		root.ui.deleteCustomItem("wiki");
 		expect(lastHotkeys()).toEqual(others);
-		root.ui.setShortcut("sleep", wiki);
+		root.shortcuts.setShortcut("sleep", wiki);
 		expect(lastHotkeys()).toEqual({ ...others, sleep: wiki });
 		expect(callsOf("showToast")).toEqual([]);
+	});
+});
+
+describe("running an item", () => {
+	const effects = () =>
+		calls.filter(([name]) =>
+			/hideWindow|open|execute|showWindow|showToast/i.test(name),
+		);
+	const SCRIPT = {
+		...LINK,
+		id: "hello",
+		name: "Hello",
+		text: 'say "hello"',
+		isApplescript: true,
+	};
+	const items = [
+		[
+			"a quick link",
+			LINK,
+			[
+				["canOpenURL", LINK.text],
+				["openURL", LINK.text],
+			],
+		],
+		["an AppleScript link", SCRIPT, [["executeAppleScript", SCRIPT.text]]],
+		[
+			"a link that can't open",
+			{ ...LINK, text: "bad:x" },
+			[
+				["canOpenURL", "bad:x"],
+				["showToast", "Could not open URL: bad:x", "error", 4],
+			],
+		],
+		["a link without text", { ...LINK, text: "" }, []],
+		// Only by hand: Enter always took the url alone, the shortcut took both.
+		[
+			"a link with a url",
+			{ ...LINK, url: "/tmp/file" },
+			[["openFile", "/tmp/file"]],
+		],
+	];
+	for (const [what, item, expected] of items) {
+		test(`${what}: the same by Enter, which hides Sol first, and by its shortcut`, async () => {
+			root.ui.customItems = [item];
+			root.ui.setQuery(item.name);
+			expect(root.ui.currentItem.id).toBe(item.id);
+			calls.length = 0;
+			enter();
+			await settle();
+			expect(effects()).toEqual([["hideWindow", false, false], ...expected]);
+
+			calls.length = 0;
+			emit("hotkey", { id: item.id });
+			await settle();
+			expect(effects()).toEqual(expected);
+			expect(root.ui.frequencies[item.id]).toBe(2);
+		});
+	}
+
+	test("⌘ asks an item for its other action only in the search", async () => {
+		const done = [];
+		root.scripts.scripts = [
+			{
+				id: "two",
+				name: "Two ways",
+				type: "USER_SCRIPT",
+				callback: () => done.push("plain"),
+				metaCallback: () => done.push("meta"),
+			},
+		];
+		root.ui.setQuery("Two ways");
+		emit("keyDown", { keyCode: 55, meta: true, shift: false });
+		enter();
+		emit("hotkey", { id: "two" });
+		emit("keyUp", { keyCode: 55 });
+		root.ui.setQuery("Two ways");
+		enter();
+		await settle();
+		expect(done).toEqual(["meta", "plain", "plain"]);
 	});
 });

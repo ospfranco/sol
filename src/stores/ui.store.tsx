@@ -1,5 +1,4 @@
 import { Assets } from "assets";
-import { canReadIcon, keepIcons } from "lib/bookmarkIcons";
 import { evaluateExpression } from "lib/calculator";
 import { now } from "lib/clock";
 import { getShortcodeQuery } from "lib/emojiSearch";
@@ -21,7 +20,6 @@ import {
 	rankItems,
 	type SearchEntry,
 } from "lib/searchRanking";
-import { defaultShortcuts, normalizeShortcut } from "lib/shortcuts";
 import { translate } from "lib/translator";
 import { isWebAddress, toUrl } from "lib/webAddress";
 import {
@@ -51,39 +49,29 @@ import {
 	savedDefaults,
 	UI_KEYS,
 } from "./persisted-config";
+import { registerHotkeys } from "./shortcuts.store";
 import {
 	createTextTemporaryResult,
 	formatExpressionResult,
-	type BookmarkNode,
 	getInitials,
 	normalizeCalculatorQuery,
 	parseTimezoneConversion,
 	parseUnitConversion,
 	type TemporaryResult,
 	toSingleLine,
-	traverse,
 } from "./ui.store.helpers";
 
 let onShowListener: EmitterSubscription | undefined;
 let onHideListener: EmitterSubscription | undefined;
-let onHotkeyListener: EmitterSubscription | undefined;
-let onAppsChangedListener: EmitterSubscription | undefined;
 let appareanceListener: NativeEventSubscription | undefined;
 let restartTimer: number | undefined;
-// Closes the shortcut recorder a moment after a shortcut was recorded.
-let recorderTimer = 0;
 // How long the appearance must stay put before Sol restarts to pick it up.
 const RESTART_AFTER_MS = 1000;
 // The scheme this JS runtime started (and rendered) with.
 const startedDark = Appearance.getColorScheme() === "dark";
 let saveDisposers: IReactionDisposer[] = [];
 
-// Fork: the home directory from native, not /Users/<name> (a fixture's in the E2E build).
-const home = solNative.homeDirectory;
-
 export type UIStore = ReturnType<typeof createUIStore>;
-
-const itemsThatShouldShowWindow = ["emoji_picker"];
 
 export const createUIStore = (root: IRootStore) => {
 	// The number of the last translation asked for: only its answer counts
@@ -94,7 +82,14 @@ export const createUIStore = (root: IRootStore) => {
 		file,
 		values: keys.map((key) => ({
 			key,
-			json: computed(() => JSON.stringify(toJS(store[key]))),
+			json: computed(() =>
+				JSON.stringify(
+					// Which apps run changes all the time, and is asked anew at launch.
+					key === "apps"
+						? store.apps.map((app) => ({ ...app, isRunning: false }))
+						: toJS(store[key]),
+				),
+			),
 		})),
 	}));
 
@@ -124,7 +119,7 @@ export const createUIStore = (root: IRootStore) => {
 					),
 				) as SavedUI);
 		const { values, hasSettings, isConfigReadable, isFirstLaunch } =
-			loadSaved(current, when !== "changed");
+			loadSaved(current, when !== "changed", store.quickLinkForm?.original);
 		if (!isLaunch) {
 			values.onboardingStep = store.onboardingStep; // it may be on screen
 		} else if (hasSettings) {
@@ -153,11 +148,13 @@ export const createUIStore = (root: IRootStore) => {
 		}
 		solNative.setGlobalShortcut(store.globalShortcut);
 		solNative.setShowWindowOn(store.showWindowOn);
-		registerHotkeys();
+		registerHotkeys(store);
 
 		// E.g. defaults of new settings. Last: the OS smoke takes a written state.json as the sign
 		// that the hotkeys work (e2e/driver/os.ts).
 		savedJson.forEach(persist);
+		// Edits by hand can bring back ids from before.
+		if (!isLaunch) root.bookmarks.moveSavedIds();
 	};
 
 	/**
@@ -208,16 +205,6 @@ export const createUIStore = (root: IRootStore) => {
 			(link) => link.id === original?.id && comparer.structural(link, original),
 		);
 	};
-
-	/** The items' global shortcuts, without those of disabled items. */
-	const registerHotkeys = () =>
-		solNative.updateHotkeys(
-			Object.fromEntries(
-				Object.entries(toJS(store.shortcuts)).filter(
-					([id]) => !store.isItemDisabled(id),
-				),
-			),
-		);
 
 	/** Loads edits by hand, before anything here changes. */
 	const loadIfChanged = () => {
@@ -280,16 +267,11 @@ export const createUIStore = (root: IRootStore) => {
 		hasFullDiskAccess: false,
 		// What macOS last said; null: not asked yet
 		launchAtLoginStatus: null as LaunchAtLoginStatus | null,
-		bookmarks: [] as Item[],
 		targetHeight: 64,
 		isDarkMode: Appearance.getColorScheme() === "dark",
 		historyPointer: 0,
 		recalledQuery: null as string | null, // Fork: what Up last put in the search
 		isVisible: false,
-		showKeyboardRecorder: false,
-		keyboardRecorderSelectedItem: null as string | null,
-		shortcutSearchMode: false,
-		shortcutSearchFilter: null as string | null,
 		confirmDialogShown: false,
 		confirmCallback: null as (() => any) | null,
 		confirmTitle: null as string | null,
@@ -301,15 +283,19 @@ export const createUIStore = (root: IRootStore) => {
 		//   \_____\___/|_| |_| |_| .__/ \__,_|\__\___|\__,_|
 		//                        | |
 		//                        |_|
-		// Fork: everything the main list searches, prepared again only when an item changes.
-		get searchEntries(): SearchEntry<Item>[] {
-			return prepareItems([
+		/** Everything the user can find and run, disabled items included. */
+		get allItems(): Item[] {
+			return [
 				...store.apps,
 				...baseItems,
 				...store.customItems,
 				...root.scripts.scripts,
-				...(store.showInAppBrowserBookMarks ? store.bookmarks : []),
-			]);
+				...(store.showInAppBrowserBookMarks ? root.bookmarks.bookmarks : []),
+			];
+		},
+		// Fork: what the main list searches, prepared again only when an item changes.
+		get searchEntries(): SearchEntry<Item>[] {
+			return prepareItems(store.allItems);
 		},
 		// Fork: the main search holds a `:shortcode`, so it lists only emoji
 		get isEmojiMode(): boolean {
@@ -468,7 +454,7 @@ export const createUIStore = (root: IRootStore) => {
 		deleteCustomItem: (itemId: string) => {
 			if (editedLink()?.id === itemId) store.quickLinkForm = null;
 			store.customItems = store.customItems.filter((i) => i.id !== itemId);
-			store.removeShortcut(itemId);
+			root.shortcuts.removeShortcut(itemId);
 		},
 		/** Opens the form for a new quick link or, given one, to edit it. */
 		openQuickLinkForm: (item?: Item) => {
@@ -523,14 +509,14 @@ export const createUIStore = (root: IRootStore) => {
 		disableItem: (itemId: string) => {
 			if (!store.disabledItemIds.includes(itemId)) {
 				store.disabledItemIds.push(itemId);
-				store.removeShortcut(itemId);
+				root.shortcuts.removeShortcut(itemId);
 			}
 		},
 		enableItem: (itemId: string) => {
 			store.disabledItemIds = store.disabledItemIds.filter(
 				(id) => id !== itemId,
 			);
-			registerHotkeys();
+			registerHotkeys(store);
 		},
 		isItemDisabled: (itemId: string) => {
 			return store.disabledItemIds.includes(itemId);
@@ -650,56 +636,46 @@ export const createUIStore = (root: IRootStore) => {
 				isRunning: boolean;
 			}>,
 		) => {
-			// First update the app list
-			const appsRecord: Record<string, Item> = {};
+			const found = new Map<string, Item>();
 
 			for (const { name, localizedName, url, isRunning } of apps) {
 				if (name === "sol") {
 					continue;
 				}
 
-				const alias = getInitials(name);
-				// const plistPath = decodeURIComponent(
-				//   url.replace('file://', '') + 'Contents/Info.plist',
-				// )
-
-				// if (solNative.exists(plistPath)) {
-				//   try {
-				//     let plistContent = solNative.readFile(plistPath)
-				//     if (plistContent != null) {
-				//       const properties = plist.parse(plistContent)
-				//       alias = properties.CFBundleIdentifier ?? '' + getInitials(name)
-				//     } else {
-				//       alias = getInitials(name)
-				//     }
-				//   } catch (e) {
-				//     // intentionally left blank
-				//   }
-				// }
-
-				appsRecord[url] = {
+				found.set(url, {
 					id: url,
 					type: ItemType.APPLICATION as ItemType.APPLICATION,
 					url: decodeURI(url.replace("file://", "")),
 					name: name,
 					localizedName: localizedName,
 					isRunning,
-					alias,
-				};
+					alias: getInitials(name),
+				});
 			}
 
+			// Another list means preparing the search and writing state.json again: only if it differs.
+			const known = new Map(store.apps.map((app) => [app.id, app]));
+			const isSame =
+				found.size === store.apps.length &&
+				[...found.values()].every((app) => {
+					const before = known.get(app.id);
+					return (
+						before?.name === app.name &&
+						before.localizedName === app.localizedName &&
+						before.url === app.url &&
+						before.alias === app.alias &&
+						before.type === app.type
+					);
+				});
 			runInAction(() => {
-				store.apps = Object.values(appsRecord);
+				if (!isSame) store.apps = [...found.values()];
+				else {
+					for (const app of store.apps) {
+						app.isRunning = found.get(app.id)?.isRunning;
+					}
+				}
 			});
-
-			// As a courtesy, we also remove keyboard shortcuts for applications that are no longer found
-			// const shorcutsKeys = Object.keys(root.ui.shortcuts)
-			// const ids = store.items.map(i => i.id)
-			// for (const shortcutKey of shorcutsKeys) {
-			//   if (!ids.includes(shortcutKey)) {
-			//     delete root.ui.shortcuts[shortcutKey]
-			//   }
-			// }
 		},
 		getApps: () => {
 			solNative.getApplications().then((apps) => {
@@ -721,10 +697,7 @@ export const createUIStore = (root: IRootStore) => {
 						store.showSettings();
 						return;
 				}
-				return;
 			}
-
-			// store.getApps()
 		},
 		// Fork: what macOS allows now, whether it was granted before or not.
 		readPermissions: async () => {
@@ -741,6 +714,7 @@ export const createUIStore = (root: IRootStore) => {
 		onHide: () => {
 			store.isVisible = false;
 			store.closeConfirm(); // Enter must not answer a question nobody sees
+			root.shortcuts.closeKeyboardRecorder(); // nor a shortcut be recorded
 			store.focusedWidget = store.quickLinkForm
 				? Widget.CREATE_ITEM
 				: Widget.SEARCH;
@@ -769,8 +743,6 @@ export const createUIStore = (root: IRootStore) => {
 		cleanUp: () => {
 			onShowListener?.remove();
 			onHideListener?.remove();
-			onHotkeyListener?.remove();
-			onAppsChangedListener?.remove();
 			appareanceListener?.remove();
 			if (restartTimer !== undefined) clearTimeout(restartTimer);
 			for (const dispose of saveDisposers) dispose();
@@ -794,144 +766,12 @@ export const createUIStore = (root: IRootStore) => {
 			store.launchAtLoginStatus = status;
 		},
 		getFullDiskAccessStatus: async () => {
-			const hadAccess = store.hasFullDiskAccess;
 			const hasAccess = await solNative.hasFullDiskAccess();
 			runInAction(() => {
 				store.hasFullDiskAccess = hasAccess;
 			});
-			// Fork: asked on every show, but with access the bookmarks are read once, as before
-			if (!hadAccess || !hasAccess) store.getBookmarks();
-			else store.getBookmarkIcons(); // Fork: only those that couldn't be read before
+			root.bookmarks.getBookmarks();
 		},
-		getBookmarks: async () => {
-			// Fetch all bookmarks and deduplicate by id
-			const allBookmarks: Item[] = [];
-
-			const safariBookmarks = await store.getSafariBookmarks();
-
-			// Fork: under the home directory from native (see `home`).
-			const sources = [
-				{ id: "brave", favicon: Assets.Brave, path: `${home}/Library/Application Support/BraveSoftware/Brave-Browser/Default/Bookmarks` },
-				{ id: "chrome", favicon: Assets.Chrome, path: `${home}/Library/Application Support/Google/Chrome/Default/Bookmarks` },
-				{ id: "vivaldi", favicon: Assets.Vivaldi, path: `${home}/Library/Application Support/Vivaldi/Default/Bookmarks` },
-				{ id: "edge", favicon: Assets.Edge, path: `${home}/Library/Application Support/Microsoft Edge/Default/Bookmarks` },
-			];
-
-			const chromiumResults = await Promise.all(
-				sources.map((s) => store.getChromiumBookmarks(s)),
-			);
-
-
-			// Use a Set to keep track of unique ids
-			const seenIds = new Set<string>();
-
-			for (const bookmark of [
-				...safariBookmarks,
-				...chromiumResults.flat(),
-			]) {
-				if (!seenIds.has(bookmark.id)) {
-					allBookmarks.push(bookmark);
-					seenIds.add(bookmark.id);
-				}
-			}
-
-			runInAction(() => {
-				keepIcons(allBookmarks, store.bookmarks); // Fork
-				store.bookmarks = allBookmarks;
-			});
-			store.getBookmarkIcons(); // Fork
-		},
-		// Fork: what each browser has on disk, once per bookmark. Rows show a generic icon meanwhile.
-		getBookmarkIcons: async () => {
-			const missing = store.bookmarks.filter((b) => canReadIcon(b, now()));
-			for (const folder of new Set(missing.map((b) => b.iconFolder))) {
-				if (!folder) continue;
-				const bookmarks = missing.filter((b) => b.iconFolder === folder);
-				const { icons, complete } = await solNative.getBookmarkIcons(
-					folder,
-					bookmarks.map((b) => b.url ?? ""),
-				);
-				runInAction(() => {
-					for (const bookmark of bookmarks) {
-						const icon = icons[bookmark.url ?? ""];
-						if (icon || complete) bookmark.favicon = icon ?? null;
-						else bookmark.iconFailedAt = now();
-					}
-				});
-			}
-		},
-		getSafariBookmarks: async (): Promise<Item[]> => {
-			if (!store.hasFullDiskAccess) {
-				return [];
-			}
-			const safariBookmarksRaw = await solNative.getSafariBookmarks();
-
-			return safariBookmarksRaw.map((bookmark: any, idx: number): Item => {
-				return {
-					id: `${bookmark.title}_safari_${idx}`,
-					name: bookmark.title,
-					type: ItemType.BOOKMARK,
-					bookmarkFolder: null,
-					faviconFallback: Assets.Safari,
-					iconFolder: `${home}/Library/Safari`, // Fork
-					url: bookmark.url,
-					callback: () => {
-						Linking.openURL(bookmark.url);
-					},
-				};
-			});
-		},
-		getChromiumBookmarks: async (source: {
-			id: string;
-			favicon: any;
-			path: string;
-		}): Promise<Item[]> => {
-			try {
-				const path = source.path;
-				const exists = solNative.exists(path);
-				if (!exists) {
-					return [];
-				}
-
-				const bookmarksString = solNative.readFile(path);
-				if (!bookmarksString) {
-					return [];
-				}
-
-				const OGbookmarks = JSON.parse(bookmarksString);
-
-				const bookmarks: {
-					title: string;
-					url: string;
-					bookmarkFolder: null | string;
-				}[] = [];
-
-				for (const root of Object.values<{ children?: BookmarkNode[] } | undefined>(
-					OGbookmarks.roots ?? {},
-				)) {
-					if (root?.children) {
-						traverse(bookmarks, root.children, null);
-					}
-				}
-
-				return bookmarks.map((bookmark, idx): Item => ({
-					id: `${bookmark.title}_${source.id}_${idx}`,
-					name: bookmark.title,
-					bookmarkFolder: bookmark.bookmarkFolder,
-					type: ItemType.BOOKMARK,
-					faviconFallback: source.favicon,
-					iconFolder: path.replace(/\/Bookmarks$/, ""), // Fork: the profile
-					url: bookmark.url,
-					callback: () => {
-						Linking.openURL(bookmark.url);
-					},
-				}));
-			} catch (e) {
-				console.error(`Could not read ${source.id} bookmarks: ${e}`);
-				return [];
-			}
-		},
-
 		setTargetHeight: (height: number) => {
 			store.targetHeight = height;
 		},
@@ -983,88 +823,6 @@ export const createUIStore = (root: IRootStore) => {
 			store.customSearchUrl = url;
 		},
 
-		onHotKey: async ({ id }: { id: string }) => {
-			loadIfChanged();
-			const item = [
-				...store.apps,
-				...baseItems,
-				...store.customItems,
-				...root.scripts.scripts,
-				...(store.showInAppBrowserBookMarks ? store.bookmarks : []),
-			].find((i) => i.id === id);
-
-			if (item == null || store.isItemDisabled(id)) {
-				return;
-			}
-
-			store.recordItemSelection(item); // Fork: counts as an opening
-
-			// TODO logic repeated from keystroke.store.ts. At some point de-duplicate
-			if (item.type === ItemType.CUSTOM) {
-				if (!item.text) {
-					return;
-				}
-
-				if (item.isApplescript) {
-					solNative.executeAppleScript(item.text);
-				} else {
-					try {
-						const canOpenURL = await Linking.canOpenURL(item.text);
-						if (canOpenURL) {
-							await Linking.openURL(item.text);
-						} else {
-							solNative.showToast(`Could not open URL: ${item.text}`, "error");
-						}
-					} catch (_e) {
-						solNative.showToast(`Could not open URL: ${item.text}`, "error");
-					}
-				}
-			}
-
-			if (item.callback) {
-				item.callback();
-			} else if (item.url) {
-				solNative.openFile(item.url);
-			}
-
-			// Also for an item that asks to be confirmed first.
-			if (
-				itemsThatShouldShowWindow.includes(item.id) ||
-				store.confirmDialogShown
-			) {
-				setTimeout(solNative.showWindow, 0);
-			}
-		},
-
-		setShortcut(id: string, shortcut: string) {
-			const normalizedShortcut = normalizeShortcut(shortcut);
-
-			// Check for duplicate shortcut
-			if (normalizedShortcut !== "") {
-				const isDuplicate = Object.entries(store.shortcuts).some(
-					([key, value]) => value === normalizedShortcut && key !== id,
-				);
-				if (isDuplicate) {
-					solNative.showToast("Shortcut already exists", "error", 4);
-					return;
-				}
-			}
-
-			store.shortcuts[id] = normalizedShortcut;
-			registerHotkeys();
-		},
-
-		removeShortcut(id: string) {
-			if (store.shortcuts[id] === undefined) return;
-			delete store.shortcuts[id];
-			registerHotkeys();
-		},
-
-		restoreDefaultShorcuts() {
-			store.shortcuts = defaultShortcuts;
-			registerHotkeys();
-		},
-
 		setWindowHeight(e: LayoutChangeEvent) {
 			solNative.setWindowHeight(e.nativeEvent.layout.height);
 		},
@@ -1075,63 +833,6 @@ export const createUIStore = (root: IRootStore) => {
 
 		setHasDismissedGettingStarted: (v: boolean) => {
 			store.hasDismissedGettingStarted = v;
-		},
-		applicationsChanged: () => {
-			store.getApps();
-		},
-		closeKeyboardRecorder: () => {
-			clearTimeout(recorderTimer);
-			store.showKeyboardRecorder = false;
-			store.keyboardRecorderSelectedItem = null;
-			store.shortcutSearchMode = false;
-		},
-		setShowKeyboardRecorderForItem: (show: boolean, itemId: string) => {
-			clearTimeout(recorderTimer); // it was for the item before
-			store.showKeyboardRecorder = show;
-			store.keyboardRecorderSelectedItem = itemId;
-			store.shortcutSearchMode = false;
-		},
-		startShortcutSearch: () => {
-			clearTimeout(recorderTimer);
-			store.showKeyboardRecorder = true;
-			store.shortcutSearchMode = true;
-			store.keyboardRecorderSelectedItem = null;
-		},
-		setShortcutSearchFilter: (shortcut: string | null) => {
-			store.shortcutSearchFilter = shortcut;
-		},
-		clearShortcutSearch: () => {
-			store.shortcutSearchFilter = null;
-			store.shortcutSearchMode = false;
-		},
-		setShortcutFromUI: (shortcut: string[]) => {
-			const normalizedShortcut = normalizeShortcut(shortcut.join("+"));
-			clearTimeout(recorderTimer);
-
-			// Check if we're in shortcut search mode
-			if (store.shortcutSearchMode) {
-				store.shortcutSearchFilter = normalizedShortcut;
-				recorderTimer = setTimeout(() => {
-					runInAction(() => {
-						store.showKeyboardRecorder = false;
-						store.shortcutSearchMode = false;
-					});
-				}, 500);
-				return;
-			}
-
-			recorderTimer = setTimeout(() => {
-				runInAction(() => {
-					store.showKeyboardRecorder = false;
-				});
-			}, 2000);
-
-			const itemId = store.keyboardRecorderSelectedItem;
-			store.keyboardRecorderSelectedItem = null;
-			if (!itemId) {
-				return;
-			}
-			store.setShortcut(itemId, normalizedShortcut);
 		},
 		confirm: async (title: string, callback: () => unknown) => {
 			store.confirmDialogShown = true;
@@ -1148,6 +849,7 @@ export const createUIStore = (root: IRootStore) => {
 			store.closeConfirm();
 			await callback?.();
 		},
+		loadIfChanged,
 		reloadJsonConfig,
 		hydrate, // Fork: the e2e reset re-reads config.json and state.json (src/testing/)
 	});
@@ -1159,11 +861,6 @@ export const createUIStore = (root: IRootStore) => {
 	appareanceListener = Appearance.addChangeListener(store.onColorSchemeChange);
 	onShowListener = solNative.addListener("onShow", store.onShow);
 	onHideListener = solNative.addListener("onHide", store.onPanelHide);
-	onHotkeyListener = solNative.addListener("hotkey", store.onHotKey);
-	// onAppsChangedListener = solNative.addListener(
-	// 	"applicationsChanged",
-	// 	store.applicationsChanged,
-	// );
 
 	return store;
 };

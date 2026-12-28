@@ -21,6 +21,13 @@ export const applications = [];
 /** Sol as a login item: the status macOS gives, and its `answer` to a switch if that isn't a yes. */
 export const loginItem = { status: "notRegistered", answer: null };
 
+/**
+ * The browsers: Safari's bookmarks (null: can't be read) and Full Disk Access. The others' files are
+ * in `files`; `reads` has the browser files read, in order.
+ */
+export const browsers = { safari: [], hasAccess: false, reads: [] };
+export const SAFARI_FILE = "/home/Library/Safari/Bookmarks.plist";
+
 let errors = null;
 /** What was logged with console.error since the last call: a test that expects some takes it. */
 export const takeErrors = () => errors.splice(0);
@@ -83,15 +90,32 @@ const nativeModule = {
 	setShowWindowOn: record("setShowWindowOn"),
 	updateHotkeys: record("updateHotkeys"),
 	getAccessibilityStatus: async () => true,
-	hasFullDiskAccess: async () => false,
-	getSafariBookmarks: async () => [],
+	hasFullDiskAccess: async () => browsers.hasAccess,
+	getSafariBookmarks: async () => {
+		browsers.reads.push(SAFARI_FILE);
+		return browsers.safari;
+	},
+	// Goes by the text, as if a file is only written to change it
+	getFileStamps: async (paths) =>
+		paths.map((path) => {
+			if (path === SAFARI_FILE) return JSON.stringify(browsers.safari);
+			return files.has(path) ? `stamp of ${files.get(path)}` : null;
+		}),
+	getBookmarkIcons: async (folder, pages) => {
+		calls.push(["getBookmarkIcons", folder, pages]);
+		const icons = pages.map((page) => [page, `icon of ${page}`]);
+		return { icons: Object.fromEntries(icons), complete: true };
+	},
 };
 
 Object.assign(globalThis, {
 	__DEV__: false,
 	__SolProxy: {
 		exists: (path) => files.has(path) || path === "/config",
-		readFile: (path) => files.get(path) ?? null,
+		readFile: (path) => {
+			if (path.startsWith("/home/")) browsers.reads.push(path);
+			return files.get(path) ?? null;
+		},
 		writeFile: (path, contents) => {
 			if (locked.has(path)) return false;
 			files.set(path, contents);
@@ -140,7 +164,11 @@ mock.module("react-native", () => ({
 		addChangeListener: () => ({ remove: () => {} }),
 	},
 	Clipboard: { setString: record("setClipboard"), getString: async () => "" },
-	Linking: { openURL: async () => {}, canOpenURL: async () => true },
+	Linking: {
+		openURL: async (url) => record("openURL")(url),
+		canOpenURL: async (url) =>
+			record("canOpenURL", !url.startsWith("bad:"))(url),
+	},
 	Platform: { Version: "26.0" },
 	Image: "Image",
 	Text: "Text",
@@ -165,15 +193,20 @@ export async function startSol() {
 	const { createKeystrokeStore } = await import("./keystroke.store");
 	const { createScriptsStore } = await import("./scripts.store");
 	const { createEmojiStore } = await import("./emoji.store");
+	const { createBookmarksStore } = await import("./bookmarks.store");
+	const { createShortcutsStore } = await import("./shortcuts.store");
 	const root = {};
 	root.ui = createUIStore(root);
 	root.keystroke = createKeystrokeStore(root);
 	root.scripts = createScriptsStore(root);
 	root.emoji = createEmojiStore(root);
+	root.bookmarks = createBookmarksStore(root);
+	root.shortcuts = createShortcutsStore(root);
 	root.cleanUp = () => {
 		root.ui.cleanUp();
 		root.keystroke.cleanUp();
 		root.scripts.cleanUp();
+		root.shortcuts.cleanUp();
 	};
 	running = root;
 	await settle();

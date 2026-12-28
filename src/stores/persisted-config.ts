@@ -7,6 +7,7 @@ import {
 	emojiSkinToneOptions,
 } from "../lib/emojiSkinTones";
 import type { Item } from "../lib/item";
+import { withoutDeletedLinks } from "../lib/quickLink";
 import { withoutRemovedCommands } from "../lib/removedCommands";
 import type { SearchEngine } from "../lib/searchEngines";
 import { lastSearches } from "../lib/searchHistory";
@@ -313,9 +314,13 @@ function moveOldState(
  * after a copy of the file. What a file that isn't there or can't be read would hold comes from
  * `current`; without it, at launch, those are the defaults too. `isAsked`: tell the user about
  * every problem, also those already told. Not asked: Sol opened, which by itself writes nothing
- * but such a move.
+ * but such a move. `openLink`: the quick link that is open in the form, which may put it back.
  */
-export function loadSaved(current?: SavedUI, isAsked = true) {
+export function loadSaved(
+	current?: SavedUI,
+	isAsked = true,
+	openLink?: Item | null,
+) {
 	isLoaded = true;
 	waitsForChange = !isAsked;
 	if (isAsked) told.clear();
@@ -361,6 +366,13 @@ export function loadSaved(current?: SavedUI, isAsked = true) {
 		if (file === "state.json") loadedEmoji = values.emoji as SavedEmoji;
 
 		const lost = [...wrong, ...incomplete];
+		// Only with the whole list of links is one that isn't in it deleted.
+		if (Array.isArray(contents.customItems) && !lost.includes("customItems")) {
+			values.shortcuts = withoutDeletedLinks(
+				values.shortcuts as SavedUI["shortcuts"],
+				[...(values.customItems as Item[]), ...(openLink ? [openLink] : [])],
+			);
+		}
 		if (lost.length === 0) {
 			for (const problem of told) {
 				if (problem.startsWith(file)) told.delete(problem); // that's over

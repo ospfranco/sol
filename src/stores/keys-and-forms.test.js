@@ -260,34 +260,54 @@ describe("the shortcut recorder", () => {
 	afterEach(() => jest.useRealTimers());
 
 	test("closes two seconds after a shortcut", () => {
-		ui.setShowKeyboardRecorderForItem(true, "wiki");
-		ui.setShortcutFromUI(["command", "option", "2"]);
-		expect(ui.showKeyboardRecorder).toBe(true);
+		root.shortcuts.setShowKeyboardRecorderForItem(true, "wiki");
+		root.shortcuts.setShortcutFromUI(["command", "option", "2"]);
+		expect(root.shortcuts.showKeyboardRecorder).toBe(true);
 		jest.advanceTimersByTime(2000);
-		expect(ui.showKeyboardRecorder).toBe(false);
+		expect(root.shortcuts.showKeyboardRecorder).toBe(false);
 	});
 
 	test("one opened meanwhile for another item stays open", () => {
-		ui.setShowKeyboardRecorderForItem(true, "wiki");
-		ui.setShortcutFromUI(["command", "option", "2"]);
+		root.shortcuts.setShowKeyboardRecorderForItem(true, "wiki");
+		root.shortcuts.setShortcutFromUI(["command", "option", "2"]);
 		jest.advanceTimersByTime(1000);
-		ui.closeKeyboardRecorder();
-		ui.setShowKeyboardRecorderForItem(true, "script");
+		root.shortcuts.closeKeyboardRecorder();
+		root.shortcuts.setShowKeyboardRecorderForItem(true, "script");
 		jest.advanceTimersByTime(5000);
-		expect(ui.showKeyboardRecorder).toBe(true);
-		expect(ui.keyboardRecorderSelectedItem).toBe("script");
+		expect(root.shortcuts.showKeyboardRecorder).toBe(true);
+		expect(root.shortcuts.keyboardRecorderSelectedItem).toBe("script");
+	});
+
+	test("hiding Sol closes it, and one opened next stays open", () => {
+		root.shortcuts.setShowKeyboardRecorderForItem(true, "wiki");
+		root.shortcuts.setShortcutFromUI(["command", "option", "2"]);
+		jest.advanceTimersByTime(1000);
+		emit("onHide");
+		expect(root.shortcuts.showKeyboardRecorder).toBe(false);
+		emit("onShow", { target: "SETTINGS" });
+		root.shortcuts.setShowKeyboardRecorderForItem(true, "script");
+		jest.advanceTimersByTime(5000);
+		expect(root.shortcuts.showKeyboardRecorder).toBe(true);
+		expect(root.shortcuts.keyboardRecorderSelectedItem).toBe("script");
+
+		emit("onHide"); // also before a shortcut was recorded, and in the search by shortcut
+		expect(root.shortcuts.keyboardRecorderSelectedItem).toBeNull();
+		root.shortcuts.startShortcutSearch();
+		emit("onHide");
+		expect(root.shortcuts.showKeyboardRecorder).toBe(false);
+		expect(root.shortcuts.shortcutSearchMode).toBe(false);
 	});
 
 	test("one opened meanwhile to search by shortcut stays open, and the other way round", () => {
-		ui.setShowKeyboardRecorderForItem(true, "wiki");
-		ui.setShortcutFromUI(["command", "option", "2"]);
-		ui.startShortcutSearch();
+		root.shortcuts.setShowKeyboardRecorderForItem(true, "wiki");
+		root.shortcuts.setShortcutFromUI(["command", "option", "2"]);
+		root.shortcuts.startShortcutSearch();
 		jest.advanceTimersByTime(5000);
-		expect(ui.showKeyboardRecorder).toBe(true);
-		ui.setShortcutFromUI(["command", "option", "2"]);
-		ui.setShowKeyboardRecorderForItem(true, "wiki");
+		expect(root.shortcuts.showKeyboardRecorder).toBe(true);
+		root.shortcuts.setShortcutFromUI(["command", "option", "2"]);
+		root.shortcuts.setShowKeyboardRecorderForItem(true, "wiki");
 		jest.advanceTimersByTime(5000);
-		expect(ui.showKeyboardRecorder).toBe(true);
+		expect(root.shortcuts.showKeyboardRecorder).toBe(true);
 	});
 });
 
@@ -631,6 +651,33 @@ describe("the quick-link form", () => {
 		const saved = JSON.parse(files.get(CONFIG)).customItems;
 		reopen({ customItems: [...saved, byHand] });
 		expect(new Set(ui.customItems.map(({ id }) => id)).size).toBe(3);
+	});
+
+	test("goes on when the same link is opened again, also after an edit by hand of something else", async () => {
+		ui.openQuickLinkForm(ui.customItems[0]);
+		ui.fillQuickLinkForm({ name: "Handbook" });
+		ui.showSettings();
+		ui.openQuickLinkForm(ui.customItems[0]);
+		expect(fields()).toEqual(["Handbook", WIKI.text]);
+		await editFile([WIKI, { ...SCRIPT, alias: "hi" }]);
+		ui.openQuickLinkForm(ui.customItems[0]);
+		expect(fields()).toEqual(["Handbook", WIKI.text]);
+	});
+
+	test("starts empty for a new link while another one is being edited, and adds it", () => {
+		ui.openQuickLinkForm(ui.customItems[0]);
+		ui.fillQuickLinkForm({ name: "Handbook" });
+		ui.showSettings();
+		ui.openQuickLinkForm();
+		expect(fields()).toEqual(["", ""]);
+		const docs = { name: "Docs", text: "https://docs.example.com" };
+		ui.fillQuickLinkForm(docs);
+		ui.saveQuickLink();
+		expect(ui.customItems).toEqual([
+			WIKI,
+			SCRIPT,
+			expect.objectContaining(docs),
+		]);
 	});
 
 	test("is dropped with the link it edits", async () => {

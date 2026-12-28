@@ -1,0 +1,16 @@
+Sabotage: a bookmark's id is its place in the browser's list again, so a new one before it takes over
+its shortcut.
+
+diff --git a/src/lib/bookmarks.ts b/src/lib/bookmarks.ts
+index a76beae..11c67cf 100644
+--- a/src/lib/bookmarks.ts
++++ b/src/lib/bookmarks.ts
+@@ -42,7 +42,7 @@ export function parseChromiumBookmarks(text: string): Bookmark[] {
+ export function bookmarkIds(browser: Browser, bookmarks: Bookmark[]): string[] {
+ 	const ids = new Set<string>();
+ 	for (const { guid, url } of bookmarks) {
+-		const base = `${browser}:${guid || url}`;
++		const base = `${browser}:${ids.size}`;
+ 		let id = base;
+ 		for (let i = 2; ids.has(id); i++) id = `${base}#${i}`;
+ 		ids.add(id);

@@ -14,7 +14,7 @@ Paths are relative to the repo root. Line numbers are from the tree at the time 
 ```
 index.js -> src/app.tsx -> StoreProvider(root) -> containers/root.container.tsx -> widgets/*
                                |
-                     src/store.ts (root store: ui, keystroke, scripts, emoji)
+                     src/store.ts (root store: ui, keystroke, scripts, emoji, bookmarks, shortcuts)
                                |
           src/lib/SolNative.ts  (one JS facade over TWO native channels)
            |                                   |
@@ -33,7 +33,7 @@ index.js -> src/app.tsx -> StoreProvider(root) -> containers/root.container.tsx 
 
 1. **Classic module `SolNative`** (an `RCTEventEmitter`). Swift `macos/sol-macOS/lib/SolNative.swift`, ObjC export table `macos/sol-macOS/lib/SolNative.mm:29-113`. These methods are async (promise or fire-and-forget): AppleScript/bash execution, paste/insert to the frontmost app, toasts, hotkey registration, launch at login, and so on. Constants: `accentColor` and `OSVersion` (`SolNative.swift:20-27`).
 2. **JSI `global.__SolProxy`** installed by the synchronous `install()` (`SolNative.mm:12-27` -> `JSIBindings.mm:55-820`). These functions are synchronous or return promises created through `AsyncJS.h`: `setHeight`, `hide/showWindow`, fs (`ls`, `exists`, `readFile`, `writeFile`, `mkdir`, `keepCopy`), `getWifiPassword`, `getWifiInfo`, `getApplications`, `userName`. Registered at `JSIBindings.mm:783-817`. Types are in `src/globals.d.ts:50-110`.
-3. **Events native -> JS.** `SolEmitter` singleton (`macos/sol-macOS/lib/SolEmitter.swift`) dispatches through the RCTEventEmitter only while JS listeners exist (`hasListeners`, toggled in `SolNative.swift:30-36`). Supported events (`SolNative.swift:47-60`): `keyDown`, `keyUp`, `onShow`, `onHide`, `hotkey`, `scriptsChanged` (from `ScriptsWatcher.swift`), `applicationsChanged` (emitted, but the JS listener is commented out at `ui.store.tsx:1388-1391`).
+3. **Events native -> JS.** `SolEmitter` singleton (`macos/sol-macOS/lib/SolEmitter.swift`) dispatches through the RCTEventEmitter only while JS listeners exist (`hasListeners`, toggled in `SolNative.swift:30-36`). Supported events (`SolNative.swift:47-60`): `keyDown`, `keyUp`, `onShow`, `onHide`, `hotkey`, `scriptsChanged` (from `ScriptsWatcher.swift`).
 4. **`src/lib/SolNative.ts`** wraps both channels in one class (`solNative` singleton). Every native call has to be declared and assigned by hand here (`SolNative.ts:3-128` declarations, `130-238` assignments).
 
 ### 1.3 Keyboard handling (important to understand before changing UX)
@@ -49,18 +49,20 @@ All key logic lives in one large switch in `src/stores/keystroke.store.ts` (862 
 - **HotKeyManager** (`managers/HotKeyManager.swift`): uses the `HotKey` pod (Carbon `RegisterEventHotKey`).
   - Main toggle: starts as Cmd+Space (line 19) and is replaced by `SolNative.setGlobalShortcut` (`SolNative.swift:164-185`), which **only supports Cmd/Opt/Ctrl + Space**. JS defaults to `option` (`ui.store.tsx:298`).
   - Settings hotkey Cmd+, is global but paused while the panel is hidden (`PanelManager.swift:24,44`).
-  - User shortcuts: `updateHotkeys` (lines 183-236) parses strings like `control+option+left` into `HotKey`s and fires `hotkey {id}` on **key up** (line 229). JS `ui.onHotKey` (`ui.store.tsx:1185-1229`) resolves the id to an item and runs it.
+  - User shortcuts: `updateHotkeys` (lines 183-236) parses strings like `control+option+left` into `HotKey`s and fires `hotkey {id}` on **key up** (line 229). JS `shortcuts.onHotKey` (`shortcuts.store.ts`) resolves the id to an item and runs it (`runItem.ts`).
 - **Toasts / shell output.** `ToastManager` + `ToastView`/`ShellOutputView` are separate native floating windows. Bash scripts stream their output into a native panel (`ShellHelper.swift`).
 
 ### 1.5 Stores (`src/stores/*`)
 
 | Store | File | Owns |
 |---|---|---|
-| `ui` | `ui.store.tsx` (1394 lines) | Almost everything: `focusedWidget`, `query`, `selectedIndex`, apps, custom items, bookmarks, translation results, temporary results (calculator, units, timezones, IP), all settings, frequencies and selection timestamps (ranking), query history, keyboard recorder state, confirm dialog, persistence to config.json/state.json, appearance-change restart. |
+| `ui` | `ui.store.tsx` | `focusedWidget`, `query`, `selectedIndex`, apps, custom items, translation results, temporary results (calculator, units, timezones, IP), all settings, frequencies and selection timestamps (ranking), query history, confirm dialog, persistence to config.json/state.json, appearance-change restart. |
 | `keystroke` | `keystroke.store.ts` (862) | Global key dispatch (see 1.3), Enter actions per widget, modifier state. |
 | `emoji` | `emoji.store.tsx` (187) | Emoji catalog (`lib/emojis.ts`, 17.6k lines) + symbols, macOS-version filtering, skin tone, frequently used, 7-column grid. Search by Slack shortcode and keyword (`lib/emojiSearch.ts`, fork spec 5), and what Enter does with an emoji (paste, or copy with ⌘ or ⌥), for the picker and the main search. |
 | `scripts` | `scripts.store.tsx` (77) | Loads `~/.config/sol/scripts/*.sh|*.applescript` with `# name:` / `# icon:` metadata, again on every `scriptsChanged` event. |
-| helpers | `ui.store.helpers.ts` (557) | Pure functions: calculator normalization (EU decimals), unit and timezone parsing, match tiers, bookmark traversal. Good unit-test targets. |
+| `bookmarks` | `bookmarks.store.ts` (the fork) | The browsers' bookmarks and their icons, and what is saved under a bookmark's old id moving to its new one (`lib/bookmarks.ts`). |
+| `shortcuts` | `shortcuts.store.ts` (the fork) | Setting, recording and pressing the items' global shortcuts. The shortcuts themselves are saved with the settings, in `ui`. |
+| helpers | `ui.store.helpers.ts` (400) | Pure functions: calculator normalization (EU decimals), unit and timezone parsing. Good unit-test targets. |
 | static items | `items.tsx` (842), `systemPreferences.tsx` (292) | The built-in command list (`createBaseItems`) and the System Settings panes. |
 | persistence | `config.ts` (file I/O), `persisted-config.ts` (the table of saved values) | See section 4. |
 
@@ -73,14 +75,14 @@ There is no router. `ui.focusedWidget` (enum `Widget`, `lib/item.ts`) selects on
 1. `MainInput` (`components/MainInput.tsx`) -> `ui.setQuery` (`ui.store.tsx:738-808`):
    - resets the selection and the temporary result;
    - only in SEARCH: tries **timezone conversion** -> **unit conversion** -> **calculator** (`lib/calculator.ts` in the fork, `expr-eval` upstream) -> literal `ip` (`getWifiInfo`).
-2. The computed `ui.items` getter (`ui.store.tsx:524-588`) concatenates `apps + baseItems (incl. system prefs) + customItems + scripts + bookmarks`.
+2. The computed `ui.items` getter goes through `ui.allItems`: `apps + baseItems (incl. system prefs) + customItems + scripts + bookmarks`.
    - With an empty query it returns everything, most used first (frecency), then alphabetically.
    - Otherwise `rankItems` (`lib/searchRanking.ts`, fork spec 4) matches name, localizedName and alias and sorts: strong matches (exact, prefix, word start, initials) before loose ones (letters in order), then frecency, kind of match, name. The items' normalized text is prepared once per list (`ui.searchEntries`). It then prepends an "Open URL" pseudo item (when the query looks like a URL) and the temporary result row.
    - Fork spec 5: when the query is a `:shortcode` (`ui.isEmojiMode`: a colon and two or more characters), `ui.items` holds only emoji (`emoji.suggestions`), `setQuery` skips the conversions above, and without a match the list shows a "No emoji" row that does nothing.
 3. `ui.searchItems` filters out `disabledItemIds`. `SearchWidget` renders it with `LegendList`.
 4. Enter (`keystroke.store.ts:121-430`, SEARCH branch ~252-428): emoji mode (fork spec 5) -> paste, ⌘ copy, ⌥ copy the shortcode. Otherwise: empty query -> Settings → Access when needed access is missing (fork) / getting-started page / nothing. Shift+Enter -> translate. Cmd+Enter or no results -> web search (`lib/searchEngines.ts`); without results the list shows a row for it (`ui.webSearchItem`, fork spec 3). Temporary result -> copy. Otherwise record the selection, hide (unless `preventClose`), then `metaCallback` | `callback` | `openFile(url)` | custom item (AppleScript or URL).
 5. One source has a separate widget: **emoji** (`lib/emojiSearch.ts`, then its own MiniSearch for categories and typos; the main list has them too in emoji mode).
-6. **Apps.** JSI `getApplications` -> `ApplicationSearcher.getAllApplications` (`ApplicationSearcher.swift:264-338`) walks `/Applications`, `/System/Applications`, `~/Applications` (plus a few fixed CoreServices apps), resolves aliases and symlinks, and reads `kMDItemDisplayName` for the localized name. It is called at hydrate **and on every `onShow`** (`ui.store.tsx:878`). The last app list is cached in state.json (`apps` key) for instant search after login.
+6. **Apps.** JSI `getApplications` -> `ApplicationSearcher.getAllApplications` (`ApplicationSearcher.swift`) walks `/Applications`, `/System/Applications`, `~/Applications` (plus a few fixed CoreServices apps), resolves aliases and symlinks, and reads `kMDItemDisplayName` for the localized name. It is called at hydrate **and on every `onShow`** (`ui.store.tsx`), but in the fork it walks the folders again only when one of the folders, links or apps it went through isn't as it was (`Scan.isCurrent`: a `stat` of each, the places links lead to included), or when something couldn't be read. Which apps run is asked every time, and so is the display name of an app installed, renamed or updated in the last hour, since Spotlight has the translated or new name only once it has indexed the app. The last app list is cached in state.json (`apps` key) for instant search after login.
 
 ---
 
@@ -100,9 +102,9 @@ There is no router. `ui.focusedWidget` (enum `Widget`, `lib/item.ts`) selects on
 | Google Translate (2 or 3 languages, Shift+Enter) | `lib/translator.ts` (unofficial translate.google endpoint), `widgets/translation.widget.tsx`, `settings/translate.tsx`, `lib/languages.ts` |
 | Custom items, called "Quick Links" (URL or AppleScript, icon, color, alias; Cmd+E edit, Shift+Del delete) | `widgets/createItem.widget.tsx`, `ui.store.tsx:644-659`, `settings/items.tsx` |
 | User scripts (`~/.config/sol/scripts/*.sh|.applescript`, `# name:`/`# icon:`), live reload | `stores/scripts.store.tsx`, `settings/scripts.tsx`, `ShellHelper.swift` (zsh -l, output panel) |
-| Per-item global shortcuts + recorder + "search by shortcut" + defaults | `lib/shortcuts.tsx:53-69`, `ui.store.tsx:1231-1329`, `HotKeyManager.updateHotkeys`, `views/KeyboardShortcutRecorderView.swift`, `settings/items.tsx` |
+| Per-item global shortcuts + recorder + "search by shortcut" + defaults | `lib/shortcuts.tsx:53-69`, `stores/shortcuts.store.ts`, `HotKeyManager.updateHotkeys`, `views/KeyboardShortcutRecorderView.swift`, `settings/items.tsx` |
 | Disable items | `ui.store.tsx:663-679`, `settings/items.tsx` |
-| Browser bookmarks: Safari (needs Full Disk Access), Chrome, Brave, Vivaldi, Edge; the fork shows the icons these have on disk | `ui.store.tsx:991-1094`, `BookmarkHelper.swift`, `BrowserIcons.swift` |
+| Browser bookmarks: Safari (needs Full Disk Access), Chrome, Brave, Vivaldi, Edge; the fork shows the icons these have on disk | `stores/bookmarks.store.ts`, `lib/bookmarks.ts`, `BookmarkHelper.swift`, `BrowserIcons.swift` |
 | System Settings panes as items | `stores/systemPreferences.tsx` |
 | Emoji by `:shortcode` in the search bar (fork spec 5) | `lib/emojiSearch.ts`, `lib/slackShortcodes.ts` (generated by `scripts/slack-shortcodes.js`), `emoji.store.tsx` (`suggestions`, `run`), `ui.store.tsx` (`isEmojiMode`), `widgets/search.widget.tsx` |
 | Emoji picker (Emoji 17, macOS filtering, skin tone, favorites, symbols) | `stores/emoji.store.tsx`, `lib/emoji*.ts`, `lib/symbols.ts`, `widgets/emojis.widget.tsx` |
@@ -123,13 +125,13 @@ There is no router. `ui.focusedWidget` (enum `Widget`, `lib/item.ts`) selects on
 
 ### 3.1 New command in the main list (no native work)
 1. Add an object to the array in `createBaseItems` in `src/stores/items.tsx` (copy e.g. `paste_as_json`): `id` (stable, used for frequencies, shortcuts and disabling), `name`, optional `alias`, `icon`/`iconImage` (`src/assets.ts`), `type: ItemType.CONFIGURATION`, `callback`, optional `metaCallback` (Cmd+Enter), optional `preventClose`.
-2. If it should open a widget instead of hiding the panel when fired from a global shortcut, add its id to `itemsThatShouldShowWindow` (`ui.store.tsx`). One that asks to be confirmed (`ui.confirm`) shows Sol by itself.
+2. If it should open a widget instead of hiding the panel when fired from a global shortcut, add its id to `itemsThatShouldShowWindow` (`shortcuts.store.ts`). One that asks to be confirmed (`ui.confirm`) shows Sol by itself.
 3. Optionally give it a default shortcut in `defaultShortcuts` (`lib/shortcuts.tsx:53-69`).
 
 ### 3.2 New search source merged into the main list (e.g. Raycast-style "projects", SSH hosts, Notion pages)
 1. Add a new `ItemType` value (`lib/item.ts`), or reuse `CUSTOM`/`BOOKMARK` and their rendering.
-2. Own the data in a store. Either add a field to `ui` (like `bookmarks`) or create a new store (see 3.4) exposing `items: Item[]`.
-3. Add it to the concatenation in **both** `get searchEntries()` **and** `onHotKey` (`ui.store.tsx`), which duplicates that list.
+2. Own the data in a store. Create a new store (see 3.4; like `bookmarks`) exposing `items: Item[]`.
+3. Add it to `get allItems()` (`ui.store.tsx`), which the search and the global shortcuts both use.
 4. No index to update: `ui.searchEntries` is a MobX computed over the items, so a change to a source shows in the next search (since fork spec 4).
 5. Rendering per type: `widgets/search.widget.tsx` `ItemRow` (lines ~100-270) switches on `item.type` for icons and subtitles.
 6. Enter behavior: generic (`callback`/`url`) through `keystroke.store.ts` SEARCH branch. Type-specific handling goes in the same place.
@@ -185,6 +187,7 @@ Notes:
 - **Saving** (`save`): each file is written only when a value of its own changed, and then only the changed values are put into what is on disk at that moment. A value that also changed on disk meanwhile is replaced by Sol's after a copy of the file, with a toast; without a copy it isn't replaced. Defaults never replace what is in a file that was missing or unreadable at launch. A file that is a symbolic link stays one (`FS.writeFile`).
 - **A file that can't be read** (broken JSON, not UTF-8, no access) is copied, and a toast says so. `config.json` is then left alone until it is repaired; `state.json` starts anew once there is a copy. A value of the wrong type gets its default and a wrong entry in a list or map is left out, also after a copy; without a copy they stay in the file.
 - **Copies** (`FS.keepCopy`) are `config.backup-<time>.json` and `state.backup-<time>.json` next to the file, for the user only. The same text is copied once, and the newest five per file stay.
+- A shortcut of a quick link that is gone from `customItems` is dropped when `config.json` loads (`withoutDeletedLinks`), only for ids Sol makes for quick links and only if the whole list could be read. A link that is open in the form counts as there: saving the form can put it back.
 - `config.json` is the "dotfile-friendly" part and could be synced or committed. `state.json` is machine-local.
 
 ---
@@ -229,10 +232,10 @@ Notes:
   - Best candidates for new tests: `ui.store.helpers.ts` (pure), `lib/shortcuts.tsx` normalization, `persisted-config.ts` (with a mocked `solNative`).
 - **TypeScript:** extends `@react-native/typescript-config` (`strict: true`). `paths: {"*": ["./src/*"]}` plus babel `module-resolver` give bare imports (`import {useStore} from 'store'`). Liberal use of `any` (biome `noExplicitAny` is off).
 - **Lint/format:** `biome.json` (only 2 rule tweaks) **and** `.prettierrc` (no semicolons, single quotes) coexist. Files are mixed: older ones in prettier style (`root.container.tsx`, `shortcuts.tsx`, `translator.ts`), newer ones in biome style (tabs, double quotes). `biome lint src`: 27 errors, 55 warnings (mostly unused imports, `useImportType`, `noTsIgnore`). `biome format src`: 41 files not formatted. Pick one formatter (biome) and do a single formatting commit, ideally upstream-compatible to keep merges cheap.
-- **Large files / hotspots:** `lib/emojis.ts` 17,665 (data), `ui.store.tsx` 1,394 (god store), `keystroke.store.ts` 862 (big switch with a lot of commented-out code), `items.tsx` 842, `JSIBindings.mm` 822.
-- **TODO/FIXME:** only 1. `ui.store.tsx:1198` (onHotKey duplicates keystroke Enter logic). The real debt is undocumented (section 8).
-- **Dead code:** `Widget.GOOGLE_MAP` branches and the commented-out `applicationsChanged` listener.
-- **Duplication:** item-list assembly (`ui.store.tsx:525-531` vs `1186-1192`), Enter execution (`keystroke.store.ts` vs `ui.onHotKey`).
+- **Large files / hotspots:** `lib/emojis.ts` 17,665 (data), `ui.store.tsx` 1,394 (god store; smaller since the fork took bookmarks and shortcuts out), `keystroke.store.ts` 862 (big switch with a lot of commented-out code), `items.tsx` 842, `JSIBindings.mm` 822.
+- **TODO/FIXME:** none (upstream has one, on Enter and `onHotKey` running items each in their own way: `stores/runItem.ts` in the fork).
+- **Dead code:** `Widget.GOOGLE_MAP` branches.
+- **Duplication:** item-list assembly and running an item were each there twice; fixed in the fork (`ui.allItems`, `runItem.ts`).
 
 ---
 
@@ -253,11 +256,11 @@ Notes:
 2. *File search: removed (spec 6).*
 3. *File search: removed (spec 6).*
 4. *File search: removed (spec 6).*
-5. **Full app rescan on every panel show.** `onShow` -> `getApps()` (`ui.store.tsx:878`) walks all app dirs and calls `MDItemCreateWithURL` per app (`ApplicationSearcher.swift:264-338`), then `updateApps` replaces the list, so its search text is prepared again (`ui.searchEntries`). The FSEvents watcher plus the `applicationsChanged` event already exist; the JS listener is commented out (`ui.store.tsx:1388-1391`).
-6. **MiniSearch staleness: fixed in the fork** (spec 4) for the main list, which no longer uses MiniSearch: it searches the store's own items, so what is reloaded or edited there is what runs. Still true: bookmark ids are `${title}_${browser}_${index}` (`getSafariBookmarks`, `getChromiumBookmarks`), so they are unstable, and a bookmark's usage is lost when its position changes.
-7. **Bookmarks refresh only while Full Disk Access is missing.** On show, `getFullDiskAccessStatus` (which calls `getBookmarks`) runs only `if (!store.hasFullDiskAccess)` (`ui.store.tsx:908-910`). After FDA is granted, bookmarks never refresh until restart. Only the `Default` Chromium profile is read (lines 997-1002); Arc and Firefox are not supported.
+5. **Full app rescan on every panel show: fixed in the fork.** The native side scans only after a change (section 1.7, point 6), and `updateApps` replaces `ui.apps`, which means preparing the search again and writing state.json, only if the list differs. Which apps run is set in the list as it is, and saved as `false`.
+6. **MiniSearch staleness: fixed in the fork** (spec 4) for the main list, which no longer uses MiniSearch: it searches the store's own items, so what is reloaded or edited there is what runs. Bookmark ids were `${title}_${browser}_${index}`, so another bookmark could take over a shortcut; in the fork they are `<browser>:<the browser's own id>` (the address if it has none; `lib/bookmarks.ts`). What is saved under an old id moves at the first read since launch that finds bookmarks in that browser. An old id that no bookmark has then stays in the files, and is looked for again at the next launch.
+7. **Bookmarks refresh only while Full Disk Access is missing: fixed in the fork.** Each time Sol opens it compares the stamps (inode, size and time) of the browsers' files with those of the last read, and reads only what changed. One that can't be read keeps the bookmarks it had and is tried again the next time. Only the `Default` Chromium profile is read; Arc and Firefox are not supported.
 8. *The flight lookup: removed (spec 6).*
-9. **Bookmark icons from Google: fixed in the fork.** Upstream asks `google.com/s2/favicons`, then the site itself (`components/Favicon.tsx`). The fork reads the icons the browsers have on disk (`BrowserIcons.swift`): Chromium's `Favicons` database next to `Bookmarks`, Safari's `~/Library/Safari/Favicon Cache/` (`favicons.db`, and files named after the MD5 of the icon's id). It reads a copy of the database, since a running browser may hold it locked. Icons are read once per bookmark while Sol runs (`ui.getBookmarkIcons`), so an icon the browser gets later shows after a restart. Files that couldn't be read are tried again after ten minutes. Quick links only ever show the icon chosen for them.
+9. **Bookmark icons from Google: fixed in the fork.** Upstream asks `google.com/s2/favicons`, then the site itself (`components/Favicon.tsx`). The fork reads the icons the browsers have on disk (`BrowserIcons.swift`): Chromium's `Favicons` database next to `Bookmarks`, Safari's `~/Library/Safari/Favicon Cache/` (`favicons.db`, and files named after the MD5 of the icon's id). It reads a copy of the database, since a running browser may hold it locked. Icons are read once per bookmark while Sol runs (`bookmarks.getBookmarkIcons`), so an icon the browser gets later shows after a restart. Files that couldn't be read are tried again after ten minutes. Quick links only ever show the icon chosen for them.
 10. **Down-arrow bounds used the wrong list: fixed in the fork.** Upstream uses `root.ui.items.length` instead of `searchItems.length` (`keystroke.store.ts:719`), so the selection can run past the end when items are disabled.
 11. **Ranking: fixed in the fork** (spec 4). One accidental selection could stick an item above better matches, and `hydrate` rounded small counts down to 0 when it rescaled counts above 100.
 
@@ -267,7 +270,7 @@ Notes:
 14. **Item hotkeys fire on key-up** (`HotKeyManager.swift:229`). The main toggle from `setGlobalShortcut` uses keyDown, but the initial one uses keyUp (line 32).
 15. *The hyper key: removed (spec 6).*
 16. **The local key monitor swallows Esc/arrows/Enter/Tab globally inside Sol** (`HotKeyManager.swift:84-86`). Any new text field (settings, create item) must cope with Enter and Tab never reaching it.
-17. Duplicate check in `setShortcut` compares normalized strings only (`ui.store.tsx:1231-1247`). It does not detect collisions with the main toggle or with system shortcuts.
+17. Duplicate check in `setShortcut` compares normalized strings only (`shortcuts.store.ts`). It does not detect collisions with the main toggle or with system shortcuts.
 
 ### Window / focus
 18. **Hide on resign key** (`Panel.swift:46-50`): an AppleScript permission prompt or a TCC dialog steals key status and hides Sol mid-flow.
@@ -284,7 +287,7 @@ Notes:
 25. `getWifiInfo` only looks at `en0` (`JSIBindings.mm`). *Its leak and possible crash: fixed in the fork.*
 26. *Killing processes: removed (spec 6).*
 27. *The calendar: removed (spec 6).*
-28. The app scan runs on **every** show (point 5) and adds latency to the first frame.
+28. *The app scan on every show: fixed in the fork (point 5).*
 29. Paths are hard-coded as `/Users/<name>` (section 4). *`NSAllowsArbitraryLoads`: removed in the fork, so requests need HTTPS.*
 30. *Private MediaRemote and Control Center scripting: removed (spec 6).*
 31. Running the fork next to an installed upstream Sol shares config and hotkeys (section 4), and the two builds fight over hotkeys. Change the bundle id **and** the config dir for the fork, or uninstall upstream.
@@ -294,6 +297,6 @@ Notes:
 ## 9. Suggested first moves for the fork (derived from the above)
 1. **Make builds independent of upstream:** your own bundle id (e.g. `com.weaselandfox.sol`), team id, add `test`/`lint` scripts. Keep these edits small so upstream merges stay easy.
 2. **Quick bug fixes with high value:** down-arrow bounds (8.10).
-3. **Performance:** event-driven app list instead of a rescan per show (8.5).
+3. *Performance: no app rescan per show (8.5), done in the fork.*
 4. *Privacy: local favicons (8.9), done in the fork.*
 5. **UX:** an arbitrary main hotkey via the existing recorder (8.12), item hotkeys on key-down (8.14), non-colliding defaults (8.13), configurable panel width.

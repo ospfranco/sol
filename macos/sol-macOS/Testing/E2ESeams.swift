@@ -226,6 +226,14 @@
       return try? JSONSerialization.jsonObject(with: data)
     }
 
+    /// `e2e/Applications/`: with it, apps are found by scanning, not in `e2e/apps.json`.
+    static var applicationsFolder: URL {
+      directory.appendingPathComponent("Applications", isDirectory: true)
+    }
+    static var hasApplicationFolders: Bool {
+      FileManager.default.fileExists(atPath: applicationsFolder.path)
+    }
+
     /// `e2e/apps.json`: `[{"name", "path", "localizedName"?, "isRunning"?}]`, in the shape
     /// `ApplicationSearcher.getAllApplications` returns. No file: no apps.
     static func applications() -> [[String: Any]] {

@@ -16,13 +16,6 @@ export type TemporaryResult =
 			footer?: string;
 	  };
 
-export type BookmarkNode = {
-	type: "folder" | "url";
-	name: string;
-	url?: string;
-	children?: BookmarkNode[];
-};
-
 const EXPRESSION_RESULT_DECIMALS = 12;
 
 const TIMEZONE_ABBREVIATION_OFFSETS: Record<string, number> = {
@@ -184,24 +177,6 @@ export function getInitials(name: string) {
 		.split(" ")
 		.map((s) => s.charAt(0))
 		.join("");
-}
-
-export function traverse(
-	bookmarks: Array<{
-		title: string;
-		url: string;
-		bookmarkFolder: null | string;
-	}>,
-	nodes: BookmarkNode[],
-	bookmarkFolder: null | string,
-) {
-	for (const node of nodes) {
-		if (node.type === "folder") {
-			traverse(bookmarks, node.children ?? [], node.name);
-		} else if (node.type === "url" && node.url) {
-			bookmarks.push({ title: node.name, url: node.url, bookmarkFolder });
-		}
-	}
 }
 
 export function parseTimezoneConversion(query: string): TemporaryResult | null {
