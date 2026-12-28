@@ -1,6 +1,12 @@
-import * as chrono from "chrono-node";
 import axios from "axios";
+import * as chrono from "chrono-node";
 import convert from "convert-units";
+import {
+	type CurrencyQuery,
+	type CurrencyRatesSnapshot,
+	convertCurrency,
+	isCurrencyRatesFresh,
+} from "lib/currency";
 import { DateTime } from "luxon";
 
 export type TemporaryResult =
@@ -157,6 +163,54 @@ function formatConvertedValue(value: number) {
 
 	const rounded = Math.round((value + Number.EPSILON) * 1_000_000) / 1_000_000;
 	return rounded.toString();
+}
+
+function formatCurrencyValue(value: number) {
+	if (!Number.isFinite(value)) {
+		return value.toString();
+	}
+
+	// Use two decimal places for amounts of 1 or more. Use six decimal places
+	// for smaller rates (for example, 1 IDR = 0.00006 USD).
+	const decimals = Math.abs(value) >= 1 || value === 0 ? 2 : 6;
+	const scale = 10 ** decimals;
+	const rounded = Math.round((value + Number.EPSILON) * scale) / scale;
+	return rounded.toString();
+}
+
+export function createCurrencyTemporaryResult(
+	query: CurrencyQuery,
+	snapshot: CurrencyRatesSnapshot,
+): TemporaryResult {
+	const rate = convertCurrency(1, query.from, query.to, snapshot.rates);
+	const converted = convertCurrency(
+		query.value,
+		query.from,
+		query.to,
+		snapshot.rates,
+	);
+
+	if (rate == null || converted == null) {
+		return createTextTemporaryResult(
+			"—",
+			`No ${query.from}/${query.to} exchange rate available`,
+		);
+	}
+
+	const stale = isCurrencyRatesFresh(snapshot) ? "" : " · stale";
+
+	return {
+		kind: "comparison",
+		left: {
+			label: query.from,
+			value: formatCurrencyValue(query.value),
+		},
+		right: {
+			label: query.to,
+			value: formatCurrencyValue(converted),
+		},
+		footer: `1 ${query.from} = ${formatCurrencyValue(rate)} ${query.to} · ${snapshot.source} · ${snapshot.date}${stale}`,
+	};
 }
 
 export function createTextTemporaryResult(

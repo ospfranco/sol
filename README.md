@@ -55,6 +55,7 @@ https://discord.gg/W9XmqCQCKP
 - Forward media keys to Spotify/Apple Music
 - Blacken Menu Bar
 - Quickly evaluate math operations
+- Currency conversion
 - Script Runner
 - Symbolic Link Support
 

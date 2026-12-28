@@ -30,9 +30,9 @@ function TemporaryResultView({
 }) {
 	if (result.kind === "comparison") {
 		return (
-			<View className="flex-1 px-4">
+			<View className="flex-1 px-4 items-center">
 				<View className="flex-row items-center justify-between gap-4">
-					<View className="flex-1">
+					<View className="flex-1 items-center">
 						<Text
 							className={clsx("text-xs uppercase darker-text", {
 								"text-white dark:text-neutral-100": isActive,
@@ -40,10 +40,10 @@ function TemporaryResultView({
 						>
 							{result.left.label}
 						</Text>
-						<Text className="text-2xl font-semibold">{result.left.value}</Text>
+						<Text className="text-4xl font-semibold">{result.left.value}</Text>
 					</View>
-					<Text className="text-lg darker-text">→</Text>
-					<View className="flex-1 items-end">
+					<Text className="text-xl darker-text">→</Text>
+					<View className="flex-1 items-center">
 						<Text
 							className={clsx("text-xs uppercase darker-text", {
 								"text-white dark:text-neutral-100": isActive,
@@ -51,11 +51,13 @@ function TemporaryResultView({
 						>
 							{result.right.label}
 						</Text>
-						<Text className="text-2xl font-semibold">{result.right.value}</Text>
+						<Text className="text-4xl font-semibold">{result.right.value}</Text>
 					</View>
 				</View>
 				{!!result.footer && (
-					<Text className="mt-2 text-xs darker-text">{result.footer}</Text>
+					<Text className="mt-2 text-xs darker-text text-center">
+						{result.footer}
+					</Text>
 				)}
 			</View>
 		);

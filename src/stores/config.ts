@@ -35,6 +35,8 @@ export const RUNTIME_CONFIG_KEYS = [
 	"onboardingStep",
 	// Cached application list so search works before the first scan finishes
 	"apps",
+	// Last fetched exchange rates, used for offline currency conversion
+	"currencyRates",
 ] as const;
 
 export const UI_PERSISTED_KEYS = [

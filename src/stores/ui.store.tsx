@@ -2,6 +2,13 @@ import * as Sentry from "@sentry/react-native";
 import { Assets } from "assets";
 import { Parser } from "expr-eval";
 import { CONSTANTS } from "lib/constants";
+import {
+	type CurrencyRatesSnapshot,
+	fetchCurrencyRates,
+	isCurrencyRatesFresh,
+	normalizeCurrencyRatesSnapshot,
+	parseCurrencyQuery,
+} from "lib/currency";
 import type { EmojiSkinTone } from "lib/emojiSkinTones";
 import { normalizeEmojiSkinTone } from "lib/emojiSkinTones";
 import { solNative } from "lib/SolNative";
@@ -37,10 +44,11 @@ import {
 	writePersistedUIState,
 } from "./persisted-config";
 import {
+	type BookmarkNode,
+	createCurrencyTemporaryResult,
 	createTextTemporaryResult,
 	fetchFlightInfoFromWeb,
 	formatExpressionResult,
-	type BookmarkNode,
 	getInitials,
 	getSearchMatchTier,
 	normalizeCalculatorQuery,
@@ -288,6 +296,9 @@ export const createUIStore = (root: IRootStore) => {
 							isRunning: false,
 						}));
 					}
+					store.currencyRates = normalizeCurrencyRatesSnapshot(
+						src.currencyRates,
+					);
 
 					// Config.json is authoritative for persisted UI state
 					store.firstTranslationLanguage = src.firstTranslationLanguage ?? "en";
@@ -457,6 +468,7 @@ export const createUIStore = (root: IRootStore) => {
 		translationResults: [] as string[],
 		frequencies: {} as Record<string, number>,
 		selectionTimestamps: {} as Record<string, number>,
+		currencyRates: null as CurrencyRatesSnapshot | null,
 		temporaryResult: null as TemporaryResult | null,
 		firstTranslationLanguage: "en" as string,
 		secondTranslationLanguage: "de" as string,
@@ -750,6 +762,58 @@ export const createUIStore = (root: IRootStore) => {
 				const timezoneResult = parseTimezoneConversion(store.query);
 				if (timezoneResult != null) {
 					store.temporaryResult = timezoneResult;
+					return;
+				}
+
+				const currencyQuery = parseCurrencyQuery(store.query);
+				if (currencyQuery != null) {
+					const cachedRates = store.currencyRates;
+					store.temporaryResult =
+						cachedRates != null
+							? createCurrencyTemporaryResult(currencyQuery, cachedRates)
+							: createTextTemporaryResult("…", "Fetching exchange rates");
+
+					if (!isCurrencyRatesFresh(cachedRates)) {
+						const querySnapshot = store.query;
+						void fetchCurrencyRates()
+							.then((result) => {
+								if (result == null) {
+									if (
+										cachedRates == null &&
+										store.focusedWidget === Widget.SEARCH &&
+										store.query === querySnapshot
+									) {
+										runInAction(() => {
+											store.temporaryResult = createTextTemporaryResult(
+												"—",
+												"Could not fetch exchange rates",
+											);
+										});
+									}
+									return;
+								}
+
+								runInAction(() => {
+									store.currencyRates = result;
+									if (
+										store.focusedWidget === Widget.SEARCH &&
+										store.query === querySnapshot
+									) {
+										store.temporaryResult = createCurrencyTemporaryResult(
+											currencyQuery,
+											result,
+										);
+									}
+								});
+							})
+							.catch((error) => {
+								console.log(
+									`Exchange rate request failed for ${currencyQuery.from}/${currencyQuery.to}`,
+									error,
+								);
+							});
+					}
+
 					return;
 				}
 
