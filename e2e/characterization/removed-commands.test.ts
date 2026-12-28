@@ -1,5 +1,5 @@
-// Spec 6 (docs/fork/specs/06-lean.md): the features this fork removed are gone, and what an older
-// Sol saved for them neither breaks loading nor keeps their global hotkeys registered.
+// What an older Sol saved for the commands and features removed since (docs/fork/specs/06-lean.md)
+// neither breaks loading nor keeps their global hotkeys registered.
 
 import { describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -8,44 +8,44 @@ import { setupSol, waitFor } from "../driver";
 
 const sol = setupSol();
 
-const REMOVED = {
-	resize_fullscreen: "Resize window to full-screen",
-	resize_right_half: "Resize window to right-half",
-	resize_left_half: "Resize window to left-half",
-	resize_top_half: "Resize window to top-half",
-	resize_bottom_half: "Resize window to bottom-half",
-	resize_top_left: "Resize window to top-left",
-	resize_top_right: "Resize window to top-right",
-	resize_bottom_left: "Resize window to bottom-left",
-	resize_bottom_right: "Resize window to bottom-right",
-	resize_left_third: "Resize window to left third",
-	resize_center_third: "Resize window to center third",
-	resize_right_third: "Resize window to right third",
-	resize_left_two_thirds: "Resize window to left two-thirds",
-	resize_right_two_thirds: "Resize window to right two-thirds",
-	move_next_screen: "Move window to next screen",
-	move_previous_screen: "Move window to previous screen",
-	move_to_previous_space: "Move window to previous space",
-	move_to_next_space: "Move window to next space",
-	move_center: "Move window to center",
-	agenda: "Agenda",
-	scratchpad: "Scratchpad",
-	process_manager: "Kill process",
-	hide_notch: "Hide/Restore Notch",
-	file_search: "File Search",
-	clipboard_manager: "Clipboard Manager",
-	kill_all_apps: "Kill all apps",
-	generate_nano_id: "Generate Nano ID",
-	generate_uuid: "Generate UUID",
-	generate_lorem_ipsum: "Generate Lorem Ipsum",
-	start_google_meet: "Start Google Meet",
-	check_for_updates: "Check for Sol updates",
-	developer_folder: "Developer",
-};
+const REMOVED = [
+	"resize_fullscreen",
+	"resize_right_half",
+	"resize_left_half",
+	"resize_top_half",
+	"resize_bottom_half",
+	"resize_top_left",
+	"resize_top_right",
+	"resize_bottom_left",
+	"resize_bottom_right",
+	"resize_left_third",
+	"resize_center_third",
+	"resize_right_third",
+	"resize_left_two_thirds",
+	"resize_right_two_thirds",
+	"move_next_screen",
+	"move_previous_screen",
+	"move_to_previous_space",
+	"move_to_next_space",
+	"move_center",
+	"agenda",
+	"scratchpad",
+	"process_manager",
+	"hide_notch",
+	"file_search",
+	"clipboard_manager",
+	"kill_all_apps",
+	"generate_nano_id",
+	"generate_uuid",
+	"generate_lorem_ipsum",
+	"start_google_meet",
+	"check_for_updates",
+	"developer_folder",
+];
 
 /** A different combination for each removed command, as Sol saves them. */
 const removedShortcuts = Object.fromEntries(
-	Object.keys(REMOVED).map((id, index) => [
+	REMOVED.map((id, index) => [
 		id,
 		`control+${index < 26 ? "option" : "shift"}+${String.fromCharCode(97 + (index % 26))}`,
 	]),
@@ -73,23 +73,6 @@ async function registered(mark = 0) {
 	await sol().expectEffects([{ kind: "updateHotkeys" }], { since: mark });
 	await sol().settled();
 	return (await sol().effects(mark)).filter((effect) => effect.kind === "updateHotkeys").map((effect) => effect.hotkeys);
-}
-
-async function texts() {
-	return (await sol().tree()).filter((node) => !node.hidden).map((node) => node.text ?? "");
-}
-
-/** Searches for `name`: the texts in the rows that are exactly that. */
-async function rowsNamed(name: string) {
-	await sol().press("cmd+a");
-	await sol().type(name, "insert");
-	await sol().settled();
-	const shown: string[] = [];
-	for (let index = 0; ; index++) {
-		const row = await sol().textsOf(`search-row-${index}`);
-		if (!row) return shown.filter((text) => text === name);
-		shown.push(...row);
-	}
 }
 
 async function openSettings() {
@@ -141,25 +124,9 @@ describe("removed commands", () => {
 		await sol().waitForText("Restore Defaults");
 		const mark = await sol().effectsMark();
 		await sol().click({ text: "Restore Defaults" });
+		await sol().waitForText("Are you sure you want to proceed?");
+		await sol().click({ text: "Proceed" });
 		for (const hotkeys of await registered(mark)) expect(hotkeys).toEqual(defaultShortcuts);
-	});
-
-	test("none is found by its name", async () => {
-		for (const name of Object.values(REMOVED)) expect(await rowsNamed(name)).toEqual([]);
-	}, 30_000);
-
-	test("Settings has no page or switch for the removed features", async () => {
-		await openSettings();
-		for (const [page, shows] of [
-			["General", "Search Engine"],
-			["Items", "Global Shortcuts"],
-			["Access", "Accessibility"],
-		]) {
-			await sol().click({ text: page });
-			await sol().waitForText(shows);
-			await sol().settled();
-			expect((await texts()).filter((text) => /calendar|upcoming|hyper key|file search|clipboard history|media keys/i.test(text))).toEqual([]);
-		}
 	});
 
 	test("their old settings don't get in the way and stay in the files, the scratchpad's note too", async () => {

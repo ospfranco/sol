@@ -1,7 +1,7 @@
 // Characterization (spec 0, step 3): app search and launch, keyboard navigation and the
 // web-search fallback, as Sol behaves today, bugs included (each marked "Today:" and listed
-// in docs/fork/e2e-step3.md). More on ranking: e2e/acceptance/spec-04.test.ts. The web-search
-// row a query without results shows: web-search-row.test.ts.
+// in docs/fork/e2e-step3.md). More on matching and ranking: src/lib/searchRanking.test.js. The
+// web-search row a query without results shows: web-search-row.test.ts.
 
 import { describe, expect, test } from "bun:test";
 import { setupSol } from "../driver";
@@ -79,6 +79,25 @@ describe("app search and launch", () => {
 		await sol().expectEffects([
 			{ kind: "openFile", path: /^\/Applications\/Notion Calendar\.app\/?$/ },
 		]);
+	});
+
+	test("an app much used lately comes first, by the usage saved in state.json", async () => {
+		const notion = "file:///Applications/Notion%20Calendar.app/";
+		const calendar = "file:///System/Applications/Calendar.app/";
+		await sol().reset({
+			...CALENDAR_APPS,
+			state: {
+				frequencies: { [notion]: 20, [calendar]: 1 },
+				selectionTimestamps: {
+					[notion]: Date.parse("2026-12-18T10:00:00Z"),
+					[calendar]: Date.parse("2026-10-20T10:00:00Z"),
+				},
+			},
+		});
+		await sol().type("cal");
+		await sol().expectRow(0, { text: "Notion Calendar" });
+		await sol().expectRow(1, { text: "Calendar" });
+		await sol().expectRow(2, { text: "Calculator" });
 	});
 
 	test("a much-used app that only has the letters in order ranks below a word start", async () => {

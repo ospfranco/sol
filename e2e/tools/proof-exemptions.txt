@@ -2,23 +2,13 @@
 # the base: they hold already and guard against a regression, so they can't go red. A proof still
 # needs at least one other test that does. Adding one is a deliberate change (this folder is
 # locked): a new test that passes without the change usually means the test misses it.
-# One entry per line: `file > full test name # reason`. The specs' tests below held when they were
-# written (docs/fork/e2e-step3.md, "Acceptance tests").
+# One entry per line: `file > full test name # reason`.
 
-e2e/acceptance/spec-01.test.ts > spec 1: calculator separators > 1.234,5 + 1 shows 1235,5 # both separators in one number were read already
-e2e/acceptance/spec-01.test.ts > spec 1: calculator separators > 1,5 * 2 shows 3 # a decimal comma was read already
-e2e/acceptance/spec-01.test.ts > spec 1: calculator separators > 1,5 + 1 shows 2,5 # a decimal comma was read already
-e2e/acceptance/spec-01.test.ts > spec 1: calculator separators > 1.5 + 1 shows 2.5 # a decimal point was read already
-e2e/acceptance/spec-01.test.ts > spec 1: calculator separators > 0,125 * 8 shows 1 # a leading 0 can't start a group of thousands
-e2e/acceptance/spec-01.test.ts > spec 1: calculator separators > max(1, 2) shows 2 # commas between arguments, which spec 1 must keep
-e2e/acceptance/spec-01.test.ts > spec 1: calculator separators > timezone conversion still works # what spec 1 must not break
 e2e/characterization/reopen.test.ts > reopening Sol while the app is busy > Escape from the emoji picker leaves none of its text # what keeping typed text must not break: old text stays gone
 e2e/characterization/reopen.test.ts > reopening Sol while the app is busy > after a hide by the hotkey, old text isn't kept in front of what is typed next # what keeping typed text must not break: old text stays gone
 e2e/characterization/reopen.test.ts > reopening Sol while the app is busy > without typing, the field is empty: Escape # what keeping typed text must not break
 e2e/characterization/reopen.test.ts > reopening Sol while the app is busy > without typing, the field is empty: the global hotkey or a click elsewhere # what keeping typed text must not break
 e2e/characterization/reopen.test.ts > reopening Sol while the app is busy > a calculator result's query is kept # what emptying the field must not break
-e2e/acceptance/spec-04.test.ts > spec 4: frecency and matching > nc (initials) puts Notion Calendar first # initials matched already
-e2e/acceptance/spec-04.test.ts > spec 4: frecency and matching > a never-opened exact match ranks above never-opened partial matches # exact matches came first already
 e2e/characterization/paste-as-json.test.ts > Paste as JSON > pastes the copied JSON formatted, and hides @smoke # spec 6 removed the clipboard history, whose tests covered pasting; it must not break pasting
 e2e/characterization/paste-as-json.test.ts > Paste as JSON > pastes text that isn't JSON as it is, and says so # spec 6 removed the clipboard history, whose tests covered pasting; it must not break pasting
 e2e/characterization/search.test.ts > keyboard navigation > Down and Up move the selection; Enter runs the selected row @smoke # spec 6 removed the feature it used as an example, not the behaviour
@@ -27,27 +17,15 @@ e2e/characterization/quit.test.ts > quit and restart > ⌘Q quits Sol from the s
 e2e/characterization/settings.test.ts > settings > settings and quick links survive a relaunch @relaunch # spec 6 removed the feature it used as an example, not the behaviour
 e2e/characterization/web-search-row.test.ts > web-search row > the web-search row is highlighted, and stays so after Down # spec 6 removed the feature it used as an example, not the behaviour
 e2e/characterization/removed-commands.test.ts > removed commands > their old settings don't get in the way and stay in the files, the scratchpad's note too # what removing the scratchpad must not do: erase its note
-e2e/protocol.test.ts > element identifiers > the search input, rows, temporary result and footer have stable ids # it counts as changed: spec 6 took a removed feature out of what the file's tests share
-e2e/protocol.test.ts > reset > leaves a query, a copied result and effects behind # it counts as changed: spec 6 took a removed feature out of what the file's tests share
 e2e/protocol.test.ts > reset > fails when test errors arrive after the previous test ended # spec 6 removed the feature it used as an example, not the behaviour
-e2e/protocol.test.ts > reset > starts the next test from the ready state # it counts as changed: spec 6 took a removed feature out of what the file's tests share
 e2e/protocol.test.ts > reset > applies the fixture's app list instead of /Applications # it counts as changed: spec 6 took a removed feature out of what the file's tests share
 e2e/protocol.test.ts > reset after a hidden panel > a reset after a hidden panel loads the fixture's settings, not the previous ones # it counts as changed: spec 6 took a removed feature out of what the file's tests share
-e2e/protocol.test.ts > click > clicks a button by its text and focuses a field by its id, without taking focus # it counts as changed: spec 6 took a removed feature out of what the file's tests share
 e2e/protocol.test.ts > click > fails for an element that isn't there # it counts as changed: spec 6 took a removed feature out of what the file's tests share
-e2e/protocol.test.ts > settled > returns once the typed query's result is in the tree # it counts as changed: spec 6 took a removed feature out of what the file's tests share
 e2e/protocol.test.ts > keys > ⌘A and ⌘C in the field copy its text; ⌘V pastes it back # it counts as changed: spec 6 took a removed feature out of what the file's tests share
 e2e/protocol.test.ts > recorded instead of performed > opening a URL # it counts as changed: spec 6 took a removed feature out of what the file's tests share
-e2e/protocol.test.ts > recorded instead of performed > a web search (⌘Enter) # it counts as changed: spec 6 took a removed feature out of what the file's tests share
-e2e/protocol.test.ts > recorded instead of performed > opening an app # it counts as changed: spec 6 took a removed feature out of what the file's tests share
-e2e/protocol.test.ts > recorded instead of performed > running a shell script # it counts as changed: spec 6 took a removed feature out of what the file's tests share
-e2e/protocol.test.ts > recorded instead of performed > running an AppleScript # it counts as changed: spec 6 took a removed feature out of what the file's tests share
-e2e/protocol.test.ts > recorded instead of performed > the IP address, without asking for location access # it counts as changed: spec 6 took a removed feature out of what the file's tests share
 e2e/protocol.test.ts > network > a request without a recording fails and is reported as a test error # spec 6 removed the feature it used as an example, not the behaviour
-e2e/protocol.test.ts > network > a recorded response is replayed # spec 6 removed the feature it used as an example, not the behaviour
 e2e/protocol.test.ts > clock > an invalid fixture time is a test error # it counts as changed: spec 6 took a removed feature out of what the file's tests share
 e2e/protocol.test.ts > clock > the fixture's time is the app's time, and the bridge can move it # it counts as changed: spec 6 took a removed feature out of what the file's tests share
-e2e/protocol.test.ts > screenshot > returns a PNG of the panel # it counts as changed: spec 6 took a removed feature out of what the file's tests share
 e2e/protocol.test.ts > coverage > lists the source files run since the last reset, and writes the native profile # it counts as changed: spec 6 took a removed feature out of what the file's tests share
 e2e/protocol.test.ts > coverage > refuses a profile path that isn't absolute # it counts as changed: spec 6 took a removed feature out of what the file's tests share
 e2e/characterization/network.test.ts > translate > ⇧Enter translates the query into both languages; Enter copies the selected one @smoke # it counts as changed: spec 6 took a removed feature out of what the file's tests share

@@ -88,11 +88,19 @@ export type LaunchOptions = {
 	app?: string;
 	/** Milliseconds to wait for the bridge to come up. */
 	startTimeout?: number;
+	/**
+	 * Ready once this text shows, instead of once the search field has the focus: for a first
+	 * launch (the `first-launch` fixture), which starts without one.
+	 */
+	readyText?: string;
 	/** What the app starts from (default: the `default` fixture). */
 	fixture?: Fixture;
 	/** More environment for the app: the E2E build's experiment knobs (`SOL_E2E_…`). */
 	env?: Record<string, string>;
 };
+
+/** The reply to input; `logicWaits` only with `SOL_E2E_INPUT_AT_ONCE` (PROTOCOL.md § Launching). */
+export type Delivered = { logicWaits?: number };
 
 class BridgeError extends Error {}
 
@@ -256,7 +264,7 @@ export class Sol {
 			writeFileSync(file, content);
 		}
 		const sol = new Sol(root, app, options.env);
-		await sol.start(options.startTimeout);
+		await sol.start(options.startTimeout, options.readyText);
 		return sol;
 	}
 
@@ -274,7 +282,7 @@ export class Sol {
 	}
 
 	/** Starts the app on this config root and connects (the root already holds a fixture). */
-	private async start(startTimeout = 20_000): Promise<void> {
+	private async start(startTimeout = 20_000, readyText?: string): Promise<void> {
 		const root = this.configRoot;
 		const token = crypto.randomUUID();
 		rmSync(join(root, "e2e-bridge.json"), { force: true }); // a previous process's port
@@ -319,7 +327,8 @@ export class Sol {
 			if (hello.protocol !== PROTOCOL) throw new Error(`bridge speaks protocol ${hello.protocol}, driver ${PROTOCOL}`);
 			this.pid = hello.pid;
 			// Ready once the UI has rendered and focused its search field.
-			await waitFor(async () => ((await this.window()).inputFocused ? true : undefined), "the search field to focus", 10_000);
+			if (readyText) await this.waitForText(readyText, 10_000);
+			else await waitFor(async () => ((await this.window()).inputFocused ? true : undefined), "the search field to focus", 10_000);
 			await this.expectNoErrors(); // e.g. a request made while starting up
 		} catch (error) {
 			child.kill();
@@ -420,18 +429,18 @@ export class Sol {
 	show() {
 		// Above the app's worst case (4 s to catch up, then 5 s to settle), so its error,
 		// which names the step that failed, arrives first.
-		return this.send("show", {}, 12_000);
+		return this.send("show", {}, 12_000) as Promise<Delivered>;
 	}
 
 	/** Hides the panel; replies once settled (PROTOCOL.md § Settled). */
 	hide() {
 		// Same timeout as show.
-		return this.send("hide", {}, 12_000);
+		return this.send("hide", {}, 12_000) as Promise<Delivered>;
 	}
 
 	/** Types text key by key through the app's key handling; `via: "insert"` uses insertText. */
 	type(text: string, via: "keys" | "insert" = "keys") {
-		return this.send("type", { text, via });
+		return this.send("type", { text, via }) as Promise<Delivered>;
 	}
 
 	/** Presses the global shortcut of the item with this id; fails if Sol has none registered for it. */

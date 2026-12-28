@@ -29,7 +29,8 @@ Version 7 (spec 0, step 7) adds a deadline to that wait (see *Settled*) and the 
 Version 8 adds the launch knob `SOL_E2E_INPUT_AT_ONCE`, for tests of what the app itself does with
 input that arrives before it has caught up.
 
-Version 9 adds `hotkey`, and `repeat` for `key`.
+Version 9 adds `hotkey`, `repeat` for `key`, `logicWaits` in the replies to input with `SOL_E2E_INPUT_AT_ONCE`, and
+hands `key` to a shortcut recording while there is one.
 
 ## Launching
 
@@ -46,10 +47,10 @@ once) with these arguments:
 | `-SolAppearance light\|dark` | Pinned appearance; default `light`. The system's appearance changes don't reach the app. |
 | env `SOL_E2E_BUSY_AFTER_INPUT_MS` | Optional, for `e2e/settled.test.ts`; default `0`. After each `key` and `type`, the app holds that input back from its logic for this many milliseconds, as a busy main thread does under load. Everything that waits for input must still wait for it, and input must keep its order (see *Settled*): `settled` then takes at least about that long. |
 | env `SOL_E2E_BUSY_LOGIC_AFTER_INPUT_MS` | Optional, for `e2e/settled.test.ts`; default `0`. After each `key` and `type`, the app's logic is kept busy for this many milliseconds, as under load: what reaches it meanwhile waits. Input, `show` and `hide` must still keep their order (see *Settled*). |
-| env `SOL_E2E_INPUT_DEADLINE_MS` | Optional, for `e2e/settled.test.ts`; default `4000`. How long `key`, `type`, `show` and `hide` wait for the app to catch up before they fail, counted from their arrival (see *Settled*). |
-| env `SOL_E2E_BLOCK_AFTER_INPUT_MS` | Optional, for `e2e/settled.test.ts`; default `0`. After each `key` and `type` has been delivered, the main thread is blocked for this many milliseconds: it runs nothing, the bridge's own work on it included. The deadline must hold all the same (see *Settled*). |
+| env `SOL_E2E_INPUT_DEADLINE_MS` | Optional, for trying out the deadline (no test sets it now); default `4000`. How long `key`, `type`, `show`, `hide` and `hotkey` wait for the app to catch up before they fail, counted from their arrival (see *Settled*). |
+| env `SOL_E2E_BLOCK_AFTER_INPUT_MS` | Optional, likewise; default `0`. After each `key` and `type` has been delivered, the main thread is blocked for this many milliseconds: it runs nothing, the bridge's own work on it included. The deadline must hold all the same (see *Settled*). |
 | env `SOL_E2E_BLOCK_BEFORE_INPUT_MS` | Optional, likewise. The main thread is blocked that long while each `key` and `type` waits for the app to catch up, once the app's logic has been asked. |
-| env `SOL_E2E_INPUT_AT_ONCE` | Optional; default off. With `1`, `key`, `type`, `show`, `hide` and `hotkey` act when they arrive and reply at once, as a user's input does not wait for the app either: the order rules and the settling of *Settled* don't apply to them, so the app itself must cope with what overtakes what. `settled`, `click` and `reset` still wait. `SOL_E2E_BUSY_LOGIC_AFTER_INPUT_MS` works with it, counted from the input's arrival at the app's logic. |
+| env `SOL_E2E_INPUT_AT_ONCE` | Optional; default off. With `1`, `key`, `type`, `show`, `hide` and `hotkey` act when they arrive and reply at once, as a user's input does not wait for the app either: the order rules and the settling of *Settled* don't apply to them, so the app itself must cope with what overtakes what. `settled`, `click` and `reset` still wait. `SOL_E2E_BUSY_LOGIC_AFTER_INPUT_MS` works with it, counted from the input's arrival at the app's logic. Their replies then have `logicWaits`: how many of those busy times the logic had not finished as the input arrived, so a test of a race can tell that it was there. |
 | env `SOL_E2E_APPLESCRIPT_MS` | Optional; default `0`. Each recorded AppleScript takes this many milliseconds, as one that waits for another app does, for tests of what still works meanwhile. |
 
 The driver copies the fixture (by default `default`, below) into the config root before
@@ -67,8 +68,8 @@ In test mode the app must:
   one;
 - **record instead of performing** what reaches into other apps or the user's session
   (see *Effects*): opening URLs, files and apps, running scripts and AppleScript,
-  pasting or typing into the frontmost app, toasts, modal alerts, recording a shortcut (a
-  session-wide key tap), reloading or restarting itself, quitting (the app keeps running; only
+  pasting or typing into the frontmost app, toasts, modal alerts, the start of recording a shortcut (a
+  session-wide key tap; `key` delivers its keys instead), reloading or restarting itself, quitting (the app keeps running; only
   the `quit` command ends it), and the Accessibility and Location prompts;
 - never contact a development server (Metro, its `/status` probe, the inspector), even
   one the user runs;
@@ -118,7 +119,7 @@ app doesn't speak fails with an error.
 | `settled` | | `{"ms": n}`, once the app has handled everything sent before and shows the result. See *Settled*. |
 | `show` | | `{}`. Shows the panel as the global hotkey would, once the app has caught up with what came before (see *Settled*), and replies once settled: the app has handled the show and shows the result. |
 | `hide` | | `{}`. Hides the panel, likewise. |
-| `key` | `code` (macOS virtual key code), `mods` (`cmd`, `shift`, `ctrl`, `alt`), optional `chars`, optional `repeat` (bool: one of the presses a held key sends) | `{}`. Delivers one key press the way AppKit would for the panel: modifier changes first (as `flagsChanged`), then the app's key handling (its local key monitor), and if that passes the key on: with ⌘, the window's key equivalents and then the main menu (so ⌘A, ⌘C, ⌘V, ⌘Z work in the field); otherwise, or if none took it, the focused view. |
+| `key` | `code` (macOS virtual key code), `mods` (`cmd`, `shift`, `ctrl`, `alt`), optional `chars`, optional `repeat` (bool: one of the presses a held key sends) | `{}`. Delivers one key press the way AppKit would for the panel: modifier changes first (as `flagsChanged`), then the app's key handling (its local key monitor), and if that passes the key on: with ⌘, the window's key equivalents and then the main menu (so ⌘A, ⌘C, ⌘V, ⌘Z work in the field); otherwise, or if none took it, the focused view. While the app records a shortcut, the recording takes the key press instead, as its key tap would. |
 | `type` | `text`, optional `via` (`keys`, default, or `insert`) | `{}`. Types text into the focused field: key by key through the app's key handling (`keys`), or as one text input (`insert`). |
 | `hotkey` | `item` (an item's id) | `{}`. What pressing the item's global shortcut does, once the app has caught up with what came before. Works while the panel is hidden, as the shortcut does. Fails if the app's last `updateHotkeys` has no shortcut for the item. |
 | `click` | `element` (an identifier) or `text` (an exact text) | `{}`. Once settled (see *Settled*: what came before, typed text included, has been handled and rendered), clicks the first visible element with that identifier or text (a button's label, say), at its centre, as a left mouse click on the panel would; a text field (or text view) instead takes the keyboard focus. The panel stays non-activating and never becomes key, so the user's focus is untouched. Fails if there is no such element, if something else still covers its centre after a second of settling, or if it is a native AppKit control (`NSControl`: button, switch, slider, pop-up menu), whose mouse tracking would block the app. React Native views (`Pressable`, `Touchable…`) work; React Native macOS's `Switch` is an `NSSwitch` and is refused. |
@@ -261,7 +262,7 @@ them (`expectErrors`):
 | `shell` | `script` | Running a shell script (in its output window) |
 | `getWifiPassword` | | Reading the Wi-Fi password (the call then fails) |
 | `alert` | `message`, `informative`, `buttons` | Showing a modal alert (answered with its first button). Nothing in Sol shows one since spec 6, so no test covers it; it stays as a guard, since a real one would block the app |
-| `recordShortcut` | | Recording a shortcut through a session-wide key tap (nothing is recorded) |
+| `recordShortcut` | | Starting the session-wide key tap that records a shortcut (its keys come from `key`) |
 | `reload` | `reason`? | Reloading the JS |
 | `restart` | | Restarting the JS after an appearance change |
 | `paste` | `text` | Pasting into the frontmost app |
@@ -280,7 +281,8 @@ them (`expectErrors`):
 
 A fixture is a directory copied into the config root, so any implementation can load it
 with plain file reads. `e2e/fixtures/default/` is the one tests start from; a test can
-write single files over it (`reset`'s `files`).
+write single files over it (`reset`'s `files`). `e2e/fixtures/first-launch/` has the same apps and
+clock but no saved settings, so the app starts with its onboarding.
 
 | Path | Format |
 |---|---|
@@ -303,6 +305,8 @@ Stable identifiers, the `id` in `tree`. Rows count from 0 at the top of the list
 | `search-footer` | The footer with the actions for the selected row |
 | `quick-link-name`, `quick-link-link` | The Name and Link fields of the Create Quick Link form (also when editing one) |
 | `bookmark-icon`, `bookmark-icon-generic` | A bookmark's icon as its browser keeps it on disk, or the generic one shown without |
+| `items-search` | The search field in Settings → Items |
+| `item-shortcut-clear` | The cross that clears an item's shortcut there |
 | `access-bar` | The bar on the empty search when access is missing |
 | `access-accessibility`, `access-full-disk-access`, `access-location` | The rows in Settings → Access |
 

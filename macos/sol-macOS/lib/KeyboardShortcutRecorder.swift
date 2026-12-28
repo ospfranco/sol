@@ -2,7 +2,7 @@ import Carbon
 import Cocoa
 
 class KeyboardShortcutRecorder {
-  private var isActive = false
+  private(set) var isActive = false
   /// The key that ended the recording, until it is released: its repeats are still swallowed, or
   /// holding ⌘Q while recording it would quit Sol.
   private var heldKey: Int64?
@@ -15,8 +15,11 @@ class KeyboardShortcutRecorder {
   func startRecording() -> Bool {
     guard !isActive else { return true }
     stopRecording()
-    // Fork: the E2E build records it; the session-wide event tap would take the user's keys.
-    if E2E.intercept("recordShortcut") { return true }
+    // The E2E build gets its keys from the test bridge; the event tap would take the user's.
+    if E2E.recordShortcut(with: self) {
+      isActive = true
+      return true
+    }
 
     // Create a CGEvent tap to intercept events before system shortcuts
     let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue)
@@ -88,28 +91,27 @@ class KeyboardShortcutRecorder {
     guard isActive else { return passes(type, event) ? Unmanaged.passUnretained(event) : nil }
     guard type == .keyDown else { return Unmanaged.passUnretained(event) }
 
-    let code = event.getIntegerValueField(.keyboardEventKeycode)
-    // Ignore Tab key
-    if code == Int64(kVK_Tab) {
-      return nil
-    }
+    // Convert CGEvent to NSEvent to use our existing parsing logic
+    record(NSEvent(cgEvent: event), code: event.getIntegerValueField(.keyboardEventKeycode))
+    // Consume the event to prevent it from triggering system shortcuts
+    return nil
+  }
 
-    // Handle Escape key: close component
+  /// Takes a key press: Tab is ignored, Escape cancels, any other key with a character is the
+  /// shortcut.
+  func record(_ event: NSEvent?, code: Int64) {
+    if code == Int64(kVK_Tab) { return }
     if code == Int64(kVK_Escape) {
       finish(with: code)
       DispatchQueue.main.async {
         self.onCancel?()
       }
-      return nil
+      return
     }
-
-    // Convert CGEvent to NSEvent to use our existing parsing logic
-    if let nsEvent = NSEvent(cgEvent: event), let keys = keysFrom(event: nsEvent) {
+    if let event, let keys = keysFrom(event: event) {
       finish(with: code)
-      self.onShortcut?(keys)
+      onShortcut?(keys)
     }
-    // Consume the event to prevent it from triggering system shortcuts
-    return nil
   }
 
   /// Nil for a key without a character, such as some media keys: that can't be a shortcut.

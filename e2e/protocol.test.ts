@@ -1,50 +1,15 @@
-// Protocol tests (spec 0, step 2): every command of e2e/PROTOCOL.md does what it says, and
-// every isolation seam records instead of acting on the user's session. They drive Sol only
-// through the driver and assert only on what a user could observe: the tree, the clipboard
-// and recorded effects.
+// Protocol tests: what e2e/PROTOCOL.md promises that no test of Sol's own behaviour covers. The
+// commands and seams those tests use (type, settled, screenshot, openFile, shell, …) are proven there.
 
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { decodePng, type Fixture, setupSol } from "./driver";
+import { setupSol } from "./driver";
 import { coverage } from "./driver/coverage";
 
 const sol = setupSol();
 
-const SCRIPTS: Fixture = {
-	scripts: {
-		"hello.sh": "# name: Hello Shell\n# icon: 👋\necho hello from a test\n",
-		"note.applescript":
-			'# name: Note AppleScript\ndisplay notification "hello from a test"\n',
-	},
-};
-
-describe("element identifiers", () => {
-	test("the search input, rows, temporary result and footer have stable ids", async () => {
-		await sol().expectElement("search-input");
-		await sol().type("2+2");
-		await sol().expectRow(0, { text: "4" });
-		await sol().expectElement("search-temporary-result", { text: "4" });
-		await sol().expectElement("search-footer", { text: "Select" });
-		await sol().press("cmd+a");
-		await sol().type("safari");
-		await sol().expectRow(0, { text: "Safari" });
-		await sol().expectGone("search-temporary-result");
-	});
-});
-
 describe("reset", () => {
-	test("leaves a query, a copied result and effects behind", async () => {
-		await sol().type("3*3");
-		await sol().expectRow(0, { text: "9" });
-		await sol().press("enter");
-		await sol().expectEffects([
-			{ kind: "hide" },
-			{ kind: "toast", text: /Copied/ },
-		]);
-		expect(await sol().clipboard()).toBe("9");
-	});
-
 	test("fails when test errors arrive after the previous test ended", async () => {
 		await sol().type("hallo welt");
 		await sol().settled();
@@ -55,7 +20,13 @@ describe("reset", () => {
 		);
 	});
 
-	test("starts the next test from the ready state", async () => {
+	test("starts the next test from the ready state, whatever the last one left", async () => {
+		await sol().type("3*3");
+		await sol().expectRow(0, { text: "9" });
+		await sol().press("enter");
+		await sol().expectEffects([{ kind: "hide" }, { kind: "toast", text: /Copied/ }]);
+		expect(await sol().clipboard()).toBe("9");
+		await sol().reset();
 		expect(await sol().effects()).toEqual([]);
 		expect(await sol().clipboard()).toBeNull();
 		expect(await sol().textsOf("search-input")).toEqual([""]);
@@ -97,35 +68,9 @@ describe("reset after a hidden panel", () => {
 });
 
 describe("click", () => {
-	test("clicks a button by its text and focuses a field by its id, without taking focus", async () => {
-		await sol().type("create quick link");
-		await sol().expectRow(0, { text: "Create Quick Link" });
-		await sol().press("enter");
-		await sol().expectElement("quick-link-name", { text: "" });
-		await sol().settled(); // the Name field has taken the focus
-		await sol().type("Docs");
-		await sol().click("quick-link-link");
-		await sol().type("https://docs.example.com");
-		await sol().expectElement("quick-link-link", { text: "https://docs.example.com" });
-		await sol().expectElement("quick-link-name", { text: "Docs" });
-		await sol().click({ text: "Create" });
-		await sol().expectElement("search-input", { text: "" });
-		const window = await sol().window();
-		expect(window.key).toBe(false);
-		expect(window.appActive).toBe(false);
-	});
-
 	test("fails for an element that isn't there", async () => {
 		await expect(sol().click({ text: "No Such Button" })).rejects.toThrow(/no visible element/);
 		await expect(sol().click("no-such-id")).rejects.toThrow(/no visible element/);
-	});
-});
-
-describe("settled", () => {
-	test("returns once the typed query's result is in the tree", async () => {
-		await sol().type("6*7");
-		await sol().settled();
-		expect(await sol().textsOf("search-temporary-result")).toContain("42");
 	});
 });
 
@@ -152,55 +97,6 @@ describe("recorded instead of performed", () => {
 			{ kind: "hide" },
 		]);
 	});
-
-	test("a web search (⌘Enter)", async () => {
-		await sol().type("sol launcher");
-		await sol().settled();
-		await sol().press("cmd+enter");
-		await sol().expectEffects([
-			{
-				kind: "openURL",
-				url: /^https:\/\/google\.com\/search\?q=sol(\+|%20)launcher/,
-			},
-		]);
-	});
-
-	test("opening an app", async () => {
-		await sol().type("safari");
-		await sol().expectRow(0, { text: "Safari" });
-		await sol().press("enter");
-		await sol().expectEffects([
-			{ kind: "openFile", path: /\/Applications\/Safari\.app\/?$/ },
-		]);
-	});
-
-	test("running a shell script", async () => {
-		await sol().reset(SCRIPTS);
-		await sol().type("hello shell");
-		await sol().expectRow(0, { text: "Hello Shell" });
-		await sol().press("enter");
-		await sol().expectEffects([
-			{ kind: "shell", script: /echo hello from a test/ },
-		]);
-	});
-
-	test("running an AppleScript", async () => {
-		await sol().reset(SCRIPTS);
-		await sol().type("note applescript");
-		await sol().expectRow(0, { text: "Note AppleScript" });
-		await sol().press("enter");
-		await sol().expectEffects([
-			{
-				kind: "appleScript",
-				source: /display notification "hello from a test"/,
-			},
-		]);
-	});
-
-	test("the IP address, without asking for location access", async () => {
-		await sol().type("ip", "insert");
-		await sol().expectElement("search-temporary-result", { text: "192.0.2.1" });
-	});
 });
 
 describe("network", () => {
@@ -211,25 +107,6 @@ describe("network", () => {
 		await sol().expectErrors([
 			{ kind: "network", url: /^https:\/\/translate\.google\.com/ },
 		]);
-	});
-
-	test("a recorded response is replayed", async () => {
-		const inner = JSON.stringify([null, [[["", null, null, null, null, [["Replayed text"]]]], null, null, "de"], "de"]);
-		const outer = JSON.stringify([["wrb.fr", "MkEWBc", inner, null, null, null, "generic"]]);
-		await sol().reset({
-			network: [
-				{ method: "GET", url: "https://translate.google.com", body: "<html></html>" },
-				{
-					method: "POST",
-					urlRegex: "^https://translate\\.google\\.com/_/TranslateWebserverUi/data/batchexecute\\?",
-					body: `)]}'\n\n${outer.length}${outer}`,
-				},
-			],
-		});
-		await sol().type("hallo welt");
-		await sol().settled();
-		await sol().press("shift+enter");
-		await sol().waitForText("Replayed text");
 	});
 });
 
@@ -253,25 +130,6 @@ describe("clock", () => {
 		await sol().expectElement("search-temporary-result", {
 			text: "Wed 03 Mar 10:00",
 		});
-	});
-});
-
-describe("screenshot", () => {
-	test("returns a PNG of the panel", async () => {
-		await sol().type("2+2");
-		await sol().settled();
-		const shot = await sol().screenshot();
-		expect([...shot.png.subarray(0, 8)]).toEqual([
-			0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
-		]);
-		const image = decodePng(shot.png);
-		expect([image.width, image.height]).toEqual([shot.width, shot.height]);
-		// Drawn content, not a blank panel: text edges and the highlighted row give many colors.
-		const colors = new Set<number>();
-		const pixels = new DataView(image.rgba.buffer);
-		for (let i = 0; i < image.rgba.length; i += 4)
-			colors.add(pixels.getUint32(i));
-		expect(colors.size).toBeGreaterThan(50);
 	});
 });
 

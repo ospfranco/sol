@@ -5,6 +5,7 @@
 // e2e/affected/map.ts turns a full run's records into the coverage map. Without the
 // variable every function here returns at once, so a normal run pays nothing.
 
+import { randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { lastTestParts } from "./artifacts";
@@ -15,7 +16,8 @@ const REPO = resolve(import.meta.dir, "../..");
  * The run that asked for coverage, and only that one: a `bun test` a test starts itself
  * (artifacts.test.ts runs fixtures) inherits the variable but isn't part of the map. The
  * first bun process to load this module owns the collection; preload.ts loads it before
- * any test file, so that is the run's own process whatever order the files run in.
+ * any test file, so that is the run's own process whatever order the files run in. In a
+ * parallel run it is each of bun's workers, which load it anew for every file.
  */
 function ownsCollection(): boolean {
 	if (!process.env.SOL_E2E_COVERAGE_DIR) return false;
@@ -70,8 +72,6 @@ export async function coverage(sol: Sender, options: { reset?: boolean; profile?
 	return (await sol.send("coverage", options, 15_000)) as CoverageReply;
 }
 
-let profiles = 0;
-
 /** The test file that called the function calling this one (relative to the repo). */
 export function callerTestFile(): string {
 	if (!DIR) return "";
@@ -86,7 +86,7 @@ export function callerTestFile(): string {
  */
 export async function collectCoverage(sol: Sender, file: string, kind: CoverageKind): Promise<void> {
 	if (!DIR) return;
-	const profile = join(DIR, "profiles", `${process.pid}-${++profiles}.profraw`);
+	const profile = join(DIR, "profiles", `${randomUUID()}.profraw`);
 	mkdirSync(join(DIR, "profiles"), { recursive: true });
 	const reply = await coverage(sol, { reset: true, profile });
 	if (!reply.instrumented.js && !reply.instrumented.native) {
