@@ -4,6 +4,7 @@ import { BackButton } from "components/BackButton";
 import { Input } from "components/Input";
 import { MySwitch } from "components/MySwitch";
 import { SolButton } from "components/SolButton";
+import { fillInQuickLink } from "lib/quickLink";
 import { solNative } from "lib/SolNative";
 import { observer } from "mobx-react-lite";
 import React, { type FC, useEffect, useRef, useState } from "react";
@@ -82,14 +83,14 @@ export const CreateItemWidget: FC<Props> = observer(({ style }) => {
 	}, [iconSelectorOpen, focusedField]);
 
 	const commit = () => {
-		const item = {
-			id: isEditing ? editingItem.id : uuidv4(),
-			name,
-			icon,
-			color,
-			text,
-			type: ItemType.CUSTOM,
-		};
+		const item = fillInQuickLink(
+			editingItem ?? { id: uuidv4(), type: ItemType.CUSTOM },
+			{ name, text, icon, color },
+		);
+		if (!item) {
+			solNative.showToast("A quick link needs a name and a link", "error");
+			return;
+		}
 
 		if (isEditing) {
 			store.ui.updateCustomItem(item);

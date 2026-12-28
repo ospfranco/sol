@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useBoolean } from "hooks";
-import type { FC, MutableRefObject } from "react";
+import { cssInterop } from "nativewind";
+import { type FC, forwardRef, type MutableRefObject } from "react";
 import {
 	TextInput,
 	type TextInputProps,
@@ -19,6 +20,16 @@ interface Props extends TextInputProps {
 	autoFocus?: boolean;
 }
 
+// NativeWind passes a ref on to a component made with forwardRef, but drops the one of a function
+// component, which React Native's TextInput is. So this one gets the classes instead.
+const TextInputWithRef = cssInterop(
+	forwardRef<TextInput, TextInputProps>((props, ref) => (
+		<TextInput {...props} ref={ref} cssInterop={false} />
+	)),
+	// As NativeWind does for TextInput
+	{ className: { target: "style", nativeStyleToProp: { textAlign: true } } },
+);
+
 export const Input: FC<Props> = ({
 	inputRef,
 	style,
@@ -27,6 +38,8 @@ export const Input: FC<Props> = ({
 	autoFocus,
 	inputClassName,
 	className,
+	onFocus,
+	onBlur,
 	...props
 }) => {
 	const [focused, focusOn, focusOff] = useBoolean(autoFocus);
@@ -46,12 +59,18 @@ export const Input: FC<Props> = ({
 					bordered && !focused && !!hovered,
 			})}
 		>
-			<TextInput
+			<TextInputWithRef
 				// @ts-ignore
 				enableFocusRing={false}
 				ref={inputRef}
-				onFocus={focusOn}
-				onBlur={focusOff}
+				onFocus={(event) => {
+					focusOn();
+					onFocus?.(event);
+				}}
+				onBlur={(event) => {
+					focusOff();
+					onBlur?.(event);
+				}}
 				className={`text-sm flex-1 ${inputClassName}`}
 				style={inputStyle}
 				autoFocus={autoFocus}
