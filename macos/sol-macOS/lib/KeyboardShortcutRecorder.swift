@@ -6,6 +6,8 @@ class KeyboardShortcutRecorder {
   /// The key that ended the recording, until it is released: its repeats are still swallowed, or
   /// holding ⌘Q while recording it would quit Sol.
   private var heldKey: Int64?
+  /// Lets go of `heldKey` when it has not repeated for a while: its release may never be seen.
+  private var holdLimit: DispatchWorkItem?
   var onShortcut: (([String]) -> Void)?
   var onCancel: (() -> Void)?
   private var eventTap: CFMachPort?
@@ -14,7 +16,7 @@ class KeyboardShortcutRecorder {
   /// Returns false when macOS doesn't let Sol see the keys: that takes Accessibility access.
   func startRecording() -> Bool {
     guard !isActive else { return true }
-    stopRecording()
+    removeTap()
     // The E2E build gets its keys from the test bridge; the event tap would take the user's.
     if E2E.recordShortcut(with: self) {
       isActive = true
@@ -49,7 +51,15 @@ class KeyboardShortcutRecorder {
     return true
   }
 
+  /// The tap stays while the key that ended the recording is held, also when the view goes.
   func stopRecording() {
+    isActive = false
+    if heldKey == nil { removeTap() }
+  }
+
+  private func removeTap() {
+    holdLimit?.cancel()
+    holdLimit = nil
     if let tap = eventTap {
       CGEvent.tapEnable(tap: tap, enable: false)
       CFMachPortInvalidate(tap)
@@ -69,17 +79,28 @@ class KeyboardShortcutRecorder {
   private func finish(with key: Int64) {
     isActive = false
     heldKey = key
+    limitHold()
+  }
+
+  /// The longest delay before a key repeats is 2 s (System Settings → Keyboard). This keeps the
+  /// recorder alive until then, which the tap's callback needs.
+  private func limitHold() {
+    holdLimit?.cancel()
+    let limit = DispatchWorkItem { self.removeTap() }
+    holdLimit = limit
+    DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: limit)
   }
 
   /// Once the recording has ended. Everything but the repeats of the key that ended it passes.
   private func passes(_ type: CGEventType, _ event: CGEvent) -> Bool {
     let key = event.getIntegerValueField(.keyboardEventKeycode)
     if type == .keyDown, key == heldKey, event.getIntegerValueField(.keyboardEventAutorepeat) != 0 {
+      limitHold()
       return false
     }
     // Not from within the tap's own callback. The recorder stays alive until then.
     DispatchQueue.main.async {
-      if !self.isActive { self.stopRecording() }
+      if !self.isActive { self.removeTap() }
     }
     return true
   }
