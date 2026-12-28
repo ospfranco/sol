@@ -25,6 +25,7 @@ const createRootStore = (): IRootStore => {
 	(store as IRootStore).cleanUp = () => {
 		store.ui.cleanUp();
 		store.keystroke.cleanUp();
+		store.scripts.cleanUp();
 	};
 
 	return store;

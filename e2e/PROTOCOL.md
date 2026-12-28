@@ -50,6 +50,7 @@ once) with these arguments:
 | env `SOL_E2E_BLOCK_AFTER_INPUT_MS` | Optional, for `e2e/settled.test.ts`; default `0`. After each `key` and `type` has been delivered, the main thread is blocked for this many milliseconds: it runs nothing, the bridge's own work on it included. The deadline must hold all the same (see *Settled*). |
 | env `SOL_E2E_BLOCK_BEFORE_INPUT_MS` | Optional, likewise. The main thread is blocked that long while each `key` and `type` waits for the app to catch up, once the app's logic has been asked. |
 | env `SOL_E2E_INPUT_AT_ONCE` | Optional; default off. With `1`, `key`, `type`, `show`, `hide` and `hotkey` act when they arrive and reply at once, as a user's input does not wait for the app either: the order rules and the settling of *Settled* don't apply to them, so the app itself must cope with what overtakes what. `settled`, `click` and `reset` still wait. `SOL_E2E_BUSY_LOGIC_AFTER_INPUT_MS` works with it, counted from the input's arrival at the app's logic. |
+| env `SOL_E2E_APPLESCRIPT_MS` | Optional; default `0`. Each recorded AppleScript takes this many milliseconds, as one that waits for another app does, for tests of what still works meanwhile. |
 
 The driver copies the fixture (by default `default`, below) into the config root before
 launching, so the app starts from the same state `reset` gives, and fails the launch if the

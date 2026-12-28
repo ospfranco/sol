@@ -83,7 +83,6 @@ Object.assign(globalThis, {
 		mkdir: () => true,
 		userName: () => "user",
 		getApplications: async () => applications,
-		createFolderWatcher: () => ({}),
 		typedSinceHide: () => false,
 		hideWindow: record("hideWindow"),
 		showWindow: record("showWindow"),
@@ -141,6 +140,7 @@ export async function startSol() {
 	root.cleanUp = () => {
 		root.ui.cleanUp();
 		root.keystroke.cleanUp();
+		root.scripts.cleanUp();
 	};
 	running = root;
 	await settle();

@@ -1,34 +1,38 @@
 class ToastManager {
   private var toastWindow: Toast = Toast(contentRect: .zero)
-  private var shellOuputView: ShellOutputView!
+  /// Closes the window. It belongs to what is shown now: whatever is shown next cancels it.
+  private var closing: DispatchWorkItem?
 
   static public let shared = ToastManager()
 
-  func appendShellOutput(_ text: String) {
-    shellOuputView?.appendOutput(text)
+  private func close(after seconds: Double) {
+    closing?.cancel()
+    let work = DispatchWorkItem { [weak self] in self?.dismissToast() }
+    closing = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
   }
 
-  func setShellSuccessStyle() {
-    shellOuputView?.setSuccessStyle()
+  /// The script whose output `view` shows has ended. Does nothing if the window shows something
+  /// else by now.
+  func finishShellOutput(_ view: ShellOutputView?, success: Bool) {
+    guard let view, view.window === toastWindow else { return }
+    if success {
+      view.setSuccessStyle()
+    } else {
+      view.setFailedStyle()
+    }
+    close(after: 5)
   }
 
-  func setShellFailedStyle() {
-    shellOuputView?.setFailedStyle()
-  }
-
-  func closeShellOutput() {
-    shellOuputView?.removeFromSuperview()
-    shellOuputView = nil
-    toastWindow.orderOut(nil)
-  }
-
-  func showShellOutput() {
+  /// Returns the view for one script's output.
+  func showShellOutput() -> ShellOutputView? {
     guard let screen = PanelManager.shared.getPreferredScreen()
     else {
-      return
+      return nil
     }
 
-    shellOuputView = ShellOutputView()
+    closing?.cancel()
+    let shellOuputView = ShellOutputView()
     shellOuputView.layoutSubtreeIfNeeded()
 
     let contentSize = NSSize(width: 500, height: 200)
@@ -66,6 +70,7 @@ class ToastManager {
       ))
 
     toastWindow.orderFront(nil)
+    return shellOuputView
   }
 
   func showToast(
@@ -137,14 +142,11 @@ class ToastManager {
 
     toastWindow.orderFront(nil)
 
-    let deadline =
-      timeout != nil ? DispatchTime.now() + timeout!.doubleValue : .now() + 2
-    DispatchQueue.main.asyncAfter(deadline: deadline) {
-      self.dismissToast()
-    }
+    close(after: timeout?.doubleValue ?? 2)
   }
 
   func dismissToast() {
+    closing?.cancel()
     toastWindow.orderOut(nil)
   }
 }

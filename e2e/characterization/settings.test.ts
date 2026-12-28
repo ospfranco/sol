@@ -49,6 +49,20 @@ describe("settings", () => {
 		expect(opened.url).toBe("https://duckduckgo.com/?q=qwxzv");
 	});
 
+	test("the shortcut recorder is gone after Sol was hidden", async () => {
+		const RECORDER = "Enter Key Combination";
+		await openSettings();
+		await sol().click({ text: "Items" });
+		await sol().waitForText("Click to set");
+		await sol().click({ text: "Click to set" });
+		await sol().waitForText(RECORDER);
+		await sol().expectEffects([{ kind: "recordShortcut" }]);
+		await sol().hide();
+		await openSettings();
+		await sol().settled();
+		expect((await sol().tree()).map((n) => n.text)).not.toContain(RECORDER);
+	});
+
 	test("settings and quick links survive a relaunch @relaunch", async () => {
 		// The search engine, through the settings.
 		await openSettings();

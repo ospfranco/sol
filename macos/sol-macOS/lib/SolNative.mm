@@ -30,10 +30,7 @@ RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(install) {
 }
 
 RCT_EXTERN_METHOD(supportedEvents)
-RCT_EXTERN_METHOD(getApps : (RCTPromiseResolveBlock)
-                      resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(openFile : (NSString)path)
-RCT_EXTERN_METHOD(openWithFinder : (NSString)path)
 RCT_EXTERN_METHOD(toggleDarkMode)
 RCT_EXTERN_METHOD(executeAppleScript : (NSString)source resolve : (
     RCTPromiseResolveBlock)resolve reject : (RCTPromiseRejectBlock)reject)
@@ -51,7 +48,6 @@ RCT_EXTERN_METHOD(pasteToFrontmostApp : (NSString)content)
 RCT_EXTERN_METHOD(copyPassword : (NSString)password) // Fork
 RCT_EXTERN_METHOD(turnOnHorizontalArrowsListeners)
 RCT_EXTERN_METHOD(turnOffHorizontalArrowsListeners)
-RCT_EXTERN_METHOD(setWindowRelativeSize : (nonnull NSNumber)relative)
 RCT_EXTERN_METHOD(setShowWindowOn : (NSString)on)
 RCT_EXTERN_METHOD(showToast : (NSString)text variant : (NSString)
                       variant timeout : (nonnull NSNumber)timeout)
