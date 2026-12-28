@@ -89,7 +89,9 @@ describe("saved files", () => {
 		await sol().hide();
 		const before = ["config.json", "state.json"].map((name) => statSync(path(name)).ino);
 		for (let i = 0; i < 2; i++) {
-			await sol().show();
+			await sol().show(); // scans the apps again
+			await sol().type("safari");
+			await sol().expectRow(0, { text: "Safari" });
 			await sol().hide();
 		}
 		// A save writes a new file in place of the old one.
