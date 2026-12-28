@@ -119,7 +119,7 @@ export const createUIStore = (root: IRootStore) => {
 					),
 				) as SavedUI);
 		const { values, hasSettings, isConfigReadable, isFirstLaunch } =
-			loadSaved(current, when !== "changed");
+			loadSaved(current, when !== "changed", store.quickLinkForm?.original);
 		if (!isLaunch) {
 			values.onboardingStep = store.onboardingStep; // it may be on screen
 		} else if (hasSettings) {

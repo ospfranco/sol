@@ -187,7 +187,7 @@ Notes:
 - **Saving** (`save`): each file is written only when a value of its own changed, and then only the changed values are put into what is on disk at that moment. A value that also changed on disk meanwhile is replaced by Sol's after a copy of the file, with a toast; without a copy it isn't replaced. Defaults never replace what is in a file that was missing or unreadable at launch. A file that is a symbolic link stays one (`FS.writeFile`).
 - **A file that can't be read** (broken JSON, not UTF-8, no access) is copied, and a toast says so. `config.json` is then left alone until it is repaired; `state.json` starts anew once there is a copy. A value of the wrong type gets its default and a wrong entry in a list or map is left out, also after a copy; without a copy they stay in the file.
 - **Copies** (`FS.keepCopy`) are `config.backup-<time>.json` and `state.backup-<time>.json` next to the file, for the user only. The same text is copied once, and the newest five per file stay.
-- A shortcut of a quick link that is gone from `customItems` is dropped when `config.json` loads (`withoutDeletedLinks`), only for ids Sol makes for quick links and only if the whole list could be read.
+- A shortcut of a quick link that is gone from `customItems` is dropped when `config.json` loads (`withoutDeletedLinks`), only for ids Sol makes for quick links and only if the whole list could be read. A link that is open in the form counts as there: saving the form can put it back.
 - `config.json` is the "dotfile-friendly" part and could be synced or committed. `state.json` is machine-local.
 
 ---

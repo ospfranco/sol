@@ -57,8 +57,8 @@ function isQuickLinkId(id: string) {
 
 /**
  * The shortcuts without those of deleted quick links, which Sol once left behind. `links` must be all
- * there are. Another id that has no item stays: an app, script or bookmark can be missing for a
- * moment, and the id of a link added by hand can't be told from those.
+ * there are, with the one that is open in the form. Another id that has no item stays: an app, script
+ * or bookmark can be missing for a moment, and the id of a link added by hand can't be told from those.
  */
 export function withoutDeletedLinks(
 	shortcuts: Record<string, string>,

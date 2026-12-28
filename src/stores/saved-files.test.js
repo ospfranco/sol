@@ -1109,6 +1109,50 @@ describe("shortcuts of quick links that are deleted", () => {
 		});
 	}
 
+	describe("with the link open in the form", () => {
+		const LINK = { ...WIKI, id: UUID };
+		const TWIN = { ...LINK, name: "Twin" };
+		/** Renames the first of the links in the form, saves it after an edit by hand, and launches. */
+		const saveAfterEdit = async (customItems, edited) => {
+			const shortcuts = { [UUID]: "command+8" };
+			save(CONFIG, { ...CONFIG_IN_USE, shortcuts, customItems });
+			const { ui } = await startSol();
+			ui.openQuickLinkForm(ui.customItems[0]);
+			ui.fillQuickLinkForm({ name: "Renamed" });
+			emit("onHide");
+			save(CONFIG, { ...json(CONFIG), customItems: edited });
+			emit("onShow");
+			ui.saveQuickLink();
+			const next = await startSol();
+			expect(inStore(next.ui, ["shortcuts"]).shortcuts).toEqual(shortcuts);
+			return next.ui.customItems.find(({ id }) => id === UUID).name;
+		};
+
+		test("stay with it when an edit by hand took it away and the form brings it back", async () => {
+			expect(await saveAfterEdit([LINK], [])).toBe("Renamed");
+		});
+
+		test("stay with it when that edit changed it and the form adds a copy", async () => {
+			const changed = { ...LINK, alias: "tw" };
+			expect(await saveAfterEdit([LINK], [changed])).toBe(LINK.name);
+		});
+
+		test("stay with the id when another link has that now", async () => {
+			expect(await saveAfterEdit([LINK, TWIN], [TWIN])).toBe("Twin");
+		});
+
+		test("go when the link is deleted in Sol, also of two with the same id", async () => {
+			config({ customItems: [LINK, TWIN] });
+			const { ui } = await startSol();
+			ui.openQuickLinkForm(ui.customItems[0]);
+			ui.deleteCustomItem(UUID);
+			expect(ui.quickLinkForm).toBeNull();
+			const next = await startSol();
+			expect(next.ui.customItems.map(({ name }) => name)).toEqual(["Twin"]);
+			expect(inStore(next.ui, ["shortcuts"]).shortcuts).toEqual(KEPT);
+		});
+	});
+
 	test("stay in a config.json that can't be read", async () => {
 		config();
 		const broken = files.get(CONFIG).slice(0, -5);
