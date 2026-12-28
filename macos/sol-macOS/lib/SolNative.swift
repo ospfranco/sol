@@ -11,11 +11,6 @@ class SolNative: RCTEventEmitter {
   override init() {
     super.init()
     SolEmitter.sharedInstance.registerEmitter(emitter: self)
-    ApplicationSearcher.shared.onApplicationsChanged = {
-      self.sendEvent(
-        withName: "applicationsChanged",
-        body: [])
-    }
     ScriptsWatcher.shared.start(
       folder: E2E.configRoot.appendingPathComponent("scripts", isDirectory: true))
   }
@@ -59,7 +54,6 @@ class SolNative: RCTEventEmitter {
       "onShow",
       "onHide",
       "hotkey",
-      "applicationsChanged",
       "scriptsChanged",
       "e2eRequest",  // Fork: the E2E test bridge's requests to JS (src/testing/)
     ]

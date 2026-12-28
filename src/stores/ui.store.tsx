@@ -67,7 +67,6 @@ import {
 let onShowListener: EmitterSubscription | undefined;
 let onHideListener: EmitterSubscription | undefined;
 let onHotkeyListener: EmitterSubscription | undefined;
-let onAppsChangedListener: EmitterSubscription | undefined;
 let appareanceListener: NativeEventSubscription | undefined;
 let restartTimer: number | undefined;
 // Closes the shortcut recorder a moment after a shortcut was recorded.
@@ -94,7 +93,14 @@ export const createUIStore = (root: IRootStore) => {
 		file,
 		values: keys.map((key) => ({
 			key,
-			json: computed(() => JSON.stringify(toJS(store[key]))),
+			json: computed(() =>
+				JSON.stringify(
+					// Which apps run changes all the time, and is asked anew at launch.
+					key === "apps"
+						? store.apps.map((app) => ({ ...app, isRunning: false }))
+						: toJS(store[key]),
+				),
+			),
 		})),
 	}));
 
@@ -621,56 +627,46 @@ export const createUIStore = (root: IRootStore) => {
 				isRunning: boolean;
 			}>,
 		) => {
-			// First update the app list
-			const appsRecord: Record<string, Item> = {};
+			const found = new Map<string, Item>();
 
 			for (const { name, localizedName, url, isRunning } of apps) {
 				if (name === "sol") {
 					continue;
 				}
 
-				const alias = getInitials(name);
-				// const plistPath = decodeURIComponent(
-				//   url.replace('file://', '') + 'Contents/Info.plist',
-				// )
-
-				// if (solNative.exists(plistPath)) {
-				//   try {
-				//     let plistContent = solNative.readFile(plistPath)
-				//     if (plistContent != null) {
-				//       const properties = plist.parse(plistContent)
-				//       alias = properties.CFBundleIdentifier ?? '' + getInitials(name)
-				//     } else {
-				//       alias = getInitials(name)
-				//     }
-				//   } catch (e) {
-				//     // intentionally left blank
-				//   }
-				// }
-
-				appsRecord[url] = {
+				found.set(url, {
 					id: url,
 					type: ItemType.APPLICATION as ItemType.APPLICATION,
 					url: decodeURI(url.replace("file://", "")),
 					name: name,
 					localizedName: localizedName,
 					isRunning,
-					alias,
-				};
+					alias: getInitials(name),
+				});
 			}
 
+			// Another list means preparing the search and writing state.json again: only if it differs.
+			const known = new Map(store.apps.map((app) => [app.id, app]));
+			const isSame =
+				found.size === store.apps.length &&
+				[...found.values()].every((app) => {
+					const before = known.get(app.id);
+					return (
+						before?.name === app.name &&
+						before.localizedName === app.localizedName &&
+						before.url === app.url &&
+						before.alias === app.alias &&
+						before.type === app.type
+					);
+				});
 			runInAction(() => {
-				store.apps = Object.values(appsRecord);
+				if (!isSame) store.apps = [...found.values()];
+				else {
+					for (const app of store.apps) {
+						app.isRunning = found.get(app.id)?.isRunning;
+					}
+				}
 			});
-
-			// As a courtesy, we also remove keyboard shortcuts for applications that are no longer found
-			// const shorcutsKeys = Object.keys(root.ui.shortcuts)
-			// const ids = store.items.map(i => i.id)
-			// for (const shortcutKey of shorcutsKeys) {
-			//   if (!ids.includes(shortcutKey)) {
-			//     delete root.ui.shortcuts[shortcutKey]
-			//   }
-			// }
 		},
 		getApps: () => {
 			solNative.getApplications().then((apps) => {
@@ -692,10 +688,7 @@ export const createUIStore = (root: IRootStore) => {
 						store.showSettings();
 						return;
 				}
-				return;
 			}
-
-			// store.getApps()
 		},
 		// Fork: what macOS allows now, whether it was granted before or not.
 		readPermissions: async () => {
@@ -741,7 +734,6 @@ export const createUIStore = (root: IRootStore) => {
 			onShowListener?.remove();
 			onHideListener?.remove();
 			onHotkeyListener?.remove();
-			onAppsChangedListener?.remove();
 			appareanceListener?.remove();
 			if (restartTimer !== undefined) clearTimeout(restartTimer);
 			for (const dispose of saveDisposers) dispose();
@@ -1047,9 +1039,6 @@ export const createUIStore = (root: IRootStore) => {
 		setHasDismissedGettingStarted: (v: boolean) => {
 			store.hasDismissedGettingStarted = v;
 		},
-		applicationsChanged: () => {
-			store.getApps();
-		},
 		closeKeyboardRecorder: () => {
 			clearTimeout(recorderTimer);
 			store.showKeyboardRecorder = false;
@@ -1131,10 +1120,6 @@ export const createUIStore = (root: IRootStore) => {
 	onShowListener = solNative.addListener("onShow", store.onShow);
 	onHideListener = solNative.addListener("onHide", store.onPanelHide);
 	onHotkeyListener = solNative.addListener("hotkey", store.onHotKey);
-	// onAppsChangedListener = solNative.addListener(
-	// 	"applicationsChanged",
-	// 	store.applicationsChanged,
-	// );
 
 	return store;
 };

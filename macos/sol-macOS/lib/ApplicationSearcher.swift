@@ -22,9 +22,6 @@ struct Application {
 
   @objc public static let shared = ApplicationSearcher()
 
-  /// Never called; SolNative still sets it.
-  public var onApplicationsChanged: (() -> Void)?
-
   private let queue = DispatchQueue(label: "com.ospfranco.sol.applications", qos: .userInitiated)
   /// What the last scan found. Only used on `queue`.
   private var lastScan: Scan?

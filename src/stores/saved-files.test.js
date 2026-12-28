@@ -99,7 +99,7 @@ const STATE_IN_USE = {
 			url: "/Applications/Safari.app/",
 			name: "Safari",
 			localizedName: "Safari",
-			isRunning: true,
+			isRunning: false, // whatever it is
 			alias: "s",
 		},
 	],
@@ -139,7 +139,9 @@ describe("loading", () => {
 		expect(inStore(ui, Object.keys(CONFIG_IN_USE))).toEqual(CONFIG_IN_USE);
 		const { apps, emoji: savedEmoji, ...state } = STATE_IN_USE;
 		expect(inStore(ui, Object.keys(state))).toEqual(state);
-		expect(inStore(ui, ["apps"])).toEqual({ apps });
+		expect(inStore(ui, ["apps"])).toEqual({
+			apps: [{ ...apps[0], isRunning: true }],
+		});
 		expect(emoji.frequentlyUsedEmojis).toEqual({ "😀": 4 });
 		expect(ui.focusedWidget).toBe("SEARCH");
 		expect(callsOf("setGlobalShortcut")).toEqual([["control"]]);
@@ -480,15 +482,61 @@ describe("saving", () => {
 		save(CONFIG, CONFIG_IN_USE);
 		save(STATE, STATE_IN_USE);
 		await startSol();
-		// Whether apps run is not kept from the last time, so the scan may save state.json.
-		expect(writes).not.toContain(CONFIG);
-		writes.length = 0;
 		emit("onShow");
 		await settle();
 		emit("onHide");
 		emit("onShow");
 		await settle();
 		expect(writes).toEqual([]);
+	});
+
+	test("an app that starts or quits shows, with the same list and nothing written", async () => {
+		const { ui } = await startInUse();
+		const { apps, searchEntries } = ui;
+		expect(apps[0].isRunning).toBe(true);
+		applications[0] = { ...SAFARI, isRunning: false };
+		emit("onShow");
+		await settle();
+		expect(apps[0].isRunning).toBe(false);
+		expect(ui.apps).toBe(apps);
+		expect(searchEntries[0]).toBeDefined();
+		expect(writes).toEqual([]);
+	});
+
+	test("the same apps in another order are no change; one more, one less or another name is", async () => {
+		const NOTES = {
+			name: "Notes",
+			localizedName: "Notes",
+			url: "file:///System/Applications/Notes.app/",
+			isRunning: false,
+		};
+		applications.push(NOTES);
+		const { ui } = await startInUse();
+		const names = () => ui.apps.map((app) => app.localizedName).sort();
+		const show = async () => {
+			writes.length = 0;
+			emit("onShow");
+			await settle();
+		};
+		expect(names()).toEqual(["Notes", "Safari"]);
+		applications.reverse();
+		await show();
+		expect(writes).toEqual([]);
+
+		applications[0] = { ...NOTES, localizedName: "Notities" };
+		await show();
+		expect(names()).toEqual(["Notities", "Safari"]);
+		expect(writes).toEqual([STATE]);
+
+		applications[0] = { ...NOTES, url: "file:///Applications/Notes.app/" };
+		await show();
+		expect(ui.apps.map(({ id }) => id)).toContain(
+			"file:///Applications/Notes.app/",
+		);
+		applications.shift();
+		await show();
+		expect(names()).toEqual(["Safari"]);
+		expect(json(STATE).apps.map(({ name }) => name)).toEqual(["Safari"]);
 	});
 
 	test("each file is written only when something in it changed", async () => {
