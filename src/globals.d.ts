@@ -24,7 +24,6 @@ type LocationAuthorizationStatus =
 declare const global: {
 	__SolProxy: {
 		setHeight: (height: number) => void;
-		resetWindowSize: () => void;
 		hideWindow: (emptyField: boolean, keepTyped: boolean) => void;
 		typedSinceHide: () => boolean; // Fork
 		getLocationAuthorizationStatus: () => LocationAuthorizationStatus;
@@ -40,7 +39,6 @@ declare const global: {
 		} | null>;
 		getWifiInfo: () => { ip: string | undefined };
 		showWindow: () => void;
-		log: (message: string) => void;
 		getApplications: () => Promise<
 			Array<{
 				name: string;
@@ -50,7 +48,6 @@ declare const global: {
 			}>
 		>;
 		mkdir: (path: string) => boolean;
-		cp: (sourcePath: string, destPath: string) => boolean;
 	};
 };
 

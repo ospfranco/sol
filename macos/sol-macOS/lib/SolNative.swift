@@ -52,14 +52,6 @@ class SolNative: RCTEventEmitter {
     return true
   }
 
-  func sendKeyDown(characters: String) {
-    sendEvent(
-      withName: "keyDown",
-      body: [
-        "key": characters
-      ])
-  }
-
   @objc override func supportedEvents() -> [String]? {
     return [
       "keyDown",
@@ -73,35 +65,10 @@ class SolNative: RCTEventEmitter {
     ]
   }
 
-  @objc func getApps(
-    _ resolve: @escaping RCTPromiseResolveBlock,
-    rejecter reject: RCTPromiseRejectBlock
-  ) {
-    let apps = ApplicationSearcher.shared.getAllApplications()
-    resolve(apps)
-  }
-
   @objc func openFile(_ path: String) {
     if E2E.intercept("openFile", ["path": path]) { return }
     // Opens apps as well as files
     NSWorkspace.shared.open(URL(fileURLWithPath: path))
-  }
-
-  @objc func openWithFinder(_ path: String) {
-    guard let URL = URL(string: path) else {
-      return
-    }
-
-    let configuration = NSWorkspace.OpenConfiguration()
-    configuration.promptsUserIfNeeded = true
-
-    let finder = NSWorkspace.shared
-      .urlForApplication(withBundleIdentifier: "com.apple.finder")
-    NSWorkspace.shared.open(
-      [URL],
-      withApplicationAt: finder!,
-      configuration: configuration
-    )
   }
 
   @objc func toggleDarkMode() {
@@ -216,12 +183,6 @@ class SolNative: RCTEventEmitter {
   @objc func turnOffHorizontalArrowsListeners() {
     DispatchQueue.main.async {
       HotKeyManager.shared.catchHorizontalArrowsPress = false
-    }
-  }
-
-  @objc func setWindowRelativeSize(_ relative: NSNumber) {
-    DispatchQueue.main.async {
-      PanelManager.shared.setRelativeSize(relative as! Double)
     }
   }
 

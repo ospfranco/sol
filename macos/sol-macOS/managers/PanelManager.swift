@@ -92,14 +92,6 @@ enum PreferredScreen {
     HotKeyManager.shared.settingsHotKey?.isPaused = true
   }
 
-  @objc func resetSize() {
-    let origin = CGPoint(x: 0, y: 0)
-    let size = baseSize
-    let frame = NSRect(origin: origin, size: size)
-    mainWindow.setFrame(frame, display: false)
-    mainWindow.center()
-  }
-
   @objc func setHeight(_ height: Int) {
     var finalHeight = height
     if height == 0 {
@@ -122,22 +114,6 @@ enum PreferredScreen {
     self.rootView?.setFrameSize(size)
 
     self.rootView?.setFrameOrigin(NSPoint(x: 0, y: 0))
-  }
-
-  @objc func setRelativeSize(_ proportion: Double) {
-    guard let screenSize = NSScreen.main?.frame.size else {
-      return
-    }
-
-    let origin = CGPoint(x: 0, y: 0)
-    let size = CGSize(
-      width: screenSize.width * CGFloat(proportion),
-      height: screenSize.height * CGFloat(proportion)
-    )
-
-    let frame = NSRect(origin: origin, size: size)
-    mainWindow.setFrame(frame, display: false)
-    mainWindow.center()
   }
 
   func toggle() {

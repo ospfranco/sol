@@ -2,15 +2,11 @@ import { NativeEventEmitter, NativeModules } from "react-native";
 
 class SolNative extends NativeEventEmitter {
 	openFile: (path: string) => void;
-	openWithFinder: (path: string) => void;
 	hideWindow: () => void;
 	// Fork: what a hide does with the field on screen: empty it at once, and keep what is typed next
 	// although onHide comes later. Set by MainInput while there is one.
 	fieldOnHide: (() => { empty: boolean; keepTyped: boolean }) | null = null;
 	typedSinceHide: typeof global.__SolProxy.typedSinceHide;
-	getApps: () => Promise<
-		Array<{ name: string; url: string; isRunning: boolean }>
-	>;
 	toggleDarkMode: () => void;
 	executeAppleScript: (source: string) => void;
 	setGlobalShortcut: (key: "command" | "option" | "control") => void;
@@ -23,8 +19,6 @@ class SolNative extends NativeEventEmitter {
 
 	turnOnHorizontalArrowsListeners: () => void;
 	turnOffHorizontalArrowsListeners: () => void;
-	setWindowRelativeSize: (relativeSize: number) => void;
-	resetWindowSize: typeof global.__SolProxy.resetWindowSize;
 	setWindowHeight: typeof global.__SolProxy.setHeight;
 	setShowWindowOn: (on: "screenWithFrontmost" | "screenWithCursor") => void;
 	executeBashScript: (script: string) => Promise<void>;
@@ -55,10 +49,8 @@ class SolNative extends NativeEventEmitter {
 	showWindow: typeof global.__SolProxy.showWindow;
 	showWifiQR: (ssid: string, password: string) => void;
 	updateHotkeys: (v: Record<string, string>) => void;
-	log: (message: string) => void;
 	getApplications: typeof global.__SolProxy.getApplications;
 	mkdir: typeof global.__SolProxy.mkdir;
-	cp: typeof global.__SolProxy.cp;
 
 	// Constants
 	accentColor: string;
@@ -78,12 +70,10 @@ class SolNative extends NativeEventEmitter {
 			}
 		}
 
-		this.getApps = module.getApps;
 		this.openFile = module.openFile;
 		this.toggleDarkMode = module.toggleDarkMode;
 		this.executeBashScript = module.executeBashScript;
 		this.executeAppleScript = module.executeAppleScript;
-		this.openWithFinder = module.openWithFinder;
 		this.setGlobalShortcut = module.setGlobalShortcut;
 		this.requestAccessibilityAccess = module.requestAccessibilityAccess;
 		this.setLaunchAtLogin = module.setLaunchAtLogin;
@@ -103,11 +93,9 @@ class SolNative extends NativeEventEmitter {
 			module.turnOnHorizontalArrowsListeners;
 		this.turnOffHorizontalArrowsListeners =
 			module.turnOffHorizontalArrowsListeners;
-		this.setWindowRelativeSize = module.setWindowRelativeSize;
 		this.setWindowHeight = module.setWindowHeight;
 
 		this.setWindowHeight = global.__SolProxy.setHeight;
-		this.resetWindowSize = global.__SolProxy.resetWindowSize;
 		this.hideWindow = () => {
 			const field = this.fieldOnHide?.();
 			global.__SolProxy.hideWindow(!!field?.empty, !!field?.keepTyped);
@@ -124,7 +112,6 @@ class SolNative extends NativeEventEmitter {
 		this.writeFile = global.__SolProxy.writeFile;
 		this.userName = global.__SolProxy.userName;
 		this.mkdir = global.__SolProxy.mkdir;
-		this.cp = global.__SolProxy.cp;
 
 		const constants = module.getConstants();
 
@@ -152,7 +139,6 @@ class SolNative extends NativeEventEmitter {
 
 		this.showWifiQR = module.showWifiQR;
 		this.updateHotkeys = module.updateHotkeys;
-		this.log = global.__SolProxy.log;
 		this.getApplications = global.__SolProxy.getApplications;
 	}
 }

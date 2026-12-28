@@ -90,15 +90,6 @@ void install(jsi::Runtime &rt,
     return {};
   });
 
-  auto resetWindowSize = HOSTFN("resetWindowSize", []) {
-    dispatch_async(dispatch_get_main_queue(), ^{
-      PanelManager *panelManager = [PanelManager shared];
-      [panelManager resetSize];
-    });
-
-    return {};
-  });
-
   auto hideWindow = HOSTFN("hideWindow", []) {
     // Fork: what to do with the text field (PanelManager.hideWindow(emptyField:keepTyped:)).
     BOOL emptyField = count > 0 && arguments[0].isBool() && arguments[0].getBool();
@@ -300,12 +291,6 @@ void install(jsi::Runtime &rt,
     return sol::NSStringToJsiValue(rt, userName);
   });
 
-  auto log = HOSTFN("log", []) {
-    NSString *msg = sol::jsiValueToNSString(rt, arguments[0]);
-    NSLog(@"%@", msg);
-    return {};
-  });
-
   auto getApplications = HOSTFN("getApplications", [callInvoker]) {
     return makePromise(rt, callInvoker, [](Deferred deferred) {
       // USER_INITIATED so the scan isn't starved by login-time system load
@@ -372,23 +357,6 @@ void install(jsi::Runtime &rt,
     return jsi::Value(success);
   });
 
-  auto cp = HOSTFN("cp", []) {
-    NSString *sourcePath = sol::jsiValueToNSString(rt, arguments[0]);
-    NSString *destPath = sol::jsiValueToNSString(rt, arguments[1]);
-    NSError *error = nil;
-
-    BOOL success = [[NSFileManager defaultManager] copyItemAtPath:sourcePath
-                                                           toPath:destPath
-                                                            error:&error];
-
-    if (!success || error) {
-      throw jsi::JSError(
-          rt, sol::NSStringToJsiValue(rt, error.localizedDescription));
-    }
-
-    return jsi::Value(success);
-  });
-
   auto writeFile = HOSTFN("writeFile", []) {
     NSString *path = sol::jsiValueToNSString(rt, arguments[0]);
     NSString *contents = sol::jsiValueToNSString(rt, arguments[1]);
@@ -401,7 +369,6 @@ void install(jsi::Runtime &rt,
   jsi::Object module = jsi::Object(rt);
 
   module.setProperty(rt, "setHeight", std::move(setHeight));
-  module.setProperty(rt, "resetWindowSize", std::move(resetWindowSize));
   module.setProperty(rt, "hideWindow", std::move(hideWindow));
   module.setProperty(rt, "typedSinceHide", std::move(typedSinceHide));
   module.setProperty(rt, "showWindow", std::move(showWindow));
@@ -416,10 +383,8 @@ void install(jsi::Runtime &rt,
                      std::move(getLocationAuthorizationStatus));
   module.setProperty(rt, "requestLocationAccess",
                      std::move(requestLocationAccess));
-  module.setProperty(rt, "log", std::move(log));
   module.setProperty(rt, "getApplications", std::move(getApplications));
   module.setProperty(rt, "mkdir", std::move(mkdir));
-  module.setProperty(rt, "cp", std::move(cp));
 
   rt.global().setProperty(rt, "__SolProxy", std::move(module));
 }
