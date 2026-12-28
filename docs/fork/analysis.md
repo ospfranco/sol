@@ -32,8 +32,8 @@ index.js -> src/app.tsx -> StoreProvider(root) -> containers/root.container.tsx 
 ### 1.2 JS <-> native channels
 
 1. **Classic module `SolNative`** (an `RCTEventEmitter`). Swift `macos/sol-macOS/lib/SolNative.swift`, ObjC export table `macos/sol-macOS/lib/SolNative.mm:29-113`. These methods are async (promise or fire-and-forget): AppleScript/bash execution, paste/insert to the frontmost app, toasts, hotkey registration, launch at login, and so on. Constants: `accentColor` and `OSVersion` (`SolNative.swift:20-27`).
-2. **JSI `global.__SolProxy`** installed by the synchronous `install()` (`SolNative.mm:12-27` -> `JSIBindings.mm:55-820`). These functions are synchronous or return promises created through `AsyncJS.h`: `setHeight`, `resetWindowSize`, `hide/showWindow`, fs (`ls`, `exists`, `readFile`, `writeFile`, `mkdir`, `keepCopy`), `getWifiPassword`, `getWifiInfo`, `getApplications`, `createFolderWatcher` (a JSI HostObject in `FolderWatcherJSI.mm`), `log`, `userName`. Registered at `JSIBindings.mm:783-817`. Types are in `src/globals.d.ts:50-110`.
-3. **Events native -> JS.** `SolEmitter` singleton (`macos/sol-macOS/lib/SolEmitter.swift`) dispatches through the RCTEventEmitter only while JS listeners exist (`hasListeners`, toggled in `SolNative.swift:30-36`). Supported events (`SolNative.swift:47-60`): `keyDown`, `keyUp`, `onShow`, `onHide`, `hotkey`, `applicationsChanged` (emitted, but the JS listener is commented out at `ui.store.tsx:1388-1391`).
+2. **JSI `global.__SolProxy`** installed by the synchronous `install()` (`SolNative.mm:12-27` -> `JSIBindings.mm:55-820`). These functions are synchronous or return promises created through `AsyncJS.h`: `setHeight`, `hide/showWindow`, fs (`ls`, `exists`, `readFile`, `writeFile`, `mkdir`, `keepCopy`), `getWifiPassword`, `getWifiInfo`, `getApplications`, `userName`. Registered at `JSIBindings.mm:783-817`. Types are in `src/globals.d.ts:50-110`.
+3. **Events native -> JS.** `SolEmitter` singleton (`macos/sol-macOS/lib/SolEmitter.swift`) dispatches through the RCTEventEmitter only while JS listeners exist (`hasListeners`, toggled in `SolNative.swift:30-36`). Supported events (`SolNative.swift:47-60`): `keyDown`, `keyUp`, `onShow`, `onHide`, `hotkey`, `scriptsChanged` (from `ScriptsWatcher.swift`), `applicationsChanged` (emitted, but the JS listener is commented out at `ui.store.tsx:1388-1391`).
 4. **`src/lib/SolNative.ts`** wraps both channels in one class (`solNative` singleton). Every native call has to be declared and assigned by hand here (`SolNative.ts:3-128` declarations, `130-238` assignments).
 
 ### 1.3 Keyboard handling (important to understand before changing UX)
@@ -59,7 +59,7 @@ All key logic lives in one large switch in `src/stores/keystroke.store.ts` (862 
 | `ui` | `ui.store.tsx` (1394 lines) | Almost everything: `focusedWidget`, `query`, `selectedIndex`, apps, custom items, bookmarks, translation results, temporary results (calculator, units, timezones, IP), all settings, frequencies and selection timestamps (ranking), query history, keyboard recorder state, confirm dialog, persistence to config.json/state.json, appearance-change restart. |
 | `keystroke` | `keystroke.store.ts` (862) | Global key dispatch (see 1.3), Enter actions per widget, modifier state. |
 | `emoji` | `emoji.store.tsx` (187) | Emoji catalog (`lib/emojis.ts`, 17.6k lines) + symbols, macOS-version filtering, skin tone, frequently used, 7-column grid. Search by Slack shortcode and keyword (`lib/emojiSearch.ts`, fork spec 5), and what Enter does with an emoji (paste, or copy with ⌘ or ⌥), for the picker and the main search. |
-| `scripts` | `scripts.store.tsx` (77) | Loads `~/.config/sol/scripts/*.sh|*.applescript` with `# name:` / `# icon:` metadata, watched with the JSI folder watcher. |
+| `scripts` | `scripts.store.tsx` (77) | Loads `~/.config/sol/scripts/*.sh|*.applescript` with `# name:` / `# icon:` metadata, again on every `scriptsChanged` event. |
 | helpers | `ui.store.helpers.ts` (557) | Pure functions: calculator normalization (EU decimals), unit and timezone parsing, match tiers, bookmark traversal. Good unit-test targets. |
 | static items | `items.tsx` (842), `systemPreferences.tsx` (292) | The built-in command list (`createBaseItems`) and the System Settings panes. |
 | persistence | `config.ts` (file I/O), `persisted-config.ts` (the table of saved values) | See section 4. |
@@ -160,10 +160,10 @@ Add a parser in `ui.store.helpers.ts` returning a `TemporaryResult` (see `create
 - **Sync or high-frequency method**: add a `HOSTFN("foo", [...])` in `JSIBindings.mm` (the macro is in `SolMacros.h`), register it with `module.setProperty(rt, "foo", ...)` (around line 785), type it in `src/globals.d.ts` `__SolProxy`, and wire it in `SolNative.ts`. For async work use `makePromise(rt, callInvoker, ...)` as in `getApplications` (`JSIBindings.mm`). Swift classes must be `@objc` to be visible through `sol-Swift.h` / `sol_debug-Swift.h` (`JSIBindings.mm:13-17`).
 - **New event**: add a method to `SolEmitter.swift`, add the name to `supportedEvents` (`SolNative.swift:47-60`), and `solNative.addListener("name", ...)` in a store (remove it in `cleanUp`).
 - **New pod or SPM dependency**: `macos/Podfile` then `bun pods`. LaunchAtLogin comes from SPM in the pbxproj.
-- **New entitlement or usage string**: `macos/sol-macOS/sol-macOS.entitlements` (the one actually used by both configs, pbxproj lines 674/714) and `Info.plist`. `sol.entitlements` is unused.
+- **New entitlement or usage string**: `macos/sol-macOS/sol-macOS.entitlements` (the one actually used by both configs, pbxproj lines 674/714) and `Info.plist`.
 
 ### 3.7 New user script (no code change)
-Drop `foo.sh` or `foo.applescript` into `~/.config/sol/scripts/` with `# name: Foo` and `# icon: 🚀` header lines. It shows up live. Only `.sh` and `.applescript` are allowed (`scripts.store.tsx:36-41`). Extending to `.py` etc. is a one-line change, but they would still run through `zsh -l -c <content>`.
+Drop `foo.sh` or `foo.applescript` into `~/.config/sol/scripts/` with `# name: Foo` and `# icon: 🚀` header lines. It shows up live, also when the folder, one above it or the script itself is a link (`ScriptsWatcher.swift`). Only `.sh` and `.applescript` are allowed (`scripts.store.tsx:36-41`). Extending to `.py` etc. is a one-line change, but they would still run through `zsh -l -c <content>`.
 
 ---
 
@@ -245,7 +245,7 @@ Notes:
 - **Lint/format:** `biome.json` (only 2 rule tweaks) **and** `.prettierrc` (no semicolons, single quotes) coexist. Files are mixed: older ones in prettier style (`root.container.tsx`, `shortcuts.tsx`, `translator.ts`), newer ones in biome style (tabs, double quotes). `biome lint src`: 27 errors, 55 warnings (mostly unused imports, `useImportType`, `noTsIgnore`). `biome format src`: 41 files not formatted. Pick one formatter (biome) and do a single formatting commit, ideally upstream-compatible to keep merges cheap.
 - **Large files / hotspots:** `lib/emojis.ts` 17,665 (data), `ui.store.tsx` 1,394 (god store), `keystroke.store.ts` 862 (big switch with a lot of commented-out code), `items.tsx` 842, `JSIBindings.mm` 822.
 - **TODO/FIXME:** only 1. `ui.store.tsx:1198` (onHotKey duplicates keystroke Enter logic). The real debt is undocumented (section 8).
-- **Dead code:** `Widget.GOOGLE_MAP` branches, `FileConstants.swift`, `FileManager.extension.swift`, and the commented-out `applicationsChanged` listener.
+- **Dead code:** `Widget.GOOGLE_MAP` branches and the commented-out `applicationsChanged` listener.
 - **Duplication:** item-list assembly (`ui.store.tsx:525-531` vs `1186-1192`), Enter execution (`keystroke.store.ts` vs `ui.onHotKey`).
 
 ---
@@ -285,7 +285,7 @@ Notes:
 
 ### Window / focus
 18. **Hide on resign key** (`Panel.swift:46-50`): an AppleScript permission prompt or a TCC dialog steals key status and hides Sol mid-flow.
-19. **Fixed width of 700 px** (`PanelManager.swift:9`). The height follows JS layout on every `onLayout` (each call does a `setFrame`), which can cause jank. `setRelativeSize` uses `NSScreen.main` and not the panel's screen (lines 82-96).
+19. **Fixed width of 700 px** (`PanelManager.swift:9`). The height follows JS layout on every `onLayout` (each call does a `setFrame`), which can cause jank.
 20. **Appearance change restarts the whole JS runtime** (`ui.store.tsx:1105-1127`, issue #283) and loses transient state. It is the source of the crash fixed in Nov 2026 (`AsyncJS.h`).
 21. **Clicking the Sol logo calls `DevSettings.reload()`** (`components/MainInput.tsx:22-24,39-46`), even in release builds.
 22. *Moving windows between Spaces: removed (spec 6).*
@@ -295,7 +295,7 @@ Notes:
 24. *The clipboard manager: removed (spec 6).*
 
 ### Permissions / robustness
-25. `getWifiInfo` ignores the `getifaddrs` return value, never calls `freeifaddrs` (leak), dereferences `ifa_addr` without a NULL check (possible crash on interfaces without an address), and only looks at `en0` (`JSIBindings.mm:153-191`).
+25. `getWifiInfo` only looks at `en0` (`JSIBindings.mm`). *Its leak and possible crash: fixed in the fork.*
 26. *Killing processes: removed (spec 6).*
 27. *The calendar: removed (spec 6).*
 28. The app scan runs on **every** show (point 5) and adds latency to the first frame.
@@ -307,7 +307,7 @@ Notes:
 
 ## 9. Suggested first moves for the fork (derived from the above)
 1. **Make builds independent of upstream:** your own bundle id (e.g. `com.weaselandfox.sol`), team id, Sparkle feed and EdDSA key (or Sparkle off), `SENTRY_DISABLE_AUTO_UPLOAD=true`, remove the dev Sentry email, fix or remove the `bun dev` script, and add `test`/`lint` scripts. Keep these edits small so upstream merges stay easy.
-2. **Quick bug fixes with high value:** down-arrow bounds (8.10), the `getWifiInfo` leak and crash (8.25).
+2. **Quick bug fixes with high value:** down-arrow bounds (8.10).
 3. **Performance:** event-driven app list instead of a rescan per show (8.5).
 4. *Privacy: local favicons (8.9), done in the fork.*
 5. **UX:** an arbitrary main hotkey via the existing recorder (8.12), item hotkeys on key-down (8.14), non-colliding defaults (8.13), configurable panel width.

@@ -1,58 +1,37 @@
 import Foundation
 
 @objc
-class BookmarkHelper:NSObject {
-    
-  static func requestFullDiskAccess() {
-    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
+class BookmarkHelper: NSObject {
+  // Fork: in the fixture's home in the E2E build (Testing/E2E.swift).
+  private static var safariBookmarks: URL {
+    E2E.libraryDirectory(
+      FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library", isDirectory: true)
+    ).appendingPathComponent("Safari/Bookmarks.plist")
   }
-  
-  static func hasFullDiskAccess() -> Bool {
-    do {
-      // Fork: the fixture's home in the E2E build (Testing/E2E.swift).
-      let homeUrl = E2E.libraryDirectory(try FileManager.default.url(for: .libraryDirectory, in: .userDomainMask, appropriateFor: nil, create: false))
-      let file = homeUrl.appendingPathComponent("/Safari/Bookmarks.plist")
-      
-      if file.startAccessingSecurityScopedResource() {
-        return NSDictionary(contentsOf: file) != nil
-      } else {
-        return false
-      }
-    } catch {
-      return false
-    }
-  }
-  
-  static func getSafariBookmars() -> [[String: String]]? {
-    do {
-      // Fork: the fixture's home in the E2E build (Testing/E2E.swift).
-      let homeUrl = E2E.libraryDirectory(try FileManager.default.url(for: .libraryDirectory, in: .userDomainMask, appropriateFor: nil, create: false))
-      let file = homeUrl.appendingPathComponent("/Safari/Bookmarks.plist")
-      
-      if file.startAccessingSecurityScopedResource() {
-        if let plist = NSDictionary(contentsOf: file) {
-          return extractBookmarksFrom(dict: plist)
-        } else {
-          return nil
-        }
-      } else {
-        return nil
-      }
-    } catch {
-      return nil
-    }
-  }
-  
-  static func extractBookmarksFrom(dict: NSDictionary) -> [[String: String]] {
-      if let children: [NSDictionary] = dict["Children"] as! [NSDictionary]? {
-        return (children.map(extractBookmarksFrom).flatMap{$0}.filter { !$0.isEmpty })
-      } else if let url: String = dict["URLString"] as! String? {
-          let uriDictionary = (dict["URIDictionary"] as! NSDictionary?)!
-          let title = (uriDictionary["title"] as! String?)!
 
-        return [["title": title, "url": url]]
-      } else {
-        return [[:]]
-      }
+  /// macOS lets only apps with Full Disk Access open this file.
+  static func hasFullDiskAccess() -> Bool {
+    guard let file = try? FileHandle(forReadingFrom: safariBookmarks) else { return false }
+    try? file.close()
+    return true
+  }
+
+  /// Safari's bookmarks, each with a `title` and `url`; none if the file can't be read.
+  static func getSafariBookmarks() -> [[String: String]] {
+    guard let data = try? Data(contentsOf: safariBookmarks),
+      let root = try? PropertyListSerialization.propertyList(from: data, format: nil)
+    else { return [] }
+    return bookmarks(in: root)
+  }
+
+  private static func bookmarks(in entry: Any) -> [[String: String]] {
+    guard let entry = entry as? [String: Any] else { return [] }
+    if let children = entry["Children"] as? [Any] {
+      return children.flatMap(bookmarks)
+    }
+    guard let url = entry["URLString"] as? String else { return [] }
+    let title = (entry["URIDictionary"] as? [String: Any])?["title"] as? String ?? ""
+    return [["title": title.isEmpty ? url : title, "url": url]]
   }
 }

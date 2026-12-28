@@ -68,4 +68,8 @@ class SolEmitter {
   func onHide() {
     dispatch(name: "onHide", body: [])
   }
+
+  func scriptsChanged() {
+    dispatch(name: "scriptsChanged", body: [])
+  }
 }

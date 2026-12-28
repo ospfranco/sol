@@ -1,9 +1,13 @@
 import Foundation
-import HotKey
 import LaunchAtLogin
 
 @objc(SolNative)
 class SolNative: RCTEventEmitter {
+  /// AppleScripts run here, one at a time: one can take as long as the app it talks to, and React
+  /// Native calls all of this module's methods on one queue.
+  private static let appleScriptQueue = DispatchQueue(
+    label: "com.ospfranco.sol.applescript", qos: .userInitiated)
+
   override init() {
     super.init()
     SolEmitter.sharedInstance.registerEmitter(emitter: self)
@@ -12,6 +16,8 @@ class SolNative: RCTEventEmitter {
         withName: "applicationsChanged",
         body: [])
     }
+    ScriptsWatcher.shared.start(
+      folder: E2E.configRoot.appendingPathComponent("scripts", isDirectory: true))
   }
 
   @objc override func constantsToExport() -> [AnyHashable: Any]! {
@@ -36,16 +42,14 @@ class SolNative: RCTEventEmitter {
     SolEmitter.sharedInstance.hasListeners = false
   }
 
-  @objc override static func requiresMainQueueSetup() -> Bool {
-    return true
+  /// The JS runtime goes, as at a restart: the screen that wanted the arrow keys goes with it.
+  override func invalidate() {
+    super.invalidate()
+    turnOffHorizontalArrowsListeners()
   }
 
-  func sendKeyDown(characters: String) {
-    sendEvent(
-      withName: "keyDown",
-      body: [
-        "key": characters
-      ])
+  @objc override static func requiresMainQueueSetup() -> Bool {
+    return true
   }
 
   @objc override func supportedEvents() -> [String]? {
@@ -56,16 +60,9 @@ class SolNative: RCTEventEmitter {
       "onHide",
       "hotkey",
       "applicationsChanged",
+      "scriptsChanged",
       "e2eRequest",  // Fork: the E2E test bridge's requests to JS (src/testing/)
     ]
-  }
-
-  @objc func getApps(
-    _ resolve: @escaping RCTPromiseResolveBlock,
-    rejecter reject: RCTPromiseRejectBlock
-  ) {
-    let apps = ApplicationSearcher.shared.getAllApplications()
-    resolve(apps)
   }
 
   @objc func openFile(_ path: String) {
@@ -74,41 +71,22 @@ class SolNative: RCTEventEmitter {
     NSWorkspace.shared.open(URL(fileURLWithPath: path))
   }
 
-  @objc func openWithFinder(_ path: String) {
-    guard let URL = URL(string: path) else {
-      return
-    }
-
-    let configuration = NSWorkspace.OpenConfiguration()
-    configuration.promptsUserIfNeeded = true
-
-    let finder = NSWorkspace.shared
-      .urlForApplication(withBundleIdentifier: "com.apple.finder")
-    NSWorkspace.shared.open(
-      [URL],
-      withApplicationAt: finder!,
-      configuration: configuration
-    )
-  }
-
   @objc func toggleDarkMode() {
-    DarkMode.isEnabled = !DarkMode.isEnabled
+    SolNative.appleScriptQueue.async {
+      DarkMode.isEnabled = !DarkMode.isEnabled
+    }
   }
 
   @objc func executeAppleScript(
-    _ source: String, resolve: RCTPromiseResolveBlock,
-    reject: RCTPromiseRejectBlock
+    _ source: String, resolve: @escaping RCTPromiseResolveBlock,
+    reject: @escaping RCTPromiseRejectBlock
   ) {
-
-    let error = AppleScriptHelper.runAppleScript(source)
-    if error == nil {
-      resolve(nil)
-    } else {
-      reject(
-        "AppleScriptError",
-        error!["NSAppleScriptErrorMessage"] as? String,
-        nil
-      )
+    SolNative.appleScriptQueue.async {
+      if let error = AppleScriptHelper.runAppleScript(source) {
+        reject("AppleScriptError", error["NSAppleScriptErrorMessage"] as? String, nil)
+      } else {
+        resolve(nil)
+      }
     }
   }
 
@@ -123,25 +101,8 @@ class SolNative: RCTEventEmitter {
 
   @objc func setGlobalShortcut(_ key: String) {
     if E2E.intercept("setGlobalShortcut", ["key": key]) { return }  // Fork: E2E records it
-    HotKeyManager.shared.mainHotKey?.isPaused = true
-    if key == "command" {
-      HotKeyManager.shared.mainHotKey = HotKey(
-        key: .space,
-        modifiers: [.command],
-        keyDownHandler: PanelManager.shared.toggle
-      )
-    } else if key == "option" {
-      HotKeyManager.shared.mainHotKey = HotKey(
-        key: .space,
-        modifiers: [.option],
-        keyDownHandler: PanelManager.shared.toggle
-      )
-    } else if key == "control" {
-      HotKeyManager.shared.mainHotKey = HotKey(
-        key: .space,
-        modifiers: [.control],
-        keyDownHandler: PanelManager.shared.toggle
-      )
+    DispatchQueue.main.async {
+      HotKeyManager.shared.setMainHotKey(key)
     }
   }
 
@@ -214,27 +175,20 @@ class SolNative: RCTEventEmitter {
   }
 
   @objc func turnOnHorizontalArrowsListeners() {
-    HotKeyManager.shared.catchHorizontalArrowsPress = true
+    DispatchQueue.main.async {
+      HotKeyManager.shared.catchHorizontalArrowsPress = true
+    }
   }
 
   @objc func turnOffHorizontalArrowsListeners() {
-    HotKeyManager.shared.catchHorizontalArrowsPress = false
-  }
-
-  @objc func setWindowRelativeSize(_ relative: NSNumber) {
     DispatchQueue.main.async {
-      PanelManager.shared.setRelativeSize(relative as! Double)
+      HotKeyManager.shared.catchHorizontalArrowsPress = false
     }
   }
 
   @objc func setShowWindowOn(_ on: String) {
-    switch on {
-    case "screenWithFrontmost":
-      PanelManager.shared.setPreferredScreen(.frontmost)
-      break
-    default:
-      PanelManager.shared.setPreferredScreen(.withMouse)
-      break
+    DispatchQueue.main.async {
+      PanelManager.shared.setPreferredScreen(on == "screenWithFrontmost" ? .frontmost : .withMouse)
     }
   }
 
@@ -267,7 +221,7 @@ class SolNative: RCTEventEmitter {
     _ resolve: RCTPromiseResolveBlock,
     rejecter _: RCTPromiseRejectBlock
   ) {
-    let bookmarks = BookmarkHelper.getSafariBookmars()
+    let bookmarks = BookmarkHelper.getSafariBookmarks()
     resolve(bookmarks)
   }
 
@@ -324,7 +278,9 @@ class SolNative: RCTEventEmitter {
   @objc func updateHotkeys(_ hotkeys: NSDictionary) {
     if E2E.intercept("updateHotkeys", ["hotkeys": hotkeys]) { return }  // Fork: E2E records it
     guard let hotkeys = hotkeys as? [String: String] else { return }
-    HotKeyManager.shared.updateHotkeys(hotkeyMap: hotkeys)
+    DispatchQueue.main.async {
+      HotKeyManager.shared.updateHotkeys(hotkeyMap: hotkeys)
+    }
   }
 
   // Fork: the JS side of the E2E test bridge (src/testing/); no-ops outside the E2E build.

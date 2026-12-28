@@ -1,6 +1,6 @@
 import { KeyboardShortcutRecorderView } from "components/KeyboardShortcutRecorderView";
 import { observer } from "mobx-react-lite";
-import { type FC, useState } from "react";
+import { type FC, useEffect, useState } from "react";
 import { View } from "react-native";
 import { useStore } from "store";
 import { About } from "./settings/about";
@@ -24,6 +24,8 @@ export const SettingsWidget: FC = observer(() => {
 	const showKeyboardRecorder = store.ui.showKeyboardRecorder;
 	// Fork: the access bar opens Settings on Access
 	const [selected, setSelected] = useState<ITEM>(store.ui.settingsPage);
+	// Leaving the settings, as when Sol is hidden, closes the recorder too
+	useEffect(() => () => store.ui.closeKeyboardRecorder(), [store]);
 	return (
 		<View className="flex-1 flex-row">
 			<Sidebar setSelected={setSelected as any} selected={selected} />

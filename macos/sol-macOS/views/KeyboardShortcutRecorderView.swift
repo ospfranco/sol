@@ -3,7 +3,6 @@ import Cocoa
 class KeyboardShortcutRecorderView: NSView {
   private let instructionLabel = NSTextField(labelWithString: "Enter Key Combination")
   private let valueLabel = NSTextField(labelWithString: "waiting...")
-  private var isRecording = false
   private let recorder = KeyboardShortcutRecorder()
 
   // Add the callback properties
@@ -87,7 +86,15 @@ class KeyboardShortcutRecorderView: NSView {
       }
     }
 
+    // A hidden panel must not keep the keyboard. JS closes the recorder with its page.
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(panelDidHide), name: PanelManager.didHide, object: nil)
+
     startRecording()
+  }
+
+  @objc private func panelDidHide() {
+    recorder.stopRecording()
   }
 
   deinit {
@@ -101,9 +108,12 @@ class KeyboardShortcutRecorderView: NSView {
   }
 
   private func startRecording() {
-    isRecording = true
-    valueLabel.stringValue = "Press your Hotkey..."
-    recorder.startRecording()
+    if recorder.startRecording() {
+      valueLabel.stringValue = "Press your Hotkey..."
+    } else {
+      instructionLabel.stringValue = "Sol needs Accessibility access"
+      valueLabel.stringValue = "Allow it in Settings → Access"
+    }
   }
 
 }

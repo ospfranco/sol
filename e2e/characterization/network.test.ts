@@ -69,3 +69,19 @@ describe("typing", () => {
 		expect(requests).toBe("none");
 	});
 });
+
+describe("Wi-Fi password", () => {
+	test("why it can't be read is shown in a toast", async () => {
+		await sol().type("copy wi-fi");
+		await sol().expectRow(0, { text: "Copy Wi-Fi Password to Clipboard" });
+		await sol().press("enter");
+		await sol().expectEffects([
+			{ kind: "getWifiPassword" },
+			{
+				kind: "toast",
+				text: "Could not retrieve password: Wi-Fi is not available in the E2E build",
+				variant: "error",
+			},
+		]);
+	});
+});

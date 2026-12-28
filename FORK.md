@@ -104,6 +104,11 @@ Kept small, so upstream merges stay easy:
 - **Small fixes the tests needed**, useful in every build: time comes from `src/lib/clock.ts`;
   the home directory comes from native instead of `/Users/<name>` (bookmarks,
   preference panes); the scripts settings page shows the real scripts folder.
+- **Native fixes:** a change in the scripts folder shows up at once (`ScriptsWatcher.swift`); an
+  AppleScript that waits for another app holds up nothing else; opening the panel doesn't wait for
+  an app that hangs; the script output window shows all output, up to its last 200 KB; Wi-Fi QR
+  codes work for every name and password; one odd Safari bookmark no longer hides all bookmarks;
+  the shortcut recorder has the keyboard only while it records. Unused native code is gone.
 - **A crash fix:** `LoadingBar.tsx` animates its border colour on the native driver. On the JS
   driver each frame went through `setNativeProps`, which races the main thread's layout in
   React Native 0.81 and could crash Sol (`docs/fork/e2e-step3.md`, *The app crashes*).
