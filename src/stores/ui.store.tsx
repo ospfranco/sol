@@ -174,8 +174,9 @@ export const createUIStore = (root: IRootStore) => {
 			status = await solNative.getLaunchAtLoginStatus();
 			if (wanted !== store.launchAtLogin) return; // chosen anew meanwhile
 		}
-		const isRegistered = status === "enabled" || status === "requiresApproval";
-		if (status == null || isRegistered !== wanted) {
+		const isRegistered = () =>
+			status === "enabled" || status === "requiresApproval";
+		if (status == null || isRegistered() !== wanted) {
 			({ status, error } = await solNative.setLaunchAtLogin(wanted));
 		}
 		store.setLaunchAtLoginStatus(status);
@@ -187,7 +188,7 @@ export const createUIStore = (root: IRootStore) => {
 				"error",
 				10,
 			);
-		} else if (wanted !== (status === "enabled")) {
+		} else if (wanted ? status !== "enabled" : isRegistered() || error) {
 			solNative.showToast(
 				`Could not switch ${wanted ? "on" : "off"} Open at Login${error ? `: ${error}` : ""}`,
 				"error",
@@ -453,19 +454,30 @@ export const createUIStore = (root: IRootStore) => {
 			}
 		},
 		deleteCustomItem: (itemId: string) => {
+			const form = store.quickLinkForm;
+			if (form && findEdited(store.customItems, form)?.id === itemId) {
+				store.quickLinkForm = null;
+			}
 			store.customItems = store.customItems.filter((i) => i.id !== itemId);
 			store.removeShortcut(itemId);
-			if (store.quickLinkForm?.itemId === itemId) store.quickLinkForm = null;
 		},
 		/** Opens the form for a new quick link or, given one, to edit it. */
 		openQuickLinkForm: (item?: Item) => {
 			const itemId = item?.id ?? null;
+			const form = store.quickLinkForm;
 			// One that is still open for the same link goes on
-			if (store.quickLinkForm?.itemId !== itemId) {
+			const isOpen =
+				form != null &&
+				(item
+					? findEdited(store.customItems, form)?.id === itemId
+					: form.itemId == null);
+			if (!isOpen) {
 				store.quickLinkForm = {
 					itemId,
 					original: item ? { ...item } : null,
-					knownIds: store.customItems.map(({ id }) => id),
+					others: store.customItems
+						.filter(({ id }) => id !== itemId)
+						.map((link) => ({ ...link })),
 					name: item?.name ?? "",
 					text: item?.text ?? "",
 					icon: item?.icon || "Apple",
@@ -486,8 +498,14 @@ export const createUIStore = (root: IRootStore) => {
 			if (!store.quickLinkForm) return;
 			const { original, name, text, icon, color } = store.quickLinkForm;
 			const edited = findEdited(store.customItems, store.quickLinkForm);
+			const isFree =
+				original && store.customItems.every(({ id }) => id !== original.id);
 			const link = fillInQuickLink(
-				edited ?? original ?? { id: newItemId(), type: ItemType.CUSTOM },
+				edited ?? {
+					type: ItemType.CUSTOM,
+					...original,
+					id: isFree ? original.id : newItemId(),
+				},
 				{ name, text, icon, color },
 			);
 			if (!link) {

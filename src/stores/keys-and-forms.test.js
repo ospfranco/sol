@@ -672,4 +672,83 @@ describe("two quick links with the same id in config.json", () => {
 		expect(ui.customItems).toEqual([WIKI]);
 		expect(ui.shortcuts.wiki).toBe("command+option+1");
 	});
+
+	describe("and an edit by hand while the form is open", () => {
+		const HANDBOOK = expect.objectContaining({
+			name: "Handbook",
+			text: WIKI.text,
+		});
+		/** Opens the form on a link, renames it, and saves it after the edit. */
+		const save = (link, name, customItems) => {
+			ui.openQuickLinkForm(ui.customItems[link]);
+			ui.fillQuickLinkForm({ name });
+			write({ customItems });
+			ui.saveQuickLink();
+			const ids = ui.customItems.map(({ id }) => id);
+			expect(new Set(ids).size).toBe(ids.length);
+		};
+		const docs = expect.objectContaining({ name: "Docs", text: DOCS.text });
+		const wiki = expect.objectContaining({ name: WIKI.name, text: WIKI.text });
+
+		test("the edited one deleted: the other, now with its id, stays", () => {
+			save(0, "Handbook", [DOCS]);
+			expect(ui.customItems).toEqual([docs, HANDBOOK]);
+		});
+
+		test("the edited one given another id: that one is saved", () => {
+			save(0, "Handbook", [{ ...WIKI, id: "new" }, DOCS]);
+			expect(ui.customItems).toEqual([HANDBOOK, docs]);
+			expect(ui.customItems[0].id).toBe("new");
+		});
+
+		test("the two swapped: the edited one is saved", () => {
+			save(0, "Handbook", [DOCS, WIKI]);
+			expect(ui.customItems).toEqual([docs, HANDBOOK]);
+		});
+
+		test("the second edited, the first deleted or the two swapped: no second copy", () => {
+			const manual = expect.objectContaining({
+				name: "Manual",
+				text: DOCS.text,
+			});
+			save(1, "Manual", [DOCS]);
+			expect(ui.customItems).toEqual([manual]);
+			write({ customItems: [WIKI, DOCS] });
+			save(1, "Manual", [DOCS, WIKI]);
+			expect(ui.customItems).toEqual([manual, wiki]);
+		});
+
+		test("ids handed on, also to a link that was edited too: none is lost", () => {
+			write({ customItems: [WIKI, { ...DOCS, id: "docs" }] });
+			const moved = { ...DOCS, id: "wiki", name: "Documents" };
+			save(0, "Handbook", [{ ...WIKI, id: "new" }, moved]);
+			expect(ui.customItems).toEqual([HANDBOOK, moved]);
+
+			write({ customItems: [WIKI, { ...DOCS, id: "docs" }] });
+			save(0, "Handbook", [moved]);
+			expect(ui.customItems).toEqual([moved, HANDBOOK]);
+		});
+
+		test("a new link in its place, with its id: that one stays", () => {
+			const other = { ...WIKI, name: "Other", text: "https://example.com" };
+			save(0, "Handbook", [other]);
+			expect(ui.customItems).toEqual([other, HANDBOOK]);
+		});
+
+		test("its name changed too: the same link is saved", () => {
+			save(0, "Handbook", [{ ...WIKI, name: "The Wiki" }, DOCS]);
+			expect(ui.customItems).toEqual([HANDBOOK, docs]);
+		});
+
+		test("editing or deleting the other, now with its id, is about that one", () => {
+			ui.openQuickLinkForm(ui.customItems[0]);
+			ui.fillQuickLinkForm({ name: "Handbook" });
+			write({ customItems: [DOCS] });
+			ui.deleteCustomItem("wiki");
+			expect(ui.quickLinkForm.name).toBe("Handbook");
+			write({ customItems: [DOCS, { ...DOCS, id: "x" }] });
+			ui.openQuickLinkForm(ui.customItems[0]);
+			expect(ui.quickLinkForm.name).toBe("Docs");
+		});
+	});
 });

@@ -13,31 +13,44 @@ export interface QuickLinkForm extends QuickLinkFields {
 	itemId: string | null;
 	/** That link as it was when the form opened, */
 	original: Item | null;
-	/** and the ids of all links then. */
-	knownIds: string[];
+	/** and all other links then. */
+	others: Item[];
 }
 
+const LOOKS = ["name", "text", "icon", "color", "isApplescript"] as const;
+/** In how many fields two links are the same. */
+const likeness = (a: Item, b: Item) =>
+	[...LOOKS, "alias" as const].filter(
+		(key) => (a[key] || "") === (b[key] || ""),
+	).length;
+const looksLike = (a: Item, b: Item) =>
+	LOOKS.every((key) => (a[key] || "") === (b[key] || ""));
+
 /**
- * The link the form edits, among `links` as they are now. An edit of config.json by hand can give
- * it another id, also one that has none there: its id then comes from all that is in it. So a link
- * that is new since the form opened, and the only one that looks the same, is that link.
+ * The link the form edits, among `links` as they are now. An edit of config.json by hand can give it
+ * another id, or its id to another link. So a link that was another one when the form opened is
+ * never it, whatever its id. Without a sure answer there is none: saving then adds a link, which is
+ * better than losing one.
  */
 export function findEdited(
 	links: Item[],
-	{ itemId, original, knownIds }: QuickLinkForm,
+	{ itemId, original, others }: QuickLinkForm,
 ): Item | undefined {
-	const same = links.find(({ id }) => id === itemId);
-	if (same || !original) return same;
-	const alike = links.filter(
-		(link) =>
-			!knownIds.includes(link.id) &&
-			link.name === original.name &&
-			link.text === original.text &&
-			link.icon === original.icon &&
-			link.color === original.color &&
-			!!link.isApplescript === !!original.isApplescript,
-	);
-	return alike.length === 1 ? alike[0] : undefined;
+	if (!original) return undefined;
+	const candidates = links.filter((link) => {
+		const own = likeness(link, original);
+		return !others.some((other) => {
+			const theirs = likeness(link, other);
+			return theirs > own || (theirs === own && link.id === other.id);
+		});
+	});
+	const same = candidates.find(({ id }) => id === itemId);
+	if (same && looksLike(same, original)) return same;
+	const alike = candidates.filter((link) => looksLike(link, original));
+	if (alike.length > 0) return alike.length === 1 ? alike[0] : undefined;
+	return same?.name === original.name || same?.text === original.text
+		? same
+		: undefined;
 }
 
 export const QUICK_LINK_COLORS = [

@@ -934,6 +934,34 @@ describe("launch at login", () => {
 		expect(json(CONFIG).launchAtLogin).toBe(true);
 	});
 
+	for (const [status, error] of [
+		["requiresApproval", "Not permitted"],
+		["requiresApproval", null],
+		["enabled", "Not permitted"],
+		["notRegistered", "Not permitted"],
+	]) {
+		for (const how of ["the switch", "an edit of config.json"]) {
+			test(`${how} to off that macOS refuses gives a toast (${status}, ${error})`, async () => {
+				save(CONFIG, ON);
+				loginItem.status = "requiresApproval";
+				const { ui } = await startSol();
+				loginItem.answer = { status, error };
+				if (how === "the switch") ui.setLaunchAtLogin(false);
+				else {
+					save(CONFIG, { ...ON, launchAtLogin: false });
+					emit("onShow");
+				}
+				await settle();
+				expect(switched()).toEqual([false]);
+				expect(toasts()).toEqual([
+					expect.stringMatching(
+						error ? /switch off.*: Not permitted$/ : /switch off/,
+					),
+				]);
+			});
+		}
+	}
+
 	test("the switch pressed while a launch still asks for the status wins", async () => {
 		save(CONFIG, ON);
 		const { ui } = await startSol();
