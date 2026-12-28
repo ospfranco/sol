@@ -140,6 +140,7 @@ export async function startSol() {
 	root.cleanUp = () => {
 		root.ui.cleanUp();
 		root.keystroke.cleanUp();
+		root.scripts.cleanUp();
 	};
 	running = root;
 	await settle();
