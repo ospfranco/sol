@@ -360,6 +360,35 @@ describe("the quick-link form", () => {
 		expect(fields()).toEqual(["Docs", " "]);
 	});
 
+	/** Edits the quick links in config.json by hand while Sol is hidden, then opens it. */
+	const editFile = async (customItems) => {
+		emit("onHide");
+		const config = JSON.parse(files.get(CONFIG));
+		files.set(CONFIG, JSON.stringify({ ...config, customItems }));
+		emit("onShow");
+		await settle();
+		expect(ui.customItems).toEqual(customItems);
+	};
+
+	test("stays when Sol opens and loads settings edited by hand; saving keeps that edit", async () => {
+		edit("Team Wiki");
+		ui.fillQuickLinkForm({ name: "Handbook" });
+		await editFile([{ ...WIKI, alias: "tw" }]);
+		expect(ui.focusedWidget).toBe("CREATE_ITEM");
+		expect(fields()).toEqual(["Handbook", WIKI.text]);
+		ui.saveQuickLink();
+		expect(ui.customItems).toEqual([{ ...WIKI, alias: "tw", name: "Handbook" }]);
+	});
+
+	test("is saved as a link again when that edit took the link away", async () => {
+		edit("Team Wiki");
+		ui.fillQuickLinkForm({ name: "Handbook" });
+		await editFile([SCRIPT]);
+		expect(fields()).toEqual(["Handbook", WIKI.text]);
+		ui.saveQuickLink();
+		expect(ui.customItems).toEqual([SCRIPT, { ...WIKI, name: "Handbook" }]);
+	});
+
 	test("is dropped with the link it edits", async () => {
 		edit("Team Wiki");
 		ui.showSettings();
