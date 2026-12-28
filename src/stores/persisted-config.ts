@@ -103,10 +103,16 @@ const memory = <T>(fallback: T, parse: Parser<T>): Saved<T> => ({
 	parse,
 });
 
+/** A language to translate to; an empty one is the default. */
+const language = (fallback: string) =>
+	setting(fallback, (value, drop) =>
+		value === "" ? fallback : text(value, drop),
+	);
+
 /** Every saved value of the UI store: its file, its default and how it is read. */
 const UI_VALUES = {
-	firstTranslationLanguage: setting("en", text),
-	secondTranslationLanguage: setting("de", text),
+	firstTranslationLanguage: language("en"),
+	secondTranslationLanguage: language("de"),
 	thirdTranslationLanguage: setting<string | null>(null, text),
 	globalShortcut: setting<"command" | "option" | "control">(
 		"option",

@@ -369,8 +369,11 @@ export const createKeystrokeStore = (root: IRootStore) => {
 				case 124: {
 					switch (root.ui.focusedWidget) {
 						case Widget.TRANSLATION: {
-							const modulo = root.ui.translationLanguages.length;
-							root.ui.selectedIndex = (root.ui.selectedIndex + 1) % modulo;
+							// The cards shown: a language can be added meanwhile
+							const count = root.ui.translationResults.length;
+							if (count > 0) {
+								root.ui.selectedIndex = (root.ui.selectedIndex + 1) % count;
+							}
 							break;
 						}
 
@@ -491,8 +494,11 @@ export const createKeystrokeStore = (root: IRootStore) => {
 						}
 
 						case Widget.TRANSLATION: {
-							const modulo = root.ui.translationLanguages.length;
-							root.ui.selectedIndex = (root.ui.selectedIndex + 1) % modulo;
+							// The cards shown: a language can be added meanwhile
+							const count = root.ui.translationResults.length;
+							if (count > 0) {
+								root.ui.selectedIndex = (root.ui.selectedIndex + 1) % count;
+							}
 							break;
 						}
 					}

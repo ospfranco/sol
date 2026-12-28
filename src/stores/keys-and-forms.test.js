@@ -207,6 +207,46 @@ describe("translation", () => {
 		}
 	});
 
+	test("an empty first or second language is its default", async () => {
+		files.set(
+			CONFIG,
+			JSON.stringify({
+				...JSON.parse(files.get(CONFIG)),
+				firstTranslationLanguage: "",
+				secondTranslationLanguage: "",
+				thirdTranslationLanguage: "",
+			}),
+		);
+		root = await startSol();
+		ui = root.ui;
+		expect(ui.translationLanguages).toEqual(["en", "de"]);
+		expect(callsOf("showToast")).toEqual([]);
+	});
+
+	test("Down and Right select nothing while there is no translation", async () => {
+		await ask("one");
+		for (const key of ["down", "right"]) {
+			press(key);
+			expect(ui.selectedIndex).toBe(0);
+		}
+		await fail("one");
+		press("down");
+		expect(ui.selectedIndex).toBe(0);
+	});
+
+	test("Down and Right go round the translations shown, also after a language is added", async () => {
+		ui.setThirdTranslationLanguage(null);
+		await ask("one");
+		await answer("one");
+		ui.setThirdTranslationLanguage("fr");
+		for (const key of ["down", "right"]) {
+			press(key);
+			expect(ui.selectedTranslation).toBe("one in de");
+			press(key);
+			expect(ui.selectedTranslation).toBe("one in en");
+		}
+	});
+
 	test("the third language can be unset, also for the next start", async () => {
 		ui.setThirdTranslationLanguage(null);
 		expect(ui.translationLanguages).toEqual(["en", "de"]);
