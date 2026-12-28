@@ -653,6 +653,33 @@ describe("the quick-link form", () => {
 		expect(new Set(ui.customItems.map(({ id }) => id)).size).toBe(3);
 	});
 
+	test("goes on when the same link is opened again, also after an edit by hand of something else", async () => {
+		ui.openQuickLinkForm(ui.customItems[0]);
+		ui.fillQuickLinkForm({ name: "Handbook" });
+		ui.showSettings();
+		ui.openQuickLinkForm(ui.customItems[0]);
+		expect(fields()).toEqual(["Handbook", WIKI.text]);
+		await editFile([WIKI, { ...SCRIPT, alias: "hi" }]);
+		ui.openQuickLinkForm(ui.customItems[0]);
+		expect(fields()).toEqual(["Handbook", WIKI.text]);
+	});
+
+	test("starts empty for a new link while another one is being edited, and adds it", () => {
+		ui.openQuickLinkForm(ui.customItems[0]);
+		ui.fillQuickLinkForm({ name: "Handbook" });
+		ui.showSettings();
+		ui.openQuickLinkForm();
+		expect(fields()).toEqual(["", ""]);
+		const docs = { name: "Docs", text: "https://docs.example.com" };
+		ui.fillQuickLinkForm(docs);
+		ui.saveQuickLink();
+		expect(ui.customItems).toEqual([
+			WIKI,
+			SCRIPT,
+			expect.objectContaining(docs),
+		]);
+	});
+
 	test("is dropped with the link it edits", async () => {
 		edit("Team Wiki");
 		ui.showSettings();
