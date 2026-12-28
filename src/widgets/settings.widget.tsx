@@ -21,11 +21,11 @@ type ITEM =
 
 export const SettingsWidget: FC = observer(() => {
 	const store = useStore();
-	const showKeyboardRecorder = store.ui.showKeyboardRecorder;
+	const showKeyboardRecorder = store.shortcuts.showKeyboardRecorder;
 	// Fork: the access bar opens Settings on Access
 	const [selected, setSelected] = useState<ITEM>(store.ui.settingsPage);
 	// Leaving the settings, as when Sol is hidden, closes the recorder too
-	useEffect(() => () => store.ui.closeKeyboardRecorder(), [store]);
+	useEffect(() => () => store.shortcuts.closeKeyboardRecorder(), [store]);
 	return (
 		<View className="flex-1 flex-row">
 			<Sidebar setSelected={setSelected as any} selected={selected} />
@@ -42,10 +42,10 @@ export const SettingsWidget: FC = observer(() => {
 					<KeyboardShortcutRecorderView
 						className={"w-80 h-24"}
 						onShortcutChange={(e) => {
-							store.ui.setShortcutFromUI(e.nativeEvent.shortcut);
+							store.shortcuts.setShortcutFromUI(e.nativeEvent.shortcut);
 						}}
 						onCancel={() => {
-							store.ui.closeKeyboardRecorder();
+							store.shortcuts.closeKeyboardRecorder();
 						}}
 					/>
 				</View>

@@ -100,7 +100,7 @@ const RenderItem = observer(({ item, index }: any) => {
       <TouchableWithoutFeedback
         onPress={() => {
           if (!isDisabled) {
-            store.ui.setShowKeyboardRecorderForItem(true, item.id)
+            store.shortcuts.setShowKeyboardRecorderForItem(true, item.id)
           }
         }}>
         <View className="flex-row gap-1">
@@ -111,7 +111,7 @@ const RenderItem = observer(({ item, index }: any) => {
                 <TouchableOpacity
                   testID="item-shortcut-clear"
                   onPress={() => {
-                    store.ui.setShortcut(item.id, '')
+                    store.shortcuts.setShortcut(item.id, '')
                   }}>
                   <Image
                     source={Assets.close}
@@ -134,14 +134,14 @@ const RenderItem = observer(({ item, index }: any) => {
 export const Items = observer(() => {
   const store = useStore()
   const [query, setQuery] = useState('')
-  const shortcutSearchFilter = store.ui.shortcutSearchFilter
+  const shortcutSearchFilter = store.shortcuts.shortcutSearchFilter
 
   // Clear query on unmount
   // biome-ignore lint/correctness/useExhaustiveDependencies: only on unmount
   useEffect(() => {
     return () => {
       store.ui.setQuery('')
-      store.ui.clearShortcutSearch()
+      store.shortcuts.clearShortcutSearch()
     }
   }, [])
 
@@ -177,7 +177,7 @@ export const Items = observer(() => {
             onPress={() =>
               store.ui.confirm(
                 'Restore Default Shortcuts',
-                store.ui.restoreDefaultShorcuts,
+                store.shortcuts.restoreDefaultShorcuts,
               )
             }>
             <Text className="text-blue-500 text-sm">Restore Defaults</Text>
@@ -197,7 +197,7 @@ export const Items = observer(() => {
             clearButtonMode="while-editing"
           />
           <TouchableOpacity
-            onPress={store.ui.startShortcutSearch}
+            onPress={store.shortcuts.startShortcutSearch}
             className={clsx(
               'w-8 h-8 items-center justify-center rounded border',
               {
@@ -216,7 +216,7 @@ export const Items = observer(() => {
               {renderToKeys(shortcutSearchFilter)}
             </View>
             <TouchableOpacity
-              onPress={store.ui.clearShortcutSearch}
+              onPress={store.shortcuts.clearShortcutSearch}
               className="ml-auto"
             >
               <Image

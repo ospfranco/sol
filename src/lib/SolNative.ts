@@ -1,4 +1,5 @@
 import { NativeEventEmitter, NativeModules } from "react-native";
+import type { Bookmark } from "./bookmarks";
 
 /**
  * Sol as a login item, in macOS' words. `requiresApproval`: it doesn't open until the user allows it
@@ -47,7 +48,10 @@ class SolNative extends NativeEventEmitter {
 	writeFile: typeof global.__SolProxy.writeFile;
 	userName: typeof global.__SolProxy.userName;
 	hasFullDiskAccess: () => Promise<boolean>;
-	getSafariBookmarks: () => Promise<any>;
+	// Null if the file can't be read
+	getSafariBookmarks: () => Promise<Omit<Bookmark, "bookmarkFolder">[] | null>;
+	// By path: differs once the file was written again; null without a file
+	getFileStamps: (paths: string[]) => Promise<(string | null)[]>;
 	// Fork: icons on disk, as data URIs by page address; not complete if the files couldn't be read
 	getBookmarkIcons: (
 		folder: string,
@@ -139,6 +143,7 @@ class SolNative extends NativeEventEmitter {
 
 		this.hasFullDiskAccess = module.hasFullDiskAccess;
 		this.getSafariBookmarks = module.getSafariBookmarks;
+		this.getFileStamps = module.getFileStamps;
 		this.getBookmarkIcons = module.getBookmarkIcons;
 
 		this.quit = module.quit;

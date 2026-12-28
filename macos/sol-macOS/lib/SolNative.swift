@@ -254,8 +254,16 @@ class SolNative: RCTEventEmitter {
     _ resolve: RCTPromiseResolveBlock,
     rejecter _: RCTPromiseRejectBlock
   ) {
-    let bookmarks = BookmarkHelper.getSafariBookmarks()
-    resolve(bookmarks)
+    resolve(BookmarkHelper.getSafariBookmarks())
+  }
+
+  /// For each path, something that differs once the file was written again; null without a file.
+  @objc func getFileStamps(
+    _ paths: [String],
+    resolver resolve: RCTPromiseResolveBlock,
+    rejecter _: RCTPromiseRejectBlock
+  ) {
+    resolve(paths.map { BookmarkHelper.fileStamp(path: $0) ?? NSNull() as Any })
   }
 
   /// Fork: the icons the browser with this folder has for these pages (BrowserIcons.swift).

@@ -17,14 +17,9 @@ class BookmarkHelper: NSObject {
     return true
   }
 
-  /// Safari's bookmarks, as `readSafariBookmarks`; none if the file can't be read.
-  static func getSafariBookmarks() -> [[String: String]] {
-    readSafariBookmarks() ?? []
-  }
-
   /// Safari's bookmarks, each with a `title`, a `url` and, if it has one, Safari's own id for it as
   /// `guid`; nil if the file can't be read.
-  static func readSafariBookmarks() -> [[String: String]]? {
+  static func getSafariBookmarks() -> [[String: String]]? {
     guard let data = try? Data(contentsOf: safariBookmarks),
       let root = try? PropertyListSerialization.propertyList(from: data, format: nil)
     else { return nil }

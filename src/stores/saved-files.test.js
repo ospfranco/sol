@@ -562,7 +562,8 @@ describe("saving", () => {
 	};
 
 	test("opening Sol loads a hand edit and writes nothing; the next change keeps it", async () => {
-		const { ui } = await startInUse();
+		const root = await startInUse();
+		const { ui } = root;
 		calls.length = 0;
 		save(CONFIG, EDITED);
 		emit("onShow");
@@ -575,7 +576,7 @@ describe("saving", () => {
 		expect(writes).toEqual([]);
 
 		ui.createCustomItem(NEW);
-		ui.setShortcut("new", "command+option+n");
+		root.shortcuts.setShortcut("new", "command+option+n");
 		expect(json(CONFIG)).toEqual({
 			...EDITED,
 			customItems: [WIKI, BY_HAND, NEW],
@@ -772,7 +773,8 @@ describe("saving", () => {
 	});
 
 	test("a clash says Sol's value is saved only once it is", async () => {
-		const { ui } = await startInUse();
+		const root = await startInUse();
+		const { ui } = root;
 		emit("onShow");
 		save(CONFIG, EDITED);
 		const edited = files.get(CONFIG);
@@ -786,7 +788,7 @@ describe("saving", () => {
 
 		locked.clear();
 		ui.setSearchEngine("bing");
-		ui.removeShortcut("lock");
+		root.shortcuts.removeShortcut("lock");
 		expect(json(CONFIG).searchEngine).toBe("bing");
 		expect(json(CONFIG).customItems).toEqual([WIKI, NEW]);
 		expect(toasts().slice(1).join()).toContain("Sol's is saved");
