@@ -227,6 +227,22 @@ index 566d598cf95d4e14fd0427703006255b2deeb569..f9a5565125ecc680efbcc578171c6a74
  #endif // macOS]
  #if TARGET_OS_IOS // [macOS] [visionOS]
    toTextInput.inputAccessoryView = fromTextInput.inputAccessoryView;
+diff --git a/ReactCommon/cxxreact/Instance.cpp b/ReactCommon/cxxreact/Instance.cpp
+index 3fda838..024cb57 100644
+--- a/ReactCommon/cxxreact/Instance.cpp
++++ b/ReactCommon/cxxreact/Instance.cpp
+@@ -102,8 +102,10 @@ void Instance::initializeBridge(
+         {
+           std::lock_guard lock(inspectorInitializedMutex);
+           inspectorInitialized = true;
++          // Under the lock: once the waiting thread sees the flag it returns, and
++          // the condition variable, which is on its stack, is gone.
++          inspectorInitializedCv.notify_one();
+         }
+-        inspectorInitializedCv.notify_one();
+       });
+ 
+       // Wait for the initialization work to complete
 diff --git a/ReactCommon/react/renderer/components/textinput/BaseTextInputShadowNode.h b/ReactCommon/react/renderer/components/textinput/BaseTextInputShadowNode.h
 index 8c8a225eaa98ac3efe5f3194d53560c68c21a052..7ec1cd2ffef0b2aa68d18bc17fec78f82d365ffa 100644
 --- a/ReactCommon/react/renderer/components/textinput/BaseTextInputShadowNode.h
