@@ -32,9 +32,8 @@ would help everyone can go back to Oscar as a PR from a public fork.
 
 Kept small, so upstream merges stay easy:
 
-- **Updates are off.** Sparkle is never started (`AppDelegate.swift`): its feed was upstream's
-  (`SUFeedURL`, gone from `Info.plist`), so an update would replace the fork with Oscar's release. To get upstream's changes, merge
-  `upstream/main` and rebuild.
+- **No updater.** Sparkle and its feed (`releases/`) are gone: the feed was upstream's, so an update
+  would have replaced the fork with Oscar's release. A new version is a new build.
 - **Signing** uses the fork's own Apple team (`DEVELOPMENT_TEAM`).
 - **No crash reporting:** Sentry is gone (package, pod, build steps, `src/env.ts`). Native errors it
   would have reported go to the system log.

@@ -1,7 +1,7 @@
 # Sol (fork of ospfranco/sol): codebase analysis
 
 Written 2026-12-19, at fork time. Remotes: `origin` = `weaselandfox/sol`, `upstream` = `ospfranco/sol` (push disabled).
-Upstream base: `6b8ebd5` (2026-12-01, version 2.1.365 / build 574). The fork's own first commit is `7044206` "Fork setup" (FORK.md, gitleaks hooks, setup script). Where this describes Sparkle or the team id, it is upstream's state; what the fork changed is in `FORK.md` → *What the fork changes*. Window management, the calendar, the scratchpad, *Kill process*, the hyper key, *Hide/Restore Notch*, file search, the clipboard manager, media key forwarding, the flight lookup, a few commands and unused code were removed from the fork on 2026-12-23 ([spec 6](specs/06-lean.md)) and are left out below.
+Upstream base: `6b8ebd5` (2026-12-01, version 2.1.365 / build 574). The fork's own first commit is `7044206` "Fork setup" (FORK.md, gitleaks hooks, setup script). Where this describes the team id, it is upstream's state; what the fork changed is in `FORK.md` → *What the fork changes*. Window management, the calendar, the scratchpad, *Kill process*, the hyper key, *Hide/Restore Notch*, file search, the clipboard manager, media key forwarding, the flight lookup, a few commands and unused code were removed from the fork on 2026-12-23 ([spec 6](specs/06-lean.md)) and are left out below.
 
 Paths are relative to the repo root. Line numbers are from the tree at the time of analysis.
 
@@ -113,7 +113,6 @@ There is no router. `ui.focusedWidget` (enum `Widget`, `ui.store.tsx:70-83`) sel
 | Launch at login | `LaunchAtLogin` SPM (Legacy), `SolNative.swift:203-207` |
 | Onboarding (choose Opt/Ctrl/Cmd+Space) and permissions bar (the fork: one bar for all needed access, `ui.isMissingAccess`, which opens Settings → Access) | `widgets/onboarding.widget.tsx`, `components/PermissionsBar.tsx`, `settings/access.tsx` |
 | Quit (command, ⌘Q) and restart Sol (fork) | `items.tsx`, `Main.storyboard`, `SolNative.swift` (`quit`, `relaunch`) |
-| Auto update (Sparkle; never started in the fork) | `AppDelegate.swift:25-32` |
 | Toasts | `ToastManager.swift`, `ToastView.swift` |
 | Reload config from disk | `settings/general.tsx:250-256` -> `ui.reloadJsonConfig` |
 | Light/dark: restarts the JS runtime on an appearance change | `ui.store.tsx:1105-1127` |
@@ -193,7 +192,7 @@ Notes:
 - `mise.toml`: `bun = "latest"`, `ruby = "3.3"`, plus a `postinstall` hook running `bun install && gem install bundler && bundle install && bun pods` (needs `mise settings experimental=true`; README says `mise plugin add cocoapods`).
 - `Gemfile`: `fastlane`, `cocoapods` (unpinned in the Gemfile; `Gemfile.lock` pins them).
 - Xcode with a macOS 14 deployment target (`MACOSX_DEPLOYMENT_TARGET = 14.0` for the app target; the project-level 10.15 is overridden). Swift 5.
-- Pods (`macos/Podfile`): RN macOS, `Sparkle` (2.9.5), `HotKey` (0.2.1). SPM: `LaunchAtLogin-Legacy` pinned to one commit in the fork (upstream follows its branch `main`).
+- Pods (`macos/Podfile`): RN macOS, `HotKey` (0.2.1). SPM: `LaunchAtLogin-Legacy` pinned to one commit in the fork (upstream follows its branch `main`).
 
 ### 5.2 Scripts (`package.json`)
 - `bun start`: Metro.
@@ -201,7 +200,7 @@ Notes:
 - `bun typecheck`: `tsc --noEmit` (**4 errors** at fork time, 2 now: `widgets/emojis.widget.tsx` and `widgets/settings/items.tsx`, LegendList `className` typing).
 - `bun pods`: deletes Podfile.lock (!), runs `pod install`, resolves SPM.
 - `bun dev`: runs `bundle exec fastlane dev`, but **there is no `dev` lane** in `fastlane/Fastfile`, so this is broken.
-- `bun release`: `fastlane release` (author-specific, see 5.5).
+- `bun release`: `fastlane release` (author-specific, see 5.4).
 - `bun bump`: `scripts/bump-version.sh` (npm version patch, PlistBuddy bump of `CFBundleVersion`, then **git commit + push + tag + push tags**; dangerous to run casually).
 - `bun permissions:reset`: `tccutil reset` for `com.ospfranco.sol`.
 - No `test` or `lint` script. Tests run with `bun test src/lib` (63 pass, 3 files).
@@ -214,16 +213,11 @@ Notes:
 - Version: `CFBundleShortVersionString 2.1.365`, `CFBundleVersion 574` hard-coded in `Info.plist` (pbxproj `MARKETING_VERSION 1.1.0` is unused).
 - Build phases: the JS bundle step, the LaunchAtLogin helper copy, and Metro packager start.
 
-### 5.4 Sparkle config
-- **In the fork `Info.plist` has no `SUFeedURL` and Sparkle is never started.** Upstream: `SUFeedURL = https://raw.githubusercontent.com/ospfranco/sol/main/releases/appcast.xml`, `SUPublicEDKey` (Oscar's EdDSA public key). `releases/appcast.xml` and `releases/old_updates/*.delta` are upstream's feed, committed in the repo. `scripts/appcast.js` rewrites enclosure URLs to `github.com/ospfranco/sol/releases/download/...`.
-  - **Why:** a fork build with the feed keeps checking upstream's. When upstream ships a newer version, Sparkle will offer it, and because the EdDSA key matches, it will most likely install upstream's binary **over the fork** and erase local changes. Fix: point `SUFeedURL` at your own feed (or remove it and disable checks with `SUEnableAutomaticChecks=false`), generate your own EdDSA keypair with Sparkle's `generate_keys` (keep the private key in the login Keychain, never in the repo), and replace `SUPublicEDKey`.
-
-### 5.5 Everything tied to the original author
+### 5.4 Everything tied to the original author
 - Bundle ids `com.ospfranco.sol(.debug)` (pbxproj 696, 735; `fastlane/Appfile:1`; `package.json` `permissions:reset`).
 - Team id `24CMR7378R` (pbxproj 680/720 upstream; `fastlane/Fastfile:38` `asc_provider`).
 - Emails: `ospfranco@protonmail.com` (`fastlane/Appfile:2`, `Fastfile:12,37`).
 - Paths: `/Users/osp/Developer/sol/` (`Fastfile:22`).
-- Sparkle feed and key (`Info.plist:68-71`), `releases/` folder, `scripts/appcast.js:27`, `Fastfile:48,57` (`repository_name: "ospfranco/sol"`, which is where releases get published).
 - `pingme` CLI calls in the Fastfile (author's notifier).
 - URLs in the UI: getting-started page `https://sol.ospfranco.com/getting_started` (`keystroke.store.ts:287-290`, opened on the first empty Enter), About page (`widgets/settings/about.tsx:25-38`: name, x.com, site), README links, `.github/FUNDING.yml`.
 - `LICENSE` (MIT, Oscar Franco): keep it. It is required by the license.
@@ -302,7 +296,7 @@ Notes:
 ---
 
 ## 9. Suggested first moves for the fork (derived from the above)
-1. **Make builds independent of upstream:** your own bundle id (e.g. `com.weaselandfox.sol`), team id, Sparkle feed and EdDSA key (or Sparkle off), fix or remove the `bun dev` script, and add `test`/`lint` scripts. Keep these edits small so upstream merges stay easy.
+1. **Make builds independent of upstream:** your own bundle id (e.g. `com.weaselandfox.sol`), team id, fix or remove the `bun dev` script, and add `test`/`lint` scripts. Keep these edits small so upstream merges stay easy.
 2. **Quick bug fixes with high value:** down-arrow bounds (8.10), the `getWifiInfo` leak and crash (8.25).
 3. **Performance:** event-driven app list instead of a rescan per show (8.5).
 4. *Privacy: local favicons (8.9), done in the fork.*

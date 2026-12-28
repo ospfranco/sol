@@ -2548,7 +2548,6 @@ PODS:
     - SocketRocket
     - Yoga
   - SocketRocket (0.7.1)
-  - Sparkle (2.9.5)
   - Yoga (0.0.0)
 
 DEPENDENCIES:
@@ -2629,14 +2628,12 @@ DEPENDENCIES:
   - RestartNewArch (from `../node_modules/react-native-restart-newarch`)
   - RNReanimated (from `../node_modules/react-native-reanimated`)
   - SocketRocket (~> 0.7.1)
-  - Sparkle
   - Yoga (from `../node_modules/react-native-macos/ReactCommon/yoga`)
 
 SPEC REPOS:
   trunk:
     - HotKey
     - SocketRocket
-    - Sparkle
 
 EXTERNAL SOURCES:
   boost:
@@ -2868,9 +2865,8 @@ SPEC CHECKSUMS:
   RestartNewArch: da0a57c408cc149df50dfd5c132022d35091c9a0
   RNReanimated: 9af1b9f7d221d1cc2f99d935bab08419cae7c1ce
   SocketRocket: d4aabe649be1e368d1318fdf28a022d714d65748
-  Sparkle: 3ed3ee66c8526fcba244d06edef5f009d3bbc6ba
   Yoga: 8a0df683a71bee13fe0b9d8b653d1a062ff65b2e
 
-PODFILE CHECKSUM: 01936a895c7caa724cd5dc704789b48b882cc9b5
+PODFILE CHECKSUM: 31d09b0f805f2fad5fc24eb328e7a36882e18465
 
 COCOAPODS: 1.17.0

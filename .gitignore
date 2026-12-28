@@ -79,7 +79,6 @@ src/env.ts
 sentry.properties
 Sol.app.zip
 Sol.app copy.zip
-releases/*.zip
 
 # Fork: secrets and signing material never go in this repo (see FORK.md)
 .env

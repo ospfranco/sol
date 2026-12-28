@@ -36,8 +36,8 @@ merge. Upstream still has them.
 3. **Nothing else the user saved is erased** (below, *What stays on disk*).
 4. **Accessibility is the only access the bar asks for.** Location and Full Disk Access stay
    optional, in Settings → Access.
-5. **Sparkle stays, never started.** The pod and its controller in `AppDelegate.swift` are still
-   there: taking them out changes the pods and `Info.plist`, which is work of its own.
+5. **Sparkle stays, never started.** Taking it out changes the pods and `Info.plist`, which is work
+   of its own (done since, on 2026-12-28).
 6. **What is typed goes to no server before Enter.** Translate and web search send it when asked
    to. The icons of listed bookmarks and quick links are still loaded from the web.
 
