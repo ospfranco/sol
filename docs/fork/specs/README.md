@@ -17,11 +17,8 @@ How to work on a spec in parallel with other sessions: [`CLAUDE.md`](../../../CL
 | 5 | [Slack-style emoji in the search bar](05-emoji-shortcodes.md) | done (2026-12-22) | new `lib/emojiSearch.ts` and `lib/slackShortcodes.ts`, `emoji.store.tsx`, `ui.store.tsx` (setQuery, items), `search.widget.tsx`, `keystroke.store.ts` | 3, 4 |
 | 6 | [A leaner Sol](06-lean.md) | done (PR #2) | `items.tsx`, `ui.store.tsx`, `keystroke.store.ts`, `SolNative` (`.ts`, `.swift`, `.mm`), `JSIBindings.mm`, `HotKeyManager.swift`, `AppDelegate.swift`, `ClipboardHelper.swift`, `ui.store.helpers.ts`, `settings/general.tsx`, new `lib/removedCommands.ts` | all (deletions) |
 
-**Spec 0 is done** (2026-12-21), so specs 1–5 can start: each has failing acceptance tests
-waiting in `e2e/acceptance/` to make green. Specs 1–5 can be
-built at the same time; the overlaps are different functions in the same files,
-so expect small merge conflicts. Merge in number order where you can, and rebase on `main`
-before opening a PR.
+All of them are built (2026-12-23). The acceptance tests that specs 1–5 started from are gone: the
+characterization and unit tests cover them.
 
 Specs 1–5 are built in the current React Native app (2026-12-19); a native Swift rewrite
 may come later, and spec 0's tests are designed to verify it unchanged.
@@ -32,9 +29,8 @@ Decisions were made on 2026-12-19 unless a spec says otherwise.
 
 The rules for all tests are in [`CLAUDE.md`](../../../CLAUDE.md) → *Tests*. For a spec:
 
-1. **Turn its acceptance tests on:** drop its line from `bunfig.toml`. They are red until the spec
-   works. Run them alone with `bun test e2e/acceptance/spec-0N.test.ts --path-ignore-patterns=`.
-   Changing one needs `[acceptance-change]` in the commit message and the reason in the PR.
+1. **Write its acceptance criteria as tests first,** in the area's characterization file, or as unit
+   tests where a table of cases says it all. They are red until the spec works.
 2. **Update what the spec changes on purpose:** characterization tests named "Today: … (spec N)"
    pin the old behaviour ([`e2e-step3.md`](../e2e-step3.md)).
 3. **Add a sabotage patch** for the new behaviour in `e2e/sabotage/`, and check that it turns the

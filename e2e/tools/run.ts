@@ -2,20 +2,22 @@
 //
 //   1. sweeps config roots abandoned by killed runs (e2e/driver/sweep.ts);
 //   2. checks e2e/quarantine.json (malformed or expired: no run, exit 1);
-//   3. runs the tests in random order with a printed seed (--seed N reproduces the order), zero
-//      retries, the quarantined tests left out: this run decides the exit code;
+//   3. runs the test files side by side (--parallel N), each file's tests in random order with a
+//      printed seed (--seed N reproduces it), zero retries, the quarantined tests left out: this
+//      run decides the exit code;
 //   4. runs the quarantined tests in scope on their own: failures are reported, never gating;
 //      a quarantine entry that names no test, or tests in several files, fails the run;
 //   5. failure artifacts and a JUnit report go to build/e2e-artifacts/<run>/;
 //   6. the blocking run's passes and failures per test go into the stability ledger
 //      (e2e/affected/stability.ts), if the app is known to be built from these sources.
 //
-// Usage: scripts/e2e-run.sh [--seed N] [--quarantine FILE] [--artifacts DIR] [bun test args …]
+// Usage: scripts/e2e-run.sh [--seed N] [--parallel N] [--quarantine FILE] [--artifacts DIR] [bun test args …]
 // The bun test arguments select what runs (default: e2e), as with `bun test`: paths (`e2e/
 // characterization/search.test.ts`), `-t <pattern>`, `--rerun-each N`. Paths with a dot need
 // "./" or a directory to be read as paths, as in bun.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { cpus } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { knownApp } from "../affected/app";
 import { junitTests } from "../affected/map";
@@ -34,6 +36,14 @@ const KEEP_RUNS_DAYS = 7;
  * so the file's next tests fail too.
  */
 const TEST_TIMEOUT_MS = "15000";
+/**
+ * How many test files run at once when --parallel isn't given: each has an app of its own, and the
+ * apps' animations and layout keep about three cores busy per file (docs/fork/e2e-step5.md, "Parallel
+ * runs"). At most 4, for memory.
+ */
+export function defaultParallel(cores = cpus().length): number {
+	return Math.max(1, Math.min(4, Math.floor(cores / 3)));
+}
 /** bun test flags that take a value as the next argument (so it isn't read as a path). */
 const VALUE_FLAGS = new Set([
 	"-t",
@@ -45,7 +55,6 @@ const VALUE_FLAGS = new Set([
 	"--max-concurrency",
 	"--path-ignore-patterns",
 	"--shard",
-	"--parallel",
 	"--preload",
 	"--timings",
 	"--coverage-dir",
@@ -56,7 +65,9 @@ export type RunOptions = {
 	seed: number;
 	quarantine: string;
 	artifacts?: string;
-	/** bun test arguments, without -t (in `namePattern`). */
+	/** How many test files run at once. */
+	parallel: number;
+	/** bun test arguments, without -t (in `namePattern`) and --parallel. */
 	bunArgs: string[];
 	paths: string[];
 	namePattern?: string;
@@ -67,6 +78,7 @@ export function parseArgs(argv: string[]): RunOptions {
 	const options: RunOptions = {
 		seed: Math.floor(Math.random() * 2 ** 32),
 		quarantine: QUARANTINE_FILE,
+		parallel: defaultParallel(),
 		bunArgs: [],
 		paths: [],
 	};
@@ -82,6 +94,10 @@ export function parseArgs(argv: string[]): RunOptions {
 			const seed = Number(value());
 			if (!Number.isInteger(seed) || seed < 0) throw new Error("--seed takes a whole number ≥ 0");
 			options.seed = seed;
+		} else if (flag === "--parallel") {
+			const parallel = Number(value());
+			if (!Number.isInteger(parallel) || parallel < 1) throw new Error("--parallel takes a whole number ≥ 1");
+			options.parallel = parallel;
 		} else if (flag === "--quarantine") options.quarantine = resolve(value());
 		else if (flag === "--artifacts") options.artifacts = resolve(value());
 		else if (flag === "--retry" || /^--retry=/.test(arg)) throw new Error("no retries: a test that passes only on a retry is flaky (quarantine it)");
@@ -367,7 +383,8 @@ export async function main(argv: string[]): Promise<number> {
 	console.log(`seed ${options.seed} (same order again: scripts/e2e-run.sh --seed ${options.seed} …)`);
 
 	// The limit first: a --timeout among the caller's arguments comes later and is the same value.
-	const ordered = ["--randomize", `--seed=${options.seed}`, `--timeout=${timeout}`];
+	// (bun reads the number after "--parallel " as a path, so it takes an "=".)
+	const ordered = ["--randomize", `--seed=${options.seed}`, `--parallel=${options.parallel}`, `--timeout=${timeout}`];
 	const junit = (name: string) => [`--reporter=junit`, `--reporter-outfile=${join(runDir, name)}`];
 	const ownReporter = options.bunArgs.some((arg) => arg.startsWith("--reporter"));
 	// Blocking: everything selected but the quarantined tests.

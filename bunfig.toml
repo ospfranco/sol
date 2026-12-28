@@ -1,8 +1,4 @@
 [test]
-# Acceptance tests of specs not built yet fail by design (e2e/acceptance/, one file per
-# spec): they stay out of normal runs. A spec's PR removes its line here, so its tests join
-# every run from then on. Run them anyway with:
-#   bun test e2e/acceptance --path-ignore-patterns=
 # The tests of the e2e tooling (e2e/tools/) aren't e2e tests of Sol: scripts/e2e-gates.sh runs
 # them (docs/fork/e2e-step5.md).
 pathIgnorePatterns = [

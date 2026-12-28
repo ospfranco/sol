@@ -2,7 +2,7 @@ import Carbon
 import Cocoa
 
 class KeyboardShortcutRecorder {
-  private var isActive = false
+  private(set) var isActive = false
   var onShortcut: (([String]) -> Void)?
   var onCancel: (() -> Void)?
   private var eventTap: CFMachPort?
@@ -10,9 +10,9 @@ class KeyboardShortcutRecorder {
 
   func startRecording() {
     guard !isActive else { return }
-    // Fork: the E2E build records it; the session-wide event tap would take the user's keys.
-    if E2E.intercept("recordShortcut") { return }
     isActive = true
+    // The E2E build gets its keys from the test bridge; the event tap would take the user's.
+    if E2E.recordShortcut(with: self) { return }
 
     // Create a CGEvent tap to intercept events before system shortcuts
     let mask = (1 << CGEventType.keyDown.rawValue)
@@ -60,29 +60,28 @@ class KeyboardShortcutRecorder {
     CGEvent
   >? {
     if type == .keyDown {
-      let code = UInt8(event.getIntegerValueField(.keyboardEventKeycode))
-      // Ignore Tab key
-      if code == UInt8(kVK_Tab) {
-        return nil
-      }
-
-      // Handle Escape key: close component
-      if code == UInt8(kVK_Escape) {
-        DispatchQueue.main.async {
-          self.onCancel?()
-        }
-        return nil
-      }
-
       // Convert CGEvent to NSEvent to use our existing parsing logic
       if let nsEvent = NSEvent(cgEvent: event) {
-        let keys = keysFrom(event: nsEvent)
-        self.onShortcut?(keys)
+        record(nsEvent)
       }
       // Consume the event to prevent it from triggering system shortcuts
       return nil
     }
     return Unmanaged.passUnretained(event)
+  }
+
+  /// Takes a key press: Tab is ignored, Escape cancels, anything else is the shortcut.
+  func record(_ event: NSEvent) {
+    switch event.keyCode {
+    case UInt16(kVK_Tab):
+      break
+    case UInt16(kVK_Escape):
+      DispatchQueue.main.async {
+        self.onCancel?()
+      }
+    default:
+      onShortcut?(keysFrom(event: event))
+    }
   }
 
   private func keysFrom(event: NSEvent) -> [String] {

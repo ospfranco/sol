@@ -77,6 +77,9 @@ As in step 2 (`e2e-step2.md` → *Writing a test*), plus:
 
 ## Acceptance tests
 
+Gone since 2026-12-28: all five specs are built, and the characterization and unit tests cover what
+these files did. What follows is history.
+
 `e2e/acceptance/spec-0N.test.ts` hold each spec's acceptance criteria as tests. Until a spec
 is built its file fails by design, so the root `bunfig.toml` lists it under
 `[test] pathIgnorePatterns`: `bun test e2e` and the burn-in skip it, and a broken acceptance

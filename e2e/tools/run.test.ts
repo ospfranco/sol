@@ -13,6 +13,7 @@ import { localToday } from "./quarantine";
 import {
 	ambiguousEntries,
 	blockingPattern,
+	defaultParallel,
 	inScope,
 	nothingLeftToRun,
 	parseArgs,
@@ -66,6 +67,14 @@ describe("arguments", () => {
 		expect(parseArgs(["--rerun-each", "20"]).bunArgs).toEqual(["--rerun-each", "20", "e2e"]);
 	});
 
+	test("--parallel is its own option, with a number; without it, by the cores", () => {
+		expect(parseArgs(["--parallel", "3", "e2e/x"])).toMatchObject({ parallel: 3, bunArgs: ["e2e/x"], paths: ["e2e/x"] });
+		expect(parseArgs(["--parallel=2"])).toMatchObject({ parallel: 2, bunArgs: ["e2e"] });
+		expect(parseArgs([]).parallel).toBe(defaultParallel());
+		expect([1, 3, 8, 10, 12, 24].map(defaultParallel)).toEqual([1, 1, 2, 3, 4, 4]);
+		expect(() => parseArgs(["--parallel", "e2e/x"])).toThrow(/whole number/);
+	});
+
 	test("--bail takes a count only as --bail=N or a number after it", () => {
 		expect(parseArgs(["--bail", "e2e/characterization"])).toMatchObject({
 			bunArgs: ["--bail", "e2e/characterization"],
@@ -116,6 +125,7 @@ describe("runs", () => {
 	test("bun gets the time limit: 15 s, or the caller's", () => {
 		expect(run([]).output).toContain("--timeout=15000 ");
 		expect(run([], ["--timeout", "9000"]).output).toContain("--timeout=9000 ");
+		expect(run([], ["--parallel", "2"]).output).toContain("--parallel=2 ");
 	});
 
 	test("random order: the printed seed reproduces it; a failing test fails the run", () => {

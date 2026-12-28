@@ -1,0 +1,14 @@
+Sabotage: Shut Down, Restart and Empty Trash run at once, without asking first. Safe to run: the
+E2E build records every AppleScript instead of running it (E2ESeams.swift).
+
+diff --git a/src/stores/ui.store.tsx b/src/stores/ui.store.tsx
+index 3dc112b..2bc0e67 100644
+--- a/src/stores/ui.store.tsx
++++ b/src/stores/ui.store.tsx
+@@ -1090,5 +1090,3 @@ export const createUIStore = (root: IRootStore) => {
+ 		confirm: async (title: string, callback: () => unknown) => {
+-			store.confirmDialogShown = true;
+-			store.confirmCallback = callback;
+-			store.confirmTitle = title;
++			callback();
+ 		},

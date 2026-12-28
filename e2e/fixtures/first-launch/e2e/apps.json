@@ -1,0 +1,7 @@
+[
+  { "name": "Safari", "path": "/Applications/Safari.app" },
+  { "name": "Calculator", "path": "/System/Applications/Calculator.app" },
+  { "name": "Notes", "path": "/System/Applications/Notes.app" },
+  { "name": "TextEdit", "path": "/System/Applications/TextEdit.app" },
+  { "name": "Finder", "path": "/System/Library/CoreServices/Finder.app" }
+]

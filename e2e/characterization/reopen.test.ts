@@ -3,10 +3,10 @@
 // handles the hide (docs/fork/e2e-step5.md, "The app's guard"). The app takes input as it
 // arrives here (SOL_E2E_INPUT_AT_ONCE), as from a user, and after each key or typed text its
 // logic stays busy for BUSY_MS. The race is only there if hiding, showing and typing all land
-// within that time: on a machine too slow for that these tests pass without exercising it.
+// within that time: a test whose race wasn't there fails and says so (`stillBusy`).
 
 import { describe, expect, test } from "bun:test";
-import { type Sol, setupSol, waitFor } from "../driver";
+import { type Delivered, type Sol, setupSol, waitFor } from "../driver";
 
 const BUSY_MS = 300;
 
@@ -20,6 +20,25 @@ const hidden = (sol: Sol) =>
  * hides it a second time.
  */
 const hideAgain = (sol: Sol) => sol.hide();
+
+/**
+ * Fails unless the app's logic was still busy with the key that hid Sol when this input reached Sol,
+ * so it hadn't handled the hide. `waits`: how many of its busy times were left then, that key's and
+ * those of the input after it.
+ */
+async function stillBusy(input: Promise<Delivered>, waits = 1) {
+	const { logicWaits = 0 } = await input;
+	if (logicWaits < waits) {
+		throw new Error(`the race was not there: ${logicWaits} of ${waits} busy times left (a machine too slow for BUSY_MS?)`);
+	}
+}
+
+/** Shows Sol and types, all before the app has handled the hide. */
+async function showAndType(sol: Sol, text: string, waits = 1) {
+	await hideAgain(sol);
+	await sol.show();
+	await stillBusy(sol.type(text), waits);
+}
 
 async function expectQuery(sol: Sol, query: string) {
 	await sol.settled();
@@ -41,10 +60,8 @@ async function open(sol: Sol, name: string, text: string) {
  * than the search, or by the hotkey) what is typed that early may be lost (docs/fork/e2e-step5.md,
  * "Still exposed"). The old text must not come back, alone or in front of the new.
  */
-async function expectNoOldText(sol: Sol) {
-	await hideAgain(sol);
-	await sol.show();
-	await sol.type("saf");
+async function expectNoOldText(sol: Sol, waits = 1) {
+	await showAndType(sol, "saf", waits);
 	await sol.settled();
 	expect((await sol.textsOf("search-input"))?.[0]).toMatch(/^(saf)?$/);
 }
@@ -59,9 +76,7 @@ describe("reopening Sol while the app is busy", () => {
 		await sol().type("cal");
 		await sol().press("escape");
 		await hidden(sol());
-		await hideAgain(sol());
-		await sol().show();
-		await sol().type("saf");
+		await showAndType(sol(), "saf");
 		await expectQuery(sol(), "saf");
 		await sol().expectRow(0, { text: "Safari" }); // the query, not only the field
 	});
@@ -82,9 +97,7 @@ describe("reopening Sol while the app is busy", () => {
 
 	test("after Escape, text typed next isn't wiped when the app sees it before the hide", async () => {
 		await hideWithTextOnItsWay("escape");
-		await hideAgain(sol());
-		await sol().show();
-		await sol().type("saf");
+		await showAndType(sol(), "saf", 2);
 		await expectQuery(sol(), "saf");
 		await sol().expectRow(0, { text: "Safari" }); // the query, not only the field
 	});
@@ -92,9 +105,7 @@ describe("reopening Sol while the app is busy", () => {
 	test("the same after Enter launched an app", async () => {
 		await hideWithTextOnItsWay("enter");
 		await sol().expectEffects([{ kind: "openFile", path: /Cal/ }, { kind: "hide" }]);
-		await hideAgain(sol());
-		await sol().show();
-		await sol().type("saf");
+		await showAndType(sol(), "saf", 2);
 		await expectQuery(sol(), "saf");
 		await sol().expectRow(0, { text: "Safari" }); // the query, not only the field
 	});
@@ -115,9 +126,7 @@ describe("reopening Sol while the app is busy", () => {
 		await sol().press("enter");
 		await hidden(sol());
 		await sol().expectEffects([{ kind: "hide" }, { kind: "insert" }]);
-		await hideAgain(sol());
-		await sol().show();
-		await sol().type("saf");
+		await showAndType(sol(), "saf");
 		await expectQuery(sol(), "saf");
 		await sol().expectRow(0, { text: "Safari" }); // the query, not only the field
 	});
@@ -128,7 +137,7 @@ describe("reopening Sol while the app is busy", () => {
 		await sol().press("cmd+1");
 		await sol().type("l");
 		await sol().hide();
-		await expectNoOldText(sol());
+		await expectNoOldText(sol(), 2);
 	});
 
 	test("without typing, the field is empty: Escape", async () => {
@@ -136,7 +145,7 @@ describe("reopening Sol while the app is busy", () => {
 		await sol().press("escape");
 		await hidden(sol());
 		await hideAgain(sol());
-		await sol().show();
+		await stillBusy(sol().show());
 		await expectQuery(sol(), "");
 		await sol().press("cmd+z"); // undo doesn't bring the old text back either
 		await expectQuery(sol(), "");
@@ -157,7 +166,7 @@ describe("reopening Sol while the app is busy", () => {
 		await sol().press("escape");
 		await hidden(sol());
 		await hideAgain(sol());
-		await sol().show();
+		await stillBusy(sol().show());
 		await expectQuery(sol(), "2+2");
 		expect(await sol().textsOf("search-temporary-result")).toEqual(["4", "2+2"]);
 	});
@@ -182,9 +191,7 @@ describe("reopening Sol while the app and its main thread are busy", () => {
 		await sol().settled();
 		await sol().press("escape");
 		await hidden(sol());
-		await hideAgain(sol());
-		await sol().show();
-		await sol().type("saf");
+		await showAndType(sol(), "saf");
 		await expectQuery(sol(), "saf");
 	});
 

@@ -8,7 +8,7 @@
   // user could observe: the view tree, the clipboard and recorded side effects.
   final class E2EBridge {
     static let shared = E2EBridge()
-    static let protocolVersion = 8
+    static let protocolVersion = 9
 
     private var listener: NWListener?
     private let queue = DispatchQueue(label: "com.weaselandfox.sol.e2e.bridge")
@@ -18,6 +18,13 @@
     private var effects: [[String: Any]] = []
     private var effectSeq = 0
     private var errors: [[String: Any]] = []
+    /// The items' global shortcuts as the app last registered them, by item id.
+    private var hotkeys: [String: String] = [:]
+    /// The busy waits on the JS thread (keepJSBusy) that JS hasn't finished yet.
+    private var logicWaits = 0
+
+    /// Recording a shortcut now: takes the keys `press` delivers, as its event tap would.
+    weak var shortcutRecorder: KeyboardShortcutRecorder?
 
     // MARK: Startup
 
@@ -135,7 +142,7 @@
     }
 
     /// The commands that must not act after their deadline (deliver).
-    private static let inputCommands: Set<String> = ["key", "type", "show", "hide"]
+    private static let inputCommands: Set<String> = ["key", "type", "show", "hide", "hotkey"]
 
     /// A command between its arrival and its one reply. Input (`inputCommands`) has a deadline,
     /// counted from its arrival on the bridge's queue. The main thread may be blocked by then,
@@ -214,6 +221,7 @@
       effect["kind"] = kind
       effect["seq"] = effectSeq
       effects.append(effect)
+      if kind == "updateHotkeys" { hotkeys = payload["hotkeys"] as? [String: String] ?? [:] }
     }
 
     /// Something a test must not do (an unrecorded network request, a JS exception): the
@@ -344,9 +352,10 @@
     private let inputAtOnce = ProcessInfo.processInfo.environment["SOL_E2E_INPUT_AT_ONCE"] == "1"
 
     /// Queues a busy wait on the JS thread (`busy`, src/testing/bridge.ts); nobody waits for
-    /// its answer (id -1).
+    /// its answer (id -1), which only counts it as done (jsResponded).
     private func keepJSBusy(_ ms: Int) {
       guard ms > 0, jsReady else { return }
+      lock.withLock { logicWaits += 1 }
       SolEmitter.sharedInstance.dispatch(
         name: "e2eRequest", body: ["id": -1, "cmd": "busy", "args": ["ms": ms]])
     }
@@ -387,6 +396,10 @@
 
     /// From React Native's module queue.
     func jsResponded(_ id: Int, _ json: String) {
+      if id == -1 {
+        lock.withLock { logicWaits -= 1 }
+        return
+      }
       let reply = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any]
       DispatchQueue.main.async {
         if id == 0 {
@@ -495,6 +508,17 @@
         } catch {
           done(.failure(error))
         }
+      case "hotkey":
+        // What a registered shortcut's handler does (HotKeyManager.updateHotkeys).
+        guard let item = request["item"] as? String else {
+          return done(.failure(BridgeError(description: "hotkey needs an item")))
+        }
+        deliver(pending, {
+          guard let shortcut = self.lock.withLock({ self.hotkeys[item] }), !shortcut.isEmpty else {
+            throw BridgeError(description: "no global shortcut registered for \(item)")
+          }
+          SolEmitter.sharedInstance.onHotkey(id: item)
+        }, done)
       case "clock":
         var args: [String: Any] = [:]
         if let set = request["set"] { args["set"] = set }
@@ -599,7 +623,8 @@
       guard !pending.expired else { return done(.failure(pending.lateError)) }
       if inputAtOnce {
         guard pending.start() else { return done(.failure(pending.lateError)) }
-        return done(Result { try input() }.map { [:] as Any })
+        let waits = lock.withLock { logicWaits }
+        return done(Result { try input() }.map { ["logicWaits": waits] as Any })
       }
       pending.waits(
         jsReady ? "the main run loop did not go idle to send JS caughtUp" : "JS was not ready for caughtUp")
@@ -762,7 +787,8 @@
     // MARK: Input
 
     /// Delivers a key the way AppKit does for the key window: modifier presses as
-    /// flagsChanged events, then the app's local keyDown monitor (HotKeyManager); unless that
+    /// flagsChanged events, then the app's local keyDown monitor (HotKeyManager), or the shortcut
+    /// recorder while it records (its event tap keeps keys from the app); unless the monitor
     /// swallowed the event, ⌘ keys go to the panel's and the main menu's key equivalents,
     /// and what nobody handled to the panel (its first responder).
     private func press(keyCode: UInt16, characters: String?, mods: [String]) throws {
@@ -801,7 +827,9 @@
       if !flags.isEmpty, let changed = event(.flagsChanged, flags, code: modifierCode) {
         if let passed = flagsHandler(changed) { panel.sendEvent(passed) }
       }
-      if let passed = handler(down) {
+      if let recorder = shortcutRecorder, recorder.isActive {
+        recorder.record(down)
+      } else if let passed = handler(down) {
         if !flags.contains(.command) || !performKeyEquivalent(passed, in: panel) {
           panel.sendEvent(passed)
         }
@@ -875,8 +903,9 @@
         throw CoveredError(description: "the element is covered at its centre (a click would reach \(hit.map { String(describing: type(of: $0)) } ?? "nothing"))")
       }
       // AppKit controls (buttons, switches, sliders, pop-up menus) track the mouse in a loop
-      // inside mouseDown that waits for a mouseUp, which would block the main thread here.
-      if hit is NSControl || view is NSControl {
+      // inside mouseDown that waits for a mouseUp, which would block the main thread here. An
+      // image is an NSControl too, but tracks nothing.
+      if [hit, view].contains(where: { $0 is NSControl && !($0 is NSImageView) }) {
         throw BridgeError(description: "click can't drive a native control (\(String(describing: type(of: hit)))): AppKit's mouse tracking would block")
       }
       for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {

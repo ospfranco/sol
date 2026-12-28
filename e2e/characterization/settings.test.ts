@@ -29,8 +29,10 @@ async function engineShown(engine: string, other: string) {
 	}, `the search engine dropdown to show ${engine} only`);
 }
 
-async function webSearch(query: string) {
+/** Searches the web for `query` from the row that offers it; returns what was opened. */
+async function webSearch(query: string, row: string) {
 	await search(query);
+	await sol().expectRow(0, { text: row });
 	const mark = await sol().effectsMark();
 	await sol().press("enter");
 	return sol().expectEffects([{ kind: "openURL" }], { since: mark });
@@ -45,7 +47,7 @@ describe("settings", () => {
 		await engineShown("DuckDuckGo", "Google");
 		await sol().press("escape");
 		await sol().settled();
-		const [opened] = await webSearch("qwxzv");
+		const [opened] = await webSearch("qwxzv", 'Search DuckDuckGo for "qwxzv"');
 		expect(opened.url).toBe("https://duckduckgo.com/?q=qwxzv");
 	});
 
@@ -70,7 +72,7 @@ describe("settings", () => {
 
 		await sol().relaunch();
 
-		const [opened] = await webSearch("qwxzv");
+		const [opened] = await webSearch("qwxzv", 'Search DuckDuckGo for "qwxzv"');
 		expect(opened.url).toBe("https://duckduckgo.com/?q=qwxzv");
 		await search("my docs");
 		await sol().expectRow(0, { text: "My Docs" });
