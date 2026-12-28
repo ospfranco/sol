@@ -113,7 +113,7 @@ export const createUIStore = (root: IRootStore) => {
 
 	/**
 	 * Takes over what the files hold: at launch (with defaults for the rest), when the user asks, or
-	 * because they have changed when Sol opens.
+	 * because they have changed when Sol opens or an item's global shortcut is pressed.
 	 */
 	const load = (when: "launch" | "asked" | "changed") => {
 		const isLaunch = when === "launch";
@@ -168,6 +168,11 @@ export const createUIStore = (root: IRootStore) => {
 				),
 			),
 		);
+
+	/** Loads edits by hand, before anything here changes. */
+	const loadIfChanged = () => {
+		if (filesChanged()) load("changed");
+	};
 
 	const hydrate = () => {
 		load("launch");
@@ -626,8 +631,7 @@ export const createUIStore = (root: IRootStore) => {
 			});
 		},
 		onShow: ({ target }: { target?: string }) => {
-			// Edits by hand, before the user can change anything here.
-			if (filesChanged()) load("changed");
+			loadIfChanged();
 			store.getApps();
 			store.isVisible = true;
 			setImmediate(store.readPermissions); // Fork: on every show, also with a target
@@ -897,6 +901,7 @@ export const createUIStore = (root: IRootStore) => {
 		},
 
 		onHotKey: async ({ id }: { id: string }) => {
+			loadIfChanged();
 			const item = [
 				...store.apps,
 				...baseItems,

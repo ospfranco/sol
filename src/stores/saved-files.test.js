@@ -160,6 +160,7 @@ describe("loading", () => {
 			emoji: { frequentlyUsedEmojis: { "😀": 2, "not an emoji": 1 } },
 		});
 		save(STATE, { frequencies: { lock: 200, sleep: 50, broken: null } });
+		const old = files.get(CONFIG);
 		const { ui, emoji } = await startSol();
 
 		expect(ui.globalShortcut).toBe("command");
@@ -185,7 +186,7 @@ describe("loading", () => {
 		expect(config.note).toBe("from a feature that is gone");
 		expect(config.customItems[0].id).toBe(ui.customItems[0].id);
 		expect(toasts()).toEqual([]);
-		expect(copies("config")).toEqual([]);
+		expect(copies("config")).toEqual([old]); // its frequencies are dropped
 	});
 
 	test("the hotkeys are registered before state.json is written", async () => {
@@ -663,6 +664,90 @@ describe("saving", () => {
 		expect(json(CONFIG)).toMatchObject({
 			searchEngine: "google",
 			firstTranslationLanguage: "it",
+		});
+	});
+
+	test("a file that can't be written again after a save that worked is told again", async () => {
+		const { ui } = await startInUse();
+		const cantWrite = expect.stringContaining("config.json can't be written");
+		locked.add(CONFIG);
+		ui.setSearchEngine("bing");
+		locked.clear();
+		ui.setSearchEngine("google");
+		expect(toasts()).toEqual([cantWrite]);
+		locked.add(CONFIG);
+		ui.setSearchEngine("bing");
+		expect(toasts()).toEqual([cantWrite, cantWrite]);
+	});
+
+	test("a clash says Sol's value is saved only once it is", async () => {
+		const { ui } = await startInUse();
+		emit("onShow");
+		save(CONFIG, EDITED);
+		const edited = files.get(CONFIG);
+		locked.add(CONFIG);
+		ui.createCustomItem(NEW);
+		expect(files.get(CONFIG)).toBe(edited);
+		expect(toasts()).toEqual([
+			"config.json can't be written, so Sol's changes aren't saved.",
+		]);
+
+		locked.clear();
+		ui.setSearchEngine("bing");
+		ui.removeShortcut("lock");
+		expect(json(CONFIG).searchEngine).toBe("bing");
+		expect(json(CONFIG).customItems).toEqual([WIKI, NEW]);
+		expect(toasts().slice(1).join()).toContain("Sol's is saved");
+		expect(copies("config")).toContain(edited);
+	});
+
+	test("a global item shortcut loads files that changed while Sol was hidden", async () => {
+		const { ui } = await startInUse();
+		save(STATE, { ...STATE_IN_USE, history: ["by hand"] });
+		save(CONFIG, EDITED);
+		emit("hotkey", { id: "lock" });
+		await settle();
+		expect(inStore(ui, Object.keys(EDITED))).toEqual(EDITED);
+		expect(inStore(ui, ["history"]).history).toEqual(["by hand"]);
+		expect(json(STATE).history).toEqual(["by hand"]);
+		expect(json(STATE).frequencies.lock).toBeGreaterThan(0);
+		expect(copies("state")).toEqual([]);
+		expect(toasts()).toEqual([]);
+	});
+
+	describe("an old config.json put back, from before state.json", () => {
+		const OLD = {
+			...CONFIG_IN_USE,
+			history: ["old"],
+			frequencies: { lock: 9 },
+		};
+
+		test("a copy is kept before its old values make way for those in state.json", async () => {
+			const { ui } = await startInUse();
+			save(CONFIG, OLD);
+			const old = files.get(CONFIG);
+			emit("onShow");
+			await settle();
+			expect(copies("config")).toEqual([old]);
+			expect(json(CONFIG)).toEqual(CONFIG_IN_USE);
+			expect(inStore(ui, ["history"]).history).toEqual(STATE_IN_USE.history);
+		});
+
+		test("without a copy it stays as it is", async () => {
+			const { ui } = await startInUse();
+			save(CONFIG, OLD);
+			const old = files.get(CONFIG);
+			const { solNative } = await import("../lib/SolNative");
+			const { keepCopy } = solNative;
+			solNative.keepCopy = () => null;
+			try {
+				emit("onShow");
+				await settle();
+			} finally {
+				solNative.keepCopy = keepCopy;
+			}
+			expect(files.get(CONFIG)).toBe(old);
+			expect(inStore(ui, ["history"]).history).toEqual(STATE_IN_USE.history);
 		});
 	});
 
