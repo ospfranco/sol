@@ -69,6 +69,7 @@ class SolNative: RCTEventEmitter {
   }
 
   @objc func openFile(_ path: String) {
+    if E2E.intercept("openFile", ["path": path]) { return }
     // Opens apps as well as files
     NSWorkspace.shared.open(URL(fileURLWithPath: path))
   }
