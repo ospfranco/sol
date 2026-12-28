@@ -90,7 +90,7 @@ function isCommit(ref: string): boolean {
 export type Kind = "docs" | "infra" | "test" | "unit" | "code" | "none";
 
 const INFRA: [RegExp, string][] = [
-	[/^(package\.json|bun\.lock|bunfig\.toml|mise\.toml|Gemfile(\.lock)?)$/, "toolchain or dependencies"],
+	[/^(package\.json|bun\.lock|bunfig\.toml|mise\.toml)$/, "toolchain or dependencies"],
 	[/^(babel|metro|tailwind)\.config\.js$|^app\.json$|^index\.js$/, "JS build config"],
 	[/(^|\/)tsconfig[^/]*\.json$/, "TypeScript config"],
 	[/^patches\//, "patched dependency"],
