@@ -7,6 +7,7 @@ import {
 	normalizeCalculatorQuery,
 	parseTimezoneConversion,
 	parseUnitConversion,
+	toSingleLine,
 } from "./ui.store.helpers";
 
 /** What the calculator shows, composed as `setQuery` in ui.store.tsx does; null: no result. */
@@ -151,4 +152,17 @@ describe("copying a result copies only the result", () => {
 			"Fri 19 Dec 23:00 JST",
 		);
 	});
+});
+
+describe("text pasted in the search bar", () => {
+	for (const [name, text, line] of [
+		["every line break", "a\nb\nc", "a b c"],
+		["a Windows line break as one", "a\r\nb\r\nc", "a b c"],
+		["an old Mac line break", "a\rb\rc", "a b c"],
+		["each of several in a row", "a\n\nb\n", "a  b "],
+		["nothing in a single line", "a b", "a b"],
+	]) {
+		test(`becomes one line: ${name}`, () =>
+			expect(toSingleLine(text)).toBe(line));
+	}
 });

@@ -57,6 +57,7 @@ import {
 	parseTimezoneConversion,
 	parseUnitConversion,
 	type TemporaryResult,
+	toSingleLine,
 	traverse,
 } from "./ui.store.helpers";
 
@@ -557,7 +558,7 @@ export const createUIStore = (root: IRootStore) => {
 			store.focusedWidget = widget;
 		},
 		setQuery: (query: string) => {
-			store.query = query.replace("\n", " ");
+			store.query = toSingleLine(query);
 			store.selectedIndex = 0;
 			store.temporaryResult = null;
 			// Fork: once edited, a recalled query is the user's own text
