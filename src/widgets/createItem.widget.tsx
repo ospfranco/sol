@@ -26,7 +26,7 @@ interface Props {
 export const CreateItemWidget: FC<Props> = observer(({ style }) => {
 	const store = useStore();
 	const { icon, color, name, text } = store.ui.quickLinkForm ?? {};
-	const isEditing = store.ui.quickLinkForm?.itemId != null;
+	const isEditing = store.ui.quickLinkForm?.original != null;
 
 	const [iconSelectorOpen, setIconSelectorOpen] = useState(false);
 	const [focusedField, setFocusedField] = useState(0);

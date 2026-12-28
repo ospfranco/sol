@@ -7,7 +7,6 @@ import type { EmojiSkinTone } from "lib/emojiSkinTones";
 import { type Item, ItemType, newItemId, Widget } from "lib/item";
 import {
 	fillInQuickLink,
-	findEdited,
 	QUICK_LINK_COLORS,
 	type QuickLinkFields,
 	type QuickLinkForm,
@@ -27,6 +26,7 @@ import { translate } from "lib/translator";
 import { isWebAddress, toUrl } from "lib/webAddress";
 import {
 	autorun,
+	comparer,
 	computed,
 	type IReactionDisposer,
 	makeAutoObservable,
@@ -195,6 +195,18 @@ export const createUIStore = (root: IRootStore) => {
 				10,
 			);
 		}
+	};
+
+	/**
+	 * The link that is open in the form, if it is still exactly as it was then. After an edit of
+	 * config.json by hand it may be changed or gone, and its id may be another link's: saving then
+	 * adds a link, so it never replaces one.
+	 */
+	const editedLink = () => {
+		const original = store.quickLinkForm?.original;
+		return store.customItems.find(
+			(link) => link.id === original?.id && comparer.structural(link, original),
+		);
 	};
 
 	/** The items' global shortcuts, without those of disabled items. */
@@ -454,30 +466,20 @@ export const createUIStore = (root: IRootStore) => {
 			}
 		},
 		deleteCustomItem: (itemId: string) => {
-			const form = store.quickLinkForm;
-			if (form && findEdited(store.customItems, form)?.id === itemId) {
-				store.quickLinkForm = null;
-			}
+			if (editedLink()?.id === itemId) store.quickLinkForm = null;
 			store.customItems = store.customItems.filter((i) => i.id !== itemId);
 			store.removeShortcut(itemId);
 		},
 		/** Opens the form for a new quick link or, given one, to edit it. */
 		openQuickLinkForm: (item?: Item) => {
-			const itemId = item?.id ?? null;
 			const form = store.quickLinkForm;
 			// One that is still open for the same link goes on
-			const isOpen =
-				form != null &&
-				(item
-					? findEdited(store.customItems, form)?.id === itemId
-					: form.itemId == null);
+			const isOpen = item
+				? editedLink()?.id === item.id
+				: form != null && !form.original;
 			if (!isOpen) {
 				store.quickLinkForm = {
-					itemId,
 					original: item ? { ...item } : null,
-					others: store.customItems
-						.filter(({ id }) => id !== itemId)
-						.map((link) => ({ ...link })),
 					name: item?.name ?? "",
 					text: item?.text ?? "",
 					icon: item?.icon || "Apple",
@@ -496,17 +498,18 @@ export const createUIStore = (root: IRootStore) => {
 		},
 		saveQuickLink: () => {
 			if (!store.quickLinkForm) return;
-			const { original, name, text, icon, color } = store.quickLinkForm;
-			const edited = findEdited(store.customItems, store.quickLinkForm);
-			const isFree =
-				original && store.customItems.every(({ id }) => id !== original.id);
+			const { original, ...fields } = store.quickLinkForm;
+			const edited = editedLink();
+			const keepsId =
+				original &&
+				(edited || store.customItems.every(({ id }) => id !== original.id));
 			const link = fillInQuickLink(
-				edited ?? {
+				{
 					type: ItemType.CUSTOM,
 					...original,
-					id: isFree ? original.id : newItemId(),
+					id: keepsId ? original.id : newItemId(),
 				},
-				{ name, text, icon, color },
+				fields,
 			);
 			if (!link) {
 				solNative.showToast("A quick link needs a name and a link", "error");
