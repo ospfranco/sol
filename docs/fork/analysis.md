@@ -292,7 +292,7 @@ Notes:
 24. *The clipboard manager: removed (spec 6).*
 
 ### Permissions / robustness
-25. `getWifiInfo` ignores the `getifaddrs` return value, never calls `freeifaddrs` (leak), dereferences `ifa_addr` without a NULL check (possible crash on interfaces without an address), and only looks at `en0` (`JSIBindings.mm:153-191`).
+25. `getWifiInfo` only looks at `en0` (`JSIBindings.mm`). *Its leak and possible crash: fixed in the fork.*
 26. *Killing processes: removed (spec 6).*
 27. *The calendar: removed (spec 6).*
 28. The app scan runs on **every** show (point 5) and adds latency to the first frame.
@@ -304,7 +304,7 @@ Notes:
 
 ## 9. Suggested first moves for the fork (derived from the above)
 1. **Make builds independent of upstream:** your own bundle id (e.g. `com.weaselandfox.sol`), team id, Sparkle feed and EdDSA key (or Sparkle off), `SENTRY_DISABLE_AUTO_UPLOAD=true`, remove the dev Sentry email, fix or remove the `bun dev` script, and add `test`/`lint` scripts. Keep these edits small so upstream merges stay easy.
-2. **Quick bug fixes with high value:** down-arrow bounds (8.10), the `getWifiInfo` leak and crash (8.25).
+2. **Quick bug fixes with high value:** down-arrow bounds (8.10).
 3. **Performance:** event-driven app list instead of a rescan per show (8.5).
 4. *Privacy: local favicons (8.9), done in the fork.*
 5. **UX:** an arbitrary main hotkey via the existing recorder (8.12), item hotkeys on key-down (8.14), non-colliding defaults (8.13), configurable panel width.

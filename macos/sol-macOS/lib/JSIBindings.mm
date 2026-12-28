@@ -14,6 +14,7 @@
 extern "C" {
 #import <CoreLocation/CoreLocation.h>
 #import <CoreWLAN/CoreWLAN.h>
+#import <arpa/inet.h>
 #import <ifaddrs.h>
 }
 
@@ -124,110 +125,102 @@ void install(jsi::Runtime &rt,
     return {};
   });
 
-  auto getWifiPassword = HOSTFN("getWifiPassword", []) {
-    // Fork: the E2E build records it and never reads the Keychain or prompts for location.
-    if ([SolE2E intercept:@"getWifiPassword" payload:@{}]) {
-      throw std::runtime_error("Wi-Fi is not available in the E2E build");
-    }
+  auto getWifiPassword = HOSTFN("getWifiPassword", [callInvoker]) {
+    return makePromise(rt, callInvoker, [](Deferred deferred) {
+      // Fork: the E2E build records it and never reads the Keychain or prompts for location.
+      if ([SolE2E intercept:@"getWifiPassword" payload:@{}]) {
+        deferred.reject("Wi-Fi is not available in the E2E build");
+        return;
+      }
 
-    if (![CLLocationManager locationServicesEnabled]) {
-      throw std::runtime_error(
-          "Location Services are turned off. Enable them in System Settings "
-          "> Privacy & Security > Location Services");
-    }
+      if (![CLLocationManager locationServicesEnabled]) {
+        deferred.reject(
+            "Location Services are turned off. Enable them in System Settings "
+            "> Privacy & Security > Location Services");
+        return;
+      }
 
-    CLAuthorizationStatus authorization_status =
-        getLocationAuthorizationStatus();
+      CLAuthorizationStatus authorization_status =
+          getLocationAuthorizationStatus();
 
-    if (authorization_status == kCLAuthorizationStatusNotDetermined) {
-      // The SSID is unavailable until the user answers the prompt
-      requestLocationAuthorization();
-      throw std::runtime_error(
-          "Allow location access for Sol in the prompt, then try again");
-    }
+      if (authorization_status == kCLAuthorizationStatusNotDetermined) {
+        // The SSID is unavailable until the user answers the prompt
+        requestLocationAuthorization();
+        deferred.reject(
+            "Allow location access for Sol in the prompt, then try again");
+        return;
+      }
 
-    if (authorization_status == kCLAuthorizationStatusDenied ||
-        authorization_status == kCLAuthorizationStatusRestricted) {
-      throw std::runtime_error(
-          "Sol doesn't have location access. Enable it in System Settings > "
-          "Privacy & Security > Location Services");
-    }
+      if (authorization_status == kCLAuthorizationStatusDenied ||
+          authorization_status == kCLAuthorizationStatusRestricted) {
+        deferred.reject(
+            "Sol doesn't have location access. Enable it in System Settings > "
+            "Privacy & Security > Location Services");
+        return;
+      }
 
-    CWWiFiClient *sharedClient = [CWWiFiClient sharedWiFiClient];
-    CWInterface *interface = [sharedClient interface];
-    if (!interface || ![interface powerOn]) {
-      throw std::runtime_error("Wi-Fi is turned off");
-    }
+      // Reading the Keychain waits until the user has answered its dialog.
+      dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        CWInterface *interface = [[CWWiFiClient sharedWiFiClient] interface];
+        if (!interface || ![interface powerOn]) {
+          deferred.reject("Wi-Fi is turned off");
+          return;
+        }
 
-    NSString *ssid = [interface ssid];
-    if (!ssid) {
-      throw std::runtime_error("Not connected to a Wi-Fi network");
-    }
-    NSString *psk = nil;
+        NSString *ssid = [interface ssid];
+        if (!ssid) {
+          deferred.reject("Not connected to a Wi-Fi network");
+          return;
+        }
 
-    OSStatus status = CWKeychainFindWiFiPassword(
-        kCWKeychainDomainSystem, [ssid dataUsingEncoding:NSUTF8StringEncoding],
-        &psk);
-    if (status != errSecSuccess) {
-      throw std::runtime_error("OS error code: " + std::to_string(status));
-    }
+        NSString *psk = nil;
+        OSStatus status = CWKeychainFindWiFiPassword(
+            kCWKeychainDomainSystem,
+            [ssid dataUsingEncoding:NSUTF8StringEncoding], &psk);
+        if (status != errSecSuccess) {
+          deferred.reject("OS error code: " + std::to_string(status));
+          return;
+        }
+        if (!psk) {
+          deferred.resolve([](jsi::Runtime &) { return jsi::Value::null(); });
+          return;
+        }
 
-    auto jsi_password = sol::NSStringToJsiValue(rt, psk);
-    auto jsi_ssid = sol::NSStringToJsiValue(rt, ssid);
-    auto res = jsi::Object(rt);
-    res.setProperty(rt, "password", jsi_password);
-    res.setProperty(rt, "ssid", jsi_ssid);
-
-    return res;
+        deferred.resolve([psk, ssid](jsi::Runtime &rt) {
+          auto res = jsi::Object(rt);
+          res.setProperty(rt, "password", sol::NSStringToJsiValue(rt, psk));
+          res.setProperty(rt, "ssid", sol::NSStringToJsiValue(rt, ssid));
+          return jsi::Value(rt, res);
+        });
+      });
+    });
   });
 
   auto getWifiInfo = HOSTFN("getWifiInfo", []) {
-    // Fork: the E2E build reports a fixed address and never asks for location access.
+    auto res = jsi::Object(rt);
+    // Fork: the E2E build reports a fixed address.
     if ([SolE2E isOn]) {
-      auto res = jsi::Object(rt);
       res.setProperty(rt, "ip", NSStringToJsiValue(rt, [SolE2E ipAddress]));
       return res;
     }
-    if (@available(macOS 15.0, *)) {
-      if (getLocationAuthorizationStatus() ==
-          kCLAuthorizationStatusNotDetermined) {
-        requestLocationAuthorization();
-      }
-    }
-
-    //    CWWiFiClient *sharedClient = [CWWiFiClient sharedWiFiClient];
-    //    CWInterface *interface = [sharedClient interface];
-    //    NSString *ssid = interface.ssid;
 
     struct ifaddrs *interfaces = NULL;
-    struct ifaddrs *temp_addr = NULL;
-    int success = 0;
-    getifaddrs(&interfaces);
-    NSString *address = @"error";
-
-    if (success == 0) {
-      // Loop through linked list of interfaces
-      temp_addr = interfaces;
-      while (temp_addr != NULL) {
-        if (temp_addr->ifa_addr->sa_family == AF_INET) {
-          // Check if interface is en0 which is the wifi connection on the
-          // iPhone
-          if ([[NSString stringWithUTF8String:temp_addr->ifa_name]
-                  isEqualToString:@"en0"]) {
-            // Get NSString from C String
-            address = [NSString
-                stringWithUTF8String:inet_ntoa(((struct sockaddr_in *)
-                                                    temp_addr->ifa_addr)
-                                                   ->sin_addr)];
-          }
-        }
-        temp_addr = temp_addr->ifa_next;
+    if (getifaddrs(&interfaces) != 0) {
+      return res;
+    }
+    for (auto *item = interfaces; item != NULL; item = item->ifa_next) {
+      // An interface can be without an address. en0 is the Wi-Fi of most Macs.
+      if (item->ifa_addr == NULL || item->ifa_addr->sa_family != AF_INET ||
+          strcmp(item->ifa_name, "en0") != 0) {
+        continue;
+      }
+      char address[INET_ADDRSTRLEN];
+      auto *in = reinterpret_cast<struct sockaddr_in *>(item->ifa_addr);
+      if (inet_ntop(AF_INET, &in->sin_addr, address, sizeof(address))) {
+        res.setProperty(rt, "ip", jsi::String::createFromAscii(rt, address));
       }
     }
-    auto res = jsi::Object(rt);
-    if (address) {
-      res.setProperty(rt, "ip", NSStringToJsiValue(rt, address));
-    }
+    freeifaddrs(interfaces);
     return res;
   });
 

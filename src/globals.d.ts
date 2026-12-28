@@ -34,7 +34,10 @@ declare const global: {
 		readFile: (path: string) => string | null;
 		writeFile: (path: string, contents: string) => boolean;
 		userName: () => string;
-		getWifiPassword: () => { password: string; ssid: string } | null;
+		getWifiPassword: () => Promise<{
+			password: string;
+			ssid: string;
+		} | null>;
 		getWifiInfo: () => { ip: string | undefined };
 		showWindow: () => void;
 		log: (message: string) => void;
