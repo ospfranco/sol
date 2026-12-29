@@ -1,4 +1,4 @@
-// Characterization (spec 0, step 3): the emoji picker, as Sol behaves today. Copying from it, and
+// Characterization: the emoji picker, as Sol behaves today. Copying from it, and
 // `:shortcode` in the search bar: emoji-mode.test.ts.
 
 import { describe, expect, test } from "bun:test";

@@ -32,8 +32,7 @@ The rules for all tests are in [`CLAUDE.md`](../../../CLAUDE.md) → *Tests*. Fo
 1. **Write its acceptance criteria as tests first,** in the area's characterization file, or as unit
    tests where a table of cases says it all. They are red until the spec works.
 2. **Update what the spec changes on purpose:** characterization tests named "Today: … (spec N)"
-   pin the old behaviour ([`e2e-step3.md`](../e2e-step3.md)).
+   pin the old behaviour.
 3. **Add a sabotage patch** for the new behaviour in `e2e/sabotage/`, and check that it turns the
-   suite red: `./scripts/sabotage.sh --no-baseline <name>` ([`e2e-step6.md`](../e2e-step6.md)).
-4. **Prove it:** commit, then `./scripts/check.sh --prove`. Every new or changed test must fail on
-   the base and pass on the branch ([`e2e-step7.md`](../e2e-step7.md)).
+   suite red: `./scripts/sabotage.sh <name>` ([`testing.md`](../testing.md)).
+4. **See each new test fail once** without the change.

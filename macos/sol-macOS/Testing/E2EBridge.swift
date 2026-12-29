@@ -309,7 +309,7 @@
     /// event queue and hands them to the same JS queue only when the main run loop is about to
     /// wait (AppleEventBeat, a BeforeWaiting observer of order 0). While the main thread stays
     /// busy, a request sent straight away overtakes them: `settled` then answered before JS had
-    /// even seen the typed text (docs/fork/e2e-step5.md, "The settled flake"). Sent from here,
+    /// even seen the typed text (docs/fork/testing.md, "Races and traps in the app"). Sent from here,
     /// the request is queued behind them, and JS handles them first. Keys take the fast path
     /// too (HotKeyManager's keyDown event to JS), so input waits for a request (see deliver).
     private func afterQueuedUIEvents(_ block: @escaping () -> Void) {
@@ -526,8 +526,6 @@
         askJS("clock", args, done)
       case "state":
         askJS("state", [:], done)
-      case "coverage":
-        coverage(request, done)  // E2ECoverage.swift
       default:
         do {
           done(.success(try handleNow(cmd, request)))
@@ -583,7 +581,7 @@
     /// What `key` or `type` delivers (checked before anything is sent). A `type` delivers all
     /// its keys at once, as before: one main run loop turn per character (as a slow typist's
     /// keys arrive) made JS handle and render every character on its own, which about doubled
-    /// the time of typing and settling (docs/fork/e2e-step5.md, "The settled flake").
+    /// the time of typing and settling.
     private func input(_ cmd: String, _ request: [String: Any]) throws -> () throws -> Void {
       if cmd == "key" {
         guard let code = (request["code"] as? Int).flatMap({ UInt16(exactly: $0) }) else {
@@ -602,8 +600,7 @@
     }
 
     /// Runs `input` once JS has caught up with everything the app received before it, then
-    /// replies. Two orders are at stake (docs/fork/e2e-step5.md, "The settled flake" and "The
-    /// search flake"):
+    /// replies. Two orders are at stake (docs/fork/testing.md, "Races and traps in the app"):
     /// - UI events Fabric still holds (typed text) must reach JS before what the input sends
     ///   at once (a key's handler, the panel's onShow / onHide). askJS sends `caughtUp` only
     ///   after Fabric has passed them on.

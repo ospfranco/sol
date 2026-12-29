@@ -1,9 +1,6 @@
-# The e2e suite's triggers (spec 0 § G; docs/fork/e2e-step7.md, "Part 2"):
-#   pull requests                    the affected tests, and the OS smoke
-#   push to main                     every test (which refreshes the coverage map), and the OS smoke
-#   by hand, on any ref              every test and the OS smoke
-# Nothing runs on a schedule: 20 full runs (scripts/e2e-burnin.sh) and the sabotage set
-# (scripts/sabotage.sh) are run locally, by hand.
+# When the e2e suite runs (docs/fork/testing.md): on pull requests, on pushes to main and by hand on any
+# ref, each time every test and the OS smoke. Nothing runs on a schedule: repeated runs
+# (scripts/e2e-run.sh --repeat) and the sabotage set (scripts/sabotage.sh) are run locally, by hand.
 # A branch without a pull request runs nothing by itself (dispatch it by hand): running on its pushes
 # too would run every pull request's branch twice.
 # The jobs are in e2e-jobs.yml. Only on this repository, not on forks of it.
@@ -29,7 +26,7 @@ permissions:
   contents: read
 
 # A newer push replaces the run of an older one, except on main, whose every run may refresh the
-# map and the caches.
+# caches.
 concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -41,6 +38,5 @@ jobs:
     # A dispatched input arrives as a string ('20', 'true'); fromJSON types it for the
     # workflow_call inputs. Other events have no inputs: the defaults apply.
     with:
-      full: ${{ github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' }}
       os-rerun-each: ${{ fromJSON(inputs.os_rerun_each || '1') }}
       os-random: ${{ fromJSON(inputs.os_random || 'false') }}

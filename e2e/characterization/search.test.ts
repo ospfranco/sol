@@ -1,6 +1,5 @@
-// Characterization (spec 0, step 3): app search and launch, keyboard navigation and the
-// web-search fallback, as Sol behaves today, bugs included (each marked "Today:" and listed
-// in docs/fork/e2e-step3.md). More on matching and ranking: src/lib/searchRanking.test.js. The
+// Characterization: app search and launch, keyboard navigation and the
+// web-search fallback, as Sol behaves today, bugs included (each marked "Today:"). More on matching and ranking: src/lib/searchRanking.test.js. The
 // web-search row a query without results shows: web-search-row.test.ts.
 
 import { describe, expect, test } from "bun:test";

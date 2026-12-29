@@ -1,4 +1,4 @@
-// Failure artifacts (spec 0, step 5): a failing test leaves what an agent needs to debug it, and
+// Failure artifacts: a failing test leaves what an agent needs to debug it, and
 // gathering them neither hangs nor hides the failure. Runs tests that fail on purpose
 // (e2e/tools/fixtures/*.fixture.ts, never part of a normal run) in a child `bun test` and checks
 // what they left: an expectation failing, a wait failing just before the time limit, the app
@@ -46,15 +46,15 @@ const json = (path: string) => JSON.parse(readFileSync(path, "utf8"));
 describe("failure artifacts", () => {
 	test("the failures are reported as failures, with where their artifacts are", () => {
 		expect(exitCode).not.toBe(0);
-		expect(output).toContain("(fail) an expectation fails");
+		expect(output).toContain("(fail) outer > inner > an expectation fails");
 		expect(output).toContain('Expected: "never this"');
-		expect(output).toContain(`e2e artifacts (failed): ${folder("failing", "an-expectation-fails")}`);
+		expect(output).toContain(`e2e artifacts (failed): ${folder("failing", "outer-inner-an-expectation-fails")}`);
 		// Gathering is bounded: five failures, two app launches, well under the limit.
 		expect(seconds).toBeLessThan(45);
 	});
 
 	test("a failed expectation leaves the tree, effects, clipboard, errors, logs, commands and a screenshot", () => {
-		const at = folder("failing", "an-expectation-fails");
+		const at = folder("failing", "outer-inner-an-expectation-fails");
 		for (const file of ["tree.json", "effects.json", "clipboard.json", "errors.json", "window.json", "commands.json", "error.txt", "summary.json", "debug-state.json"]) {
 			expect({ file, size: size(join(at, file)) > 0 }).toEqual({ file, size: true });
 		}
@@ -66,7 +66,7 @@ describe("failure artifacts", () => {
 		const commands = json(join(at, "commands.json")).map((c: { cmd: string; args?: { text?: string } }) => c.cmd + (c.args?.text ? ` ${c.args.text}` : ""));
 		expect(commands).toContain("type 2+2");
 		expect(commands.at(-1)).toBe("clipboard");
-		expect(json(join(at, "summary.json"))).toMatchObject({ test: "an expectation fails", why: "failed", apps: [{ missing: [] }] });
+		expect(json(join(at, "summary.json"))).toMatchObject({ test: "outer > inner > an expectation fails", why: "failed", apps: [{ missing: [] }] });
 	});
 
 	test("a test failing near its time limit is reported with its own error, not as a timeout", () => {

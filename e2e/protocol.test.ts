@@ -2,10 +2,7 @@
 // commands and seams those tests use (type, settled, screenshot, openFile, shell, …) are proven there.
 
 import { describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { setupSol } from "./driver";
-import { coverage } from "./driver/coverage";
 
 const sol = setupSol();
 
@@ -130,29 +127,5 @@ describe("clock", () => {
 		await sol().expectElement("search-temporary-result", {
 			text: "Wed 03 Mar 10:00",
 		});
-	});
-});
-
-describe("coverage", () => {
-	test("lists the source files run since the last reset, and writes the native profile", async () => {
-		const profile = join(sol().configRoot, "coverage-test.profraw");
-		await coverage(sol(), { reset: true });
-		await sol().type("2+2");
-		await sol().expectRow(0, { text: "4" });
-		const typed = await coverage(sol(), { reset: true, profile });
-		expect(typed.instrumented.js || typed.instrumented.native).toBe(true);
-		if (typed.instrumented.js) expect(typed.files.length).toBeGreaterThan(0);
-		if (typed.instrumented.native) {
-			expect(typed.profile).toBe(profile);
-			expect(existsSync(profile)).toBe(true);
-		}
-		// Nothing typed since: (much) less ran. An implementation without JS coverage lists none.
-		const idle = await coverage(sol());
-		if (typed.instrumented.js) expect(idle.files.length).toBeLessThan(typed.files.length);
-		else expect(idle.files).toEqual([]);
-	});
-
-	test("refuses a profile path that isn't absolute", async () => {
-		await expect(coverage(sol(), { profile: "relative.profraw" })).rejects.toThrow("absolute");
 	});
 });

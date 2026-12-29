@@ -1,4 +1,4 @@
-// Failure artifacts (spec 0 § E): every failing e2e test leaves what an agent needs to debug it
+// Failure artifacts: every failing e2e test leaves what an agent needs to debug it
 // without asking, in build/e2e-artifacts/<run>/<file>/<test>/ (or $SOL_E2E_ARTIFACTS/<file>/<test>/):
 // the tree, effects, clipboard, test errors, window state, a panel screenshot, the app's logs, the
 // last bridge commands and the debug dump. Gathering is bounded by short timeouts and never throws,
@@ -104,9 +104,8 @@ export function untrack(app: ArtifactSource) {
 /** The test being run and the file being run, set by `preload.ts`; hooks name their artifacts by them. */
 export type TestInfo = {
 	file: string;
+	/** Its describes' names and its own, joined with " > ". */
 	name: string;
-	/** The names of the enclosing describes and the test's (`name` joins them with " > "). */
-	parts?: string[];
 	finished?: boolean;
 	/** What the test body threw, kept for gathering after the test (outside its time limit). */
 	error?: unknown;
@@ -118,11 +117,6 @@ let fileInRun: string | undefined;
 
 export function testStarted(test: TestInfo) {
 	lastTest = test;
-}
-
-/** The name parts of the test that ran last (its describes', then its own), if any. */
-export function lastTestParts(): string[] | undefined {
-	return lastTest?.parts;
 }
 
 /** Bun loads a file's tests, then runs them, then the next file: the last file seen is the one running. */

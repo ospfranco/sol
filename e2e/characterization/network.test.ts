@@ -1,4 +1,4 @@
-// Characterization (spec 0, step 3): features that use the network, against replayed
+// Characterization: features that use the network, against replayed
 // responses: translate. Typing itself asks the network nothing: an unrecorded request fails and
 // is a test error.
 

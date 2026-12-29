@@ -5,25 +5,26 @@ Sol. The tests in `e2e/` drive Sol only through this protocol (via `e2e/driver/`
 rewrite (for example a native Swift app) passes the same suite by implementing it. Spec:
 [`docs/fork/specs/00-e2e-test-suite.md`](../docs/fork/specs/00-e2e-test-suite.md).
 
-Version 2 (spec 0, step 2) adds `reset`, `settled`, `screenshot`, `clock`, `errors`,
+Version 2 adds `reset`, `settled`, `screenshot`, `clock`, `errors`,
 `state`, fixtures, the stable element identifiers, ⌘ key equivalents, `parent` in the tree,
-and records everything that would act outside the app. `coverage` comes with step 4.
+and records everything that would act outside the app.
 
-Version 3 (spec 0, step 3) adds `click` and the quick-link form's identifiers; `settled`
+Version 3 adds `click` and the quick-link form's identifiers; `settled`
 now also runs the app's clipboard check (removed since, with the clipboard manager: spec 6), and
 `reset` shows a hidden panel before it waits.
 
-Version 4 (spec 0, step 5) adds the launch knob `SOL_E2E_BUSY_AFTER_INPUT_MS`, and input
+Version 4 adds the launch knob `SOL_E2E_BUSY_AFTER_INPUT_MS`, and input
 keeps its order: `key`, `type` and `click` act after the input sent before them, and
 `settled` waits for input the UI framework still holds.
 
-Version 5 (spec 0, step 4) adds `coverage` (see *Coverage*).
+Version 5 added `coverage`, which went on 2026-12-28 with the test selection it served; the version
+stayed, as nothing else changed.
 
-Version 6 (spec 0, step 5) adds the launch knob `SOL_E2E_BUSY_LOGIC_AFTER_INPUT_MS`, and
+Version 6 adds the launch knob `SOL_E2E_BUSY_LOGIC_AFTER_INPUT_MS`, and
 `key`, `type`, `show` and `hide` act only once the app has caught up with everything before
 them, what the app did on its own included; `show` and `hide` reply once settled.
 
-Version 7 (spec 0, step 7) adds a deadline to that wait (see *Settled*) and the launch knobs
+Version 7 adds a deadline to that wait (see *Settled*) and the launch knobs
 `SOL_E2E_INPUT_DEADLINE_MS`, `SOL_E2E_BLOCK_AFTER_INPUT_MS` and `SOL_E2E_BLOCK_BEFORE_INPUT_MS`.
 
 Version 8 adds the launch knob `SOL_E2E_INPUT_AT_ONCE`, for tests of what the app itself does with
@@ -130,7 +131,6 @@ app doesn't speak fails with an error.
 | `clock` | optional `set` (ISO 8601 time, or `null` for the real clock), optional `advance` (ms) | `{"now": ISO 8601}`. The app's clock stays frozen at the time set. |
 | `screenshot` | | `{"png": base64, "width": n, "height": n}`: the panel's content, drawn by the app itself (no Screen Recording permission needed). |
 | `window` | | `{"visible", "key", "alpha", "appActive", "inputFocused", "firstResponder"}`. `inputFocused`: the first responder takes text input. The rest is diagnostics. |
-| `coverage` | optional `reset` (bool), optional `profile` (absolute path) | `{"files": [string], "profile": string \| null, "instrumented": {"js": bool, "native": bool}}`: the source files run since launch or the last reset, and the native profile written to `profile`. See *Coverage*. |
 | `state` | | Internal state, implementation-defined, **for debugging a failure only**. Tests must not use it (`scripts/check.sh` fails if one outside `e2e/driver/` does). |
 | `quit` | | `{}`, then the app exits. |
 
@@ -168,7 +168,7 @@ replies, even if the framework hands it to the app's logic later. (React Native'
 queues a text field's change events and passes them to JS only when the main run loop is
 about to wait; the bridge sends its own requests to JS from that same moment, after them.
 Under load, a request sent at once overtook the typed text: see
-`docs/fork/e2e-step5.md`, "The settled flake". A native rewrite has the same duty for
+`docs/fork/testing.md`, *Races and traps in the app*. A native rewrite has the same duty for
 whatever its UI framework queues.) The same holds for `click`, which settles first, and for
 `reset`.
 Work that waits on something outside the app (a network
@@ -184,8 +184,8 @@ between, and after Enter has hidden the panel, `show` then `type("cal")` leaves 
 field, not cleared by the hide. (Sol's key handling and the panel's onShow and onHide reach
 JS at once, while Fabric holds text changes and hands them to JS in batches; a batch already
 waiting in JS's queue takes every change made until it runs. The bridge acts only once JS
-has answered a request sent after Fabric's latest batch: see `docs/fork/e2e-step5.md`, "The
-settled flake" and "The search flake".) "What the app did on its own" covers what the app's
+has answered a request sent after Fabric's latest batch: see `docs/fork/testing.md`, *Races and
+traps in the app*.) "What the app did on its own" covers what the app's
 logic does in the same step as the event it reacts to, as Sol's key handler hides the panel;
 a reaction behind an asynchronous step (a promise, a timer) may still come later, like the
 outside work above: wait for its result. A client that sends a command before the previous
@@ -212,32 +212,6 @@ Two things `settled` (and `reset`, which uses it) does not wait for:
   rendered commit (a dropdown opening, a row sliding in), may still be running. `tree`
   shows where things are now; `click` retries for up to a second while its element is
   covered.
-
-### Coverage
-
-For change-based test selection (spec 0 § D): the driver asks after each test what the app
-ran, and the suite's tooling (`e2e/affected/`) keeps a map from each test to the source files
-it ran. Only runs that build the map ask (the driver does when `SOL_E2E_COVERAGE_DIR` is
-set); other runs never send `coverage`. An implementation counts whatever it can:
-
-- **`files`**: source files whose code ran since launch or the last `coverage` with `reset`,
-  as paths (absolute, or relative to the repository root). Sol's E2E build lists the JS
-  modules under `src/` (istanbul counters compiled into the bundle; `src/testing/` left out).
-  An implementation without JS returns `[]`.
-- **`profile`**: with an absolute `profile` path, a native build compiled with LLVM coverage
-  (`-profile-generate -profile-coverage-mapping` for Swift, `-fprofile-instr-generate
-  -fcoverage-mapping` for C and Objective-C) writes its raw profile there
-  (`__llvm_profile_set_filename`, `__llvm_profile_write_file`) and returns the path; the caller
-  turns it into files with `llvm-profdata` and `llvm-cov` against the app binary. `null`
-  without native coverage or without `profile`. The profile runtime's own dump at exit isn't
-  relied on (Sol's E2E build exits with `_exit`, which skips it).
-- **`reset`**: after reading, zero every counter (JS and native), so the next `coverage`
-  covers only what ran after this one.
-- **`instrumented`**: which of the two the build counts. A build that counts neither may
-  answer `coverage`, but a map built from it would be empty, so the driver fails instead.
-
-A relative `profile` path is an error. Counting must not change what the app does; it may
-make it slower (step 4's hand-over measures how much).
 
 ### Test errors
 

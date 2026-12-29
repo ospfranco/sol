@@ -20,7 +20,6 @@ import { dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { inflateSync } from "node:zlib";
 import { CommandLog, collectHookFailure, gatherAfterTest, saveLaunchFailure, track, untrack } from "./artifacts";
-import { callerTestFile, collectCoverage } from "./coverage";
 import { rootPrefix } from "./sweep";
 
 const REPO = resolve(import.meta.dir, "../..");
@@ -240,9 +239,6 @@ export class Sol {
 	/** Process id of the app, from `hello`. */
 	pid = 0;
 
-	/** The test file `setupSol` started this app for: its coverage is recorded (coverage.ts). */
-	coverageFile?: string;
-
 	/** The last bridge commands, for the failure artifacts (artifacts.ts). */
 	readonly commands = new CommandLog();
 
@@ -274,16 +270,11 @@ export class Sol {
 	/**
 	 * Quits the app and starts it again on the same config root, as a user restarting Sol:
 	 * the new process knows only what the old one persisted there. For tests tagged
-	 * `@relaunch` (spec 0 § E: reset, don't relaunch, except for persistence).
+	 * `@relaunch`: reset, don't relaunch, except for persistence.
 	 */
 	async relaunch(startTimeout?: number): Promise<void> {
-		// Per-test coverage, when a run collects it. A test that launched its own app has no `test`
-		// record, so its relaunch leaves none either.
-		const file = this.coverageFile;
-		if (file) await collectCoverage(this, file, "part"); // what the test ran before the quit
 		await this.stop();
 		await this.start(startTimeout);
-		if (file) await collectCoverage(this, file, "launch"); // the new start counts as a launch
 	}
 
 	/** Starts the app on this config root and connects (the root already holds a fixture). */
@@ -303,8 +294,8 @@ export class Sol {
 			],
 			// The token goes in the environment: other users can read argv, not the environment.
 			env: { ...process.env, ...this.env, TZ: "Europe/Amsterdam", SOL_E2E_TOKEN: token },
-			// Whatever the app writes by a relative path (the LLVM profile runtime's empty file
-			// at launch, say) lands in its config root, not in the caller's directory.
+			// Whatever the app writes by a relative path lands in its config root, not in the caller's
+			// directory.
 			cwd: root,
 			stdout: Bun.file(join(root, "app.log")),
 			stderr: Bun.file(join(root, "app.err.log")),
@@ -694,9 +685,6 @@ function textsWithin(tree: TreeNode[], root: number): string[] {
 	return texts;
 }
 
-/** How many `setupSol` apps the running test has: one of its `describe` comes on top of the file's. */
-let appsInTest = 0;
-
 /**
  * One app instance for the test file (or the `describe` it is called in): launched once, reset to
  * `fixture` before every test, checked for test errors after every test, quit at the end.
@@ -704,16 +692,12 @@ let appsInTest = 0;
  */
 export function setupSol(fixture: Fixture | (() => Fixture) = {}, launch: Pick<LaunchOptions, "env"> = {}): () => Sol {
 	let sol: Sol | undefined;
-	const file = callerTestFile(); // for per-test coverage (coverage.ts), when a run collects it
 	beforeAll(async () => {
 		sol = await Sol.launch(launch);
-		sol.coverageFile = file;
-		await collectCoverage(sol, file, "launch");
 	}, 30_000);
 	// A failing hook leaves failure artifacts too (artifacts.ts), and so does a failing test body
 	// (noted by preload.ts, gathered after the test).
 	beforeEach(async () => {
-		appsInTest++;
 		try {
 			await sol?.reset(typeof fixture === "function" ? fixture() : fixture);
 		} catch (error) {
@@ -722,12 +706,9 @@ export function setupSol(fixture: Fixture | (() => Fixture) = {}, launch: Pick<L
 		}
 	}, 40_000); // well above reset's own limit, so reset's error (naming its step) shows
 	afterEach(async () => {
-		appsInTest--;
 		// A failed test's artifacts first: the error check below clears the test errors.
 		await gatherAfterTest();
 		try {
-			// Per-test coverage, when a run collects it: one `test` record, from the last app.
-			if (sol) await collectCoverage(sol, file, appsInTest > 0 ? "part" : "test");
 			await sol?.expectNoErrors();
 		} catch (error) {
 			await collectHookFailure("after-test", error);

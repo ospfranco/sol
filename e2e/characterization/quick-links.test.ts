@@ -1,4 +1,4 @@
-// Characterization (spec 0, step 3): quick links (the app's "custom items"): create, open,
+// Characterization: quick links (the app's "custom items"): create, open,
 // edit and delete, as Sol behaves today, bugs included (marked "Today:").
 
 import { describe, expect, test } from "bun:test";

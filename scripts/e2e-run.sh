@@ -1,15 +1,14 @@
 #!/bin/sh
-# One e2e run as the gate and the burn-in run it: sweeps config roots abandoned by killed runs,
-# runs the test files side by side, each one's tests in random order with a printed seed and no
-# retries, runs quarantined tests
-# (e2e/quarantine.json) apart and non-blocking, leaves failure artifacts and a JUnit report in
-# build/e2e-artifacts/<run>/, and records what passed and failed in the stability ledger.
-# Details: e2e/tools/run.ts, docs/fork/e2e-step5.md.
-# Usage: ./scripts/e2e-run.sh [--seed N] [--parallel N] [--quarantine FILE] [--artifacts DIR] [bun test args …]
-#   ./scripts/e2e-run.sh                                    # the whole suite (e2e)
-#   ./scripts/e2e-run.sh --seed 1234                         # the same order as run 1234
-#   ./scripts/e2e-run.sh --parallel 1                        # one file at a time
-#   ./scripts/e2e-run.sh e2e/characterization/search.test.ts -t @smoke
+# Runs the e2e tests against the app of ./scripts/e2e-build.sh: files side by side, each one's tests in
+# random order (the seed is printed). Failures leave artifacts in build/e2e-artifacts/<run>/.
+# Usage: ./scripts/e2e-run.sh [options] [bun test arguments: files, -t <pattern>]
+#   ./scripts/e2e-run.sh                       # the whole suite
+#   ./scripts/e2e-run.sh --seed 1234           # the order of that run again
+#   ./scripts/e2e-run.sh --repeat 20 e2e/characterization/search.test.ts   # 20 times: is it flaky?
+# --parallel N: files at once. --timeout MS: per test. --artifacts DIR: another folder.
+# bun's own flags with a value need the form --flag=value (but -t, which works both ways).
+# --old-app: also when the app isn't built from the sources as they are.
+# More: docs/fork/testing.md; the code: e2e/tools/run.ts.
 set -u
 cd "$(dirname "$0")/.."
 exec bun e2e/tools/run.ts "$@"

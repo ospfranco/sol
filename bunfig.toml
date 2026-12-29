@@ -1,9 +1,8 @@
 [test]
-# The tests of the e2e tooling (e2e/tools/) aren't e2e tests of Sol: scripts/e2e-gates.sh runs
-# them (docs/fork/e2e-step5.md).
+# The tests of the e2e tooling (e2e/tools/) aren't e2e tests of Sol: scripts/check.sh runs them.
 pathIgnorePatterns = [
 	"e2e/tools/*.test.ts",
-	# OS smoke: real keyboard input and app focus, CI only (OS-SMOKE-GUARD; docs/fork/e2e-step7.md).
+	# OS smoke: real keyboard input and app focus, CI only (OS-SMOKE-GUARD; docs/fork/testing.md).
 	# Never run it locally: scripts/e2e-os.sh runs it on a GitHub-hosted runner.
 	"e2e/os/**",
 ]
@@ -11,6 +10,6 @@ pathIgnorePatterns = [
 preload = ["./e2e/driver/preload.ts"]
 
 [install]
-# Fork: a new or updated package must have been published at least 7 days ago (in seconds).
+# A new or updated package must have been published at least 7 days ago (in seconds).
 # Versions already in bun.lock install as they are.
 minimumReleaseAge = 604800

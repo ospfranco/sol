@@ -1,4 +1,4 @@
-// Launching (spec 0, step 2): a fresh app starts from its fixture as `reset` would leave it,
+// Launching: a fresh app starts from its fixture as `reset` would leave it,
 // with no test errors on the way up (the driver checks that in `launch`).
 
 import { afterAll, beforeAll, expect, test } from "bun:test";

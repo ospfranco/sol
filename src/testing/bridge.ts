@@ -17,7 +17,6 @@ import {
 } from "react-native";
 import RNRestart from "react-native-restart-newarch";
 import type { IRootStore } from "store";
-import { coverage } from "./coverage";
 
 const native = NativeModules.SolNative;
 
@@ -82,8 +81,6 @@ function countRequests() {
 }
 
 const handlers: Record<string, (args: Args) => Promise<unknown>> = {
-	coverage,
-
 	/** Answers at once: JS has run everything queued before this request. */
 	async caughtUp() {
 		return {};

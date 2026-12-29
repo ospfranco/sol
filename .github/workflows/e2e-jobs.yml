@@ -1,23 +1,16 @@
-# The e2e jobs (spec 0, step 7; docs/fork/e2e-step7.md), reusable: e2e.yml says when they run.
-#   suite     the e2e gates, then the tests the change affects, or all of them (`full`), against
-#             a fresh E2E app (scripts/test-affected.sh: unit tests and burn-in included)
+# The e2e jobs (docs/fork/testing.md), reusable: e2e.yml says when they run.
+#   suite     the unit tests, the tests of the e2e tooling and every e2e test, against a fresh E2E app
 #   os-smoke  builds the Debug app and drives it with real macOS input (e2e/os/, CI only)
 # Standard GitHub-hosted runners only (never self-hosted: the repo is public), no secrets.
 #
 # DerivedData caches (1.5 GB each) are saved only from main: GitHub scopes caches per branch,
 # and every branch can restore main's. Their key holds Xcode's build number, the month (so
-# they are rebuilt monthly instead of growing) and the dependency files. The coverage map has a
-# small cache of its own, one per commit on main; every branch selects by the newest one. The
-# stability ledger (which tests are proven stable) has one per run, on every branch.
+# they are rebuilt monthly instead of growing) and the dependency files.
 name: E2E jobs
 
 on:
   workflow_call:
     inputs:
-      full:
-        description: Run every e2e test, not only the affected ones, and rebuild the coverage map.
-        type: boolean
-        default: false
       os-rerun-each:
         description: Passes of the OS smoke file (bun --rerun-each).
         type: number
@@ -49,19 +42,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0 # the selection and the acceptance lock compare with the merge base
-
-      - name: Base (origin/main)
-        run: |
-          git rev-parse --verify --quiet origin/main ||
-            git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
-          echo "merge base with origin/main: $(git merge-base HEAD origin/main)"
 
       - uses: ./.github/actions/setup-sol
         id: setup
 
-      - name: E2E gates
-        run: ./scripts/e2e-gates.sh
+      - name: Unit tests, and the tests of the e2e tooling
+        run: |
+          bun test src
+          bun test e2e/tools --path-ignore-patterns=
 
       - name: Restore DerivedData (E2E)
         id: derived-data
@@ -71,33 +59,9 @@ jobs:
           key: derived-data-v3-e2e-${{ steps.setup.outputs.xcode-build }}-${{ steps.setup.outputs.month }}-${{ hashFiles('macos/Podfile.lock', 'bun.lock', 'macos/sol.xcodeproj/project.pbxproj') }}
           restore-keys: derived-data-v3-e2e-${{ steps.setup.outputs.xcode-build }}-${{ steps.setup.outputs.month }}-
 
-      # DerivedData is all of build/, so it may bring an older map and the stamp of the app it was
-      # saved with: both go, and the newest map and stability ledger come from their own caches.
-      - name: Drop the coverage map that came with DerivedData
-        run: rm -rf build/e2e-coverage
-
-      - name: Restore the coverage map (main's newest)
-        if: ${{ !inputs.full }}
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/e2e-coverage/map.json
-          key: e2e-coverage-map-v1-${{ github.sha }}
-          restore-keys: e2e-coverage-map-v1-
-
-      # Which tests are proven stable (docs/fork/e2e-step5.md). A cache can't be overwritten, so each
-      # run saves its own and the newest is restored. GitHub gives a pull request its own caches first
-      # and main's if it has none: a test it proved isn't burned in on its next push, and no other
-      # pull request sees that proof.
-      - name: Restore the stability ledger
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/e2e-coverage/stability.json
-          key: e2e-stability-v1-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: e2e-stability-v1-
-
       # On its own, so DerivedData is saved before a test can fail; the next step tests this app.
       - name: Build the E2E app
-        run: ./scripts/test-affected.sh --build-only
+        run: ./scripts/e2e-build.sh
 
       - name: Save DerivedData (E2E, main only)
         if: steps.derived-data.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
@@ -106,27 +70,8 @@ jobs:
           path: build
           key: ${{ steps.derived-data.outputs.cache-primary-key }}
 
-      - name: ${{ inputs.full && 'Every test' || 'Affected tests' }} (scripts/test-affected.sh)
-        env:
-          FULL: ${{ inputs.full && '--full' || '' }}
-        run: ./scripts/test-affected.sh $FULL
-
-      # Also after a failure, a cancelled run or the time limit: a test that failed before that has to
-      # be proven again.
-      - name: Save the stability ledger
-        if: ${{ always() && hashFiles('build/e2e-coverage/stability.json') != '' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/e2e-coverage/stability.json
-          key: e2e-stability-v1-${{ github.run_id }}-${{ github.run_attempt }}
-
-      # Only a passing full run writes a map. Only main's: a branch's cache is its own anyway.
-      - name: Save the coverage map (main only)
-        if: github.ref == 'refs/heads/main' && inputs.full
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/e2e-coverage/map.json
-          key: e2e-coverage-map-v1-${{ github.sha }}
+      - name: Every e2e test
+        run: ./scripts/e2e-run.sh
 
       - name: Collect failure artifacts
         if: failure()
@@ -144,8 +89,6 @@ jobs:
           path: |
             build/ci-artifacts/suite
             build/e2e-artifacts
-            build/e2e-coverage/run
-            !build/e2e-coverage/run/profiles/**
           if-no-files-found: ignore
           retention-days: 14
 

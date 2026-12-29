@@ -30,45 +30,38 @@ back and run `cp macos/Podfile.lock macos/Pods/Manifest.lock`.
   `/Applications/Sol.app` (old one to the Trash). `--build-only` builds and checks it without
   installing (log: `build/install-local.log`).
 - **Tests and checks:** `bun test src`, `./scripts/native-tests.sh`, `bun typecheck` (0 errors), `bunx biome lint src`.
-- **E2E tests** (spec 0): see *Tests* below. Building the app they drive:
-  `./scripts/e2e-build.sh` makes `sol-e2e.app` (own bundle id, JS bundled, never key, never
-  active, private pasteboard, temp config root). It records what would act outside it (URLs,
-  apps, scripts, alerts) and replays the network; what still reads the
-  machine is in `e2e/PROTOCOL.md` → *Not yet isolated*.
+- **E2E tests:** see *Tests* below. `./scripts/e2e-build.sh` builds the app they drive, `sol-e2e.app`
+  (own bundle id, JS bundled, never key, never active, private pasteboard, temp config root). It
+  records what would act outside it (URLs, apps, scripts, alerts) and replays the network; what still
+  reads the machine is in `e2e/PROTOCOL.md` → *Not yet isolated*.
 
 Settings live in `~/.config/sol/` whatever the bundle id, so any Sol build on this Mac shares
 them; don't run two at once.
 
 ## Tests
 
+How to write, run and debug them, and the races in the app: [`docs/fork/testing.md`](docs/fork/testing.md).
+
 - **Where:** behaviour the user can see goes in `e2e/characterization/<area>.test.ts` (a new
   `describe` in the area's file); pure functions get a unit test in `src/`, which is also where a
-  table of cases belongs. How to write one: `docs/fork/e2e-step3.md`.
+  table of cases belongs.
 - **Only through the driver:** e2e tests import `e2e/driver/`, never `src/`, never look at
   `state`, and wait with `expect…`/`waitFor`, never a sleep or a retry. Tag a core flow that runs
   in well under a second `@smoke`.
-- **Run:** `bun test e2e/characterization/<file>` while working (`-t @smoke` for the smoke set),
-  `./scripts/e2e-run.sh` for the whole suite (files run side by side; `--parallel N`),
-  then `./scripts/check.sh`, which runs what the change affects and burns in new or changed tests:
-  20 passes prove a test stable, once, until it changes or fails (`docs/fork/e2e-step4.md`;
-  `./scripts/test-affected.sh --plan` says why). Never run `e2e/os/` locally: it types on the
+- **Run:** `./scripts/e2e-build.sh`, then `./scripts/e2e-run.sh [files] [-t pattern]` (the whole suite
+  takes about 40 s), and `./scripts/check.sh` before a PR. Never run `e2e/os/` locally: it types on the
   real keyboard.
-- **Prove:** `./scripts/check.sh --prove` (commit first) shows that the new tests fail without the
-  change and pass with it (`docs/fork/e2e-step7.md`).
-- **Flaky:** find the cause; the next check then asks for 20 passes again.
-  `./scripts/e2e-burnin.sh 20` runs the suite 20 times; quarantine is a last resort with an issue
-  (`docs/fork/e2e-step5.md`). Failure artifacts: `build/e2e-artifacts/`.
-- **Locked:** the driver and the suite's tooling change only in a commit marked
-  `[acceptance-change]`.
-- **CI** (`.github/workflows/e2e.yml`): affected tests and the OS smoke on pull requests (not
-  on a branch without one), everything on `main`. No nightly: `./scripts/sabotage.sh`
-  and the 20 full runs are by hand.
+- **Flaky:** find the cause; `./scripts/e2e-run.sh --repeat 20 <file>` shows whether it is gone.
+  Failure artifacts: `build/e2e-artifacts/`.
+- **CI** (`.github/workflows/e2e.yml`): every test and the OS smoke on pull requests (not
+  on a branch without one) and on `main`. `./scripts/sabotage.sh`, which shows that the tests can fail,
+  is by hand.
 
 ## Parallel sessions
 
 Work comes from the specs in [`docs/fork/specs/`](docs/fork/specs/README.md): one spec per
 session, several sessions at once. **Spec 0 (the e2e suite) comes first**. "Done" also
-means green affected e2e tests and, for features, the red→green proof (*Tests*).
+means green e2e tests (*Tests*).
 
 - **Branch** `fork/<spec-file-name>` from `origin/main` (e.g. `fork/01-calculator-separators`).
 - **Worktree** in `../sol-worktrees/<branch with / replaced by ->` (e.g.
@@ -76,14 +69,13 @@ means green affected e2e tests and, for features, the red→green proof (*Tests*
   stays on `main`.
 - **Setup** in the new worktree: `./scripts/worktree-setup.sh` (hooks, bun, pods;
   about a minute). Each worktree has its own `node_modules`, `macos/Pods` and `build/`.
-- **Done means** `./scripts/check.sh` passes (tests, no new type errors, biome on changed files,
+- **Done means** `./scripts/check.sh` passes (all tests, no new type errors, biome on changed files,
   debug build), the spec's acceptance criteria are met with tests where they can be, and the
   spec's **Status** says `done (PR #n)` in the same PR.
 - **PRs** go to `weaselandfox/sol` `main` (`gh repo set-default` is set to it; never open a PR
   on `ospfranco/sol`). One spec per PR; rebase on `main` before opening it.
-- **e2e tests** can run in several sessions at once: `./scripts/check.sh`, with or without
-  `--prove`, needs no lock, so don't wait for another session (runs just get slower). Only the
-  full burn-in (`e2e-burnin.sh`) and `sabotage.sh` take the shared lock, by themselves.
+- **e2e tests** can run in several sessions at once: don't wait for another
+  session (runs just get slower).
 - **Running the app** is one session at a time: `./scripts/run-debug.sh` builds with the JS
   bundled in and quits any other running Sol first. Don't start Metro (`bun start`) in parallel
   sessions: every debug build loads JS from whatever Metro runs on port 8081.

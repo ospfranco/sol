@@ -1,5 +1,5 @@
 #!/bin/sh
-# The OS smoke (spec 0, step 7; docs/fork/e2e-step7.md): e2e/os/ drives a Debug build of Sol
+# The OS smoke (docs/fork/testing.md): e2e/os/ drives a Debug build of Sol
 # with real macOS input. It takes over the keyboard, the frontmost app, the clipboard and
 # ~/.config/sol, and grants the app Accessibility in the TCC database, so it runs ONLY on a
 # GitHub-hosted runner (an ephemeral VM). Anywhere else every subcommand prints a skip and

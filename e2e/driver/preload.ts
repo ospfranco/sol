@@ -7,9 +7,6 @@
 
 import * as bunTest from "bun:test";
 import { callerTestFile, gatherAfterTest, type TestInfo, testFileLoaded, testStarted } from "./artifacts";
-// Loaded here, before any test file, so the process that asked for coverage claims it before
-// a test (artifacts.test.ts, which doesn't load the driver) starts a bun test of its own.
-import "./coverage";
 
 type Fn = (...args: unknown[]) => unknown;
 type Registrar = Fn & Record<string, unknown>;
@@ -38,14 +35,13 @@ function wrapTest(original: Registrar): Registrar {
 		if (typeof name !== "string" || typeof fn !== "function" || fn.length > 0) return original(name, fn, ...rest);
 		const file = callerTestFile();
 		testFileLoaded(file);
-		const parts = [...names, name];
-		const fullName = parts.join(" > ");
+		const fullName = [...names, name].join(" > ");
 		const option = rest[0] as number | { timeout?: number } | undefined;
 		const limit = typeof option === "number" ? option : (option?.timeout ?? DEFAULT_TIMEOUT_MS);
 		return original(
 			name,
 			async () => {
-				const test: TestInfo = { file, name: fullName, parts, finished: false };
+				const test: TestInfo = { file, name: fullName, finished: false };
 				const started = performance.now();
 				testStarted(test);
 				try {

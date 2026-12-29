@@ -19,7 +19,7 @@ enum PreferredScreen {
 
   // Fork: whether the user typed since the last hide, if that hide emptied the search field: only
   // then is the text all new. JS asks while it handles onHide, which text typed after the panel is
-  // shown again can overtake (docs/fork/e2e-step5.md, "The app's guard").
+  // shown again can overtake (docs/fork/testing.md, "Races and traps in the app").
   private let typedLock = NSLock()
   private var typed = false
   private var keepsTyped = false

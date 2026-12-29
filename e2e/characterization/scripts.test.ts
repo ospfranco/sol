@@ -1,4 +1,4 @@
-// Characterization (spec 0, step 3): user scripts in the config root's scripts/ folder, as
+// Characterization: user scripts in the config root's scripts/ folder, as
 // Sol behaves today. Running one is recorded (`shell` or `appleScript`), never performed.
 
 import { describe, expect, test } from "bun:test";

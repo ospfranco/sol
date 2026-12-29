@@ -729,7 +729,7 @@ export const createUIStore = (root: IRootStore) => {
 			store.recalledQuery = null; // Fork: a kept calculation is left alone
 		},
 		// Fork: the panel was hidden. This can run after text typed in the search once Sol was
-		// shown again: that text stays (docs/fork/e2e-step5.md, "The app's guard").
+		// shown again: that text stays (docs/fork/testing.md, "Races and traps in the app").
 		onPanelHide: () => {
 			const typed =
 				store.focusedWidget === Widget.SEARCH && solNative.typedSinceHide()

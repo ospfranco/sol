@@ -1,4 +1,4 @@
-// OS smoke (spec 0 § C, step 7; docs/fork/e2e-step7.md): what the contract tests can't reach,
+// OS smoke (docs/fork/testing.md): what the contract tests can't reach,
 // through real macOS input on a GitHub-hosted runner: the global hotkey, typing that arrives
 // as key events, focus loss, and Sol pasting into another app with a posted ⌘V.
 //

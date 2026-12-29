@@ -1,4 +1,4 @@
-// OS smoke helpers (spec 0 § C, step 7; docs/fork/e2e-step7.md): real macOS input (System
+// OS smoke helpers (docs/fork/testing.md): real macOS input (System
 // Events key presses and typing, app activation) against a build that behaves like the real
 // Sol, observed from outside (the Accessibility tree, the system clipboard, TextEdit's text).
 //

@@ -1,4 +1,4 @@
-// Characterization (spec 0, step 3): settings, and what persists under the config root
+// Characterization: settings, and what persists under the config root
 // across a relaunch, as Sol behaves today.
 
 import { describe, expect, test } from "bun:test";

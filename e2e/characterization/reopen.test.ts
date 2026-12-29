@@ -1,6 +1,6 @@
 // Hiding Sol and bringing it back while the app is still busy. A hide clears the query; text
 // typed after Sol is shown again must stay, although the app may handle that text before it
-// handles the hide (docs/fork/e2e-step5.md, "The app's guard"). The app takes input as it
+// handles the hide (docs/fork/testing.md, "Reopening Sol"). The app takes input as it
 // arrives here (SOL_E2E_INPUT_AT_ONCE), as from a user, and after each key or typed text its
 // logic stays busy for BUSY_MS. The race is only there if hiding, showing and typing all land
 // within that time: a test whose race wasn't there fails and says so (`stillBusy`), but for one, marked below.
@@ -57,7 +57,7 @@ async function open(sol: Sol, name: string, text: string) {
 
 /**
  * Brings Sol back and types at once. After a hide the app can't fully guard (from another screen
- * than the search, or by the hotkey) what is typed that early may be lost (docs/fork/e2e-step5.md,
+ * than the search, or by the hotkey) what is typed that early may be lost (docs/fork/testing.md,
  * "Still exposed"). The old text must not come back, alone or in front of the new.
  */
 async function expectNoOldText(sol: Sol, waits = 1) {

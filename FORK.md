@@ -112,7 +112,7 @@ Kept small, so upstream merges stay easy:
   the shortcut recorder has the keyboard only while it records. Unused native code is gone.
 - **A crash fix:** `LoadingBar.tsx` animates its border colour on the native driver. On the JS
   driver each frame went through `setNativeProps`, which races the main thread's layout in
-  React Native 0.81 and could crash Sol (`docs/fork/e2e-step3.md`, *The app crashes*).
+  React Native 0.81 and could crash Sol ([testing](docs/fork/testing.md), *Races and traps in the app*).
 - `scripts/setup.sh`, `scripts/install-local.sh`, `CLAUDE.md`, `docs/fork/`, this file, and the
   secret-scanning setup below.
 
@@ -157,9 +157,7 @@ Commits in this clone use the GitHub noreply address, so they expose no email.
 - **GitHub Actions** are pinned to commits, and the gitleaks image in `secret-scan.yml` to a digest.
   Dependabot (`.github/dependabot.yml`) opens one pull request a month that updates the actions, with
   releases at least 7 days old; security updates come separately, without the wait. The gitleaks
-  image is updated by hand. When that pull request
-  changes `e2e*.yml` or `.github/actions/setup-sol/`, which are locked, the E2E gates fail until a
-  commit on its branch has `[acceptance-change]` in its message: review the update, then add one.
+  image is updated by hand.
 - **npm packages** get no version updates from Dependabot. When bun resolves a
   new version it leaves out releases younger than 7 days (`minimumReleaseAge` in `bunfig.toml`);
   what `bun.lock` already holds installs as before.
