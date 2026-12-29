@@ -181,7 +181,7 @@ second time for that. **Still exposed** while JS is busy with the hide:
 ## Sabotage: can the tests fail?
 
 `./scripts/sabotage.sh` applies each patch of `e2e/sabotage/`, builds and expects a red suite; with names,
-only those. It takes over a minute per patch, needs a clean tree and leaves no E2E app behind. Run it after a
+only those. It takes about 40 s per patch, needs a clean tree and leaves no E2E app behind. Run it after a
 change to the driver, the bridge or the scripts. A patch may only change the contents of files, not add, delete or
 rename them. One that no longer applies is an ERROR: make it again with `git diff -U1` under its comment.
 Started with `&` from a script it ignores Ctrl-C's signal (INT): stop it with TERM, which works once the

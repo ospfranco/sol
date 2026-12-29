@@ -1,6 +1,7 @@
 # 2. Copy only the result
 
-**Status:** done (2026-12-21, pushed to `main` without a PR)
+**Status:** done (2026-12-21, pushed to `main` without a PR). Flight results went with
+[spec 6](06-lean.md).
 
 ## Goal
 

@@ -1,11 +1,7 @@
-# Sol (fork of ospfranco/sol): codebase analysis
+# Sol: architecture
 
-Written 2026-12-19, at fork time. Remotes: `origin` = `weaselandfox/sol`, `upstream` = `ospfranco/sol` (push disabled).
-Upstream base: `6b8ebd5` (2026-12-01, version 2.1.365 / build 574). The fork's own first commit is `7044206` "Fork setup" (FORK.md, gitleaks hooks, setup script). Where this describes the team id, it is upstream's state; what the fork changed is in `FORK.md` → *What the fork changes*. Window management, the calendar, the scratchpad, *Kill process*, the hyper key, *Hide/Restore Notch*, file search, the clipboard manager, media key forwarding, the flight lookup, a few commands and unused code were removed from the fork on 2026-12-23 ([spec 6](specs/06-lean.md)) and are left out below.
-
-Paths are relative to the repo root. Line numbers are from the tree at the time of analysis.
-
----
+How Sol is built, how to extend it, and what is known to be rough. The code is the truth: names of files and
+functions are here so you can search for them. Paths are relative to the repo root.
 
 ## 1. Architecture
 
@@ -25,278 +21,261 @@ index.js -> src/app.tsx -> StoreProvider(root) -> containers/root.container.tsx 
        ClipboardHelper, ToastManager, ...
 ```
 
-- **RN setup.** react-native-macos 0.81.7 with Fabric on (`macos/Podfile` `fabric_enabled => true`, Info.plist `RCTNewArchEnabled`), but **bridgeless is off** (`AppDelegate.swift` `bridgelessEnabled() -> false`). The JSI install relies on the old `RCTCxxBridge` (`SolNative.mm:12-27`). Hermes is on. Two local patches: `patches/react-native-macos@0.81.7.patch` (TextInput, Appearance, AnimatedScrollView, and a rare crash at startup in the debugger's setup, which only Debug and E2E builds run) and `patches/react-native-restart-newarch@1.0.85.patch`, applied by bun's `patchedDependencies` (`package.json`).
-- **App boot (native).** `AppDelegate.applicationDidFinishLaunching` (`AppDelegate.swift`) starts React Native with an `RCTReactNativeFactory` (no window of its own), creates the RN root view, puts it inside the custom `Panel` via `PanelManager.shared.setRootView`, and shows the panel. The app is `LSUIElement` (no Dock icon).
-- **App boot (JS).** `index.js` registers `App` (`src/app.tsx`). `src/config.ts` is imported for its side effects (which LogBox warnings to leave out). `src/store.ts:29-49` builds the root store eagerly at import time (`export const root = createRootStore()`). Each store sets up its own native listeners in its factory.
+- **React Native.** react-native-macos with Fabric on (`macos/Podfile`, `RCTNewArchEnabled` in
+  `Info.plist`), but **bridgeless off** (`bridgelessEnabled()` in `AppDelegate.swift`): installing the JSI
+  functions relies on the old `RCTCxxBridge` (`install` in `SolNative.mm`). Hermes is on. Bun applies the
+  patches in `patches/` (`patchedDependencies` in `package.json`): for react-native-macos (text input,
+  appearance, the animated scroll view, and a rare crash while the debugger is set up in Debug and E2E
+  builds) and for react-native-restart-newarch (macOS support).
+- **Native start.** `AppDelegate` starts React Native with an `RCTReactNativeFactory`, puts the root view in
+  the `Panel` (`PanelManager.setRootView`) and shows it. The app is `LSUIElement`: no Dock icon.
+- **JS start.** `index.js` registers `App` (`src/app.tsx`). `src/store.ts` builds the root store when it is
+  imported; most stores add their own native listeners.
+- **Test mode.** The E2E build (`SOL_E2E`) adds a bridge in `macos/sol-macOS/Testing/` and `src/testing/`. In
+  every build a few files call `E2E` (`Testing/E2E.swift`), a constant or a no-op outside the E2E build.
+  `scripts/e2e-rules.sh` lists them and refuses others ([testing](testing.md)).
 
 ### 1.2 JS <-> native channels
 
-1. **Classic module `SolNative`** (an `RCTEventEmitter`). Swift `macos/sol-macOS/lib/SolNative.swift`, ObjC export table `macos/sol-macOS/lib/SolNative.mm:29-113`. These methods are async (promise or fire-and-forget): AppleScript/bash execution, paste/insert to the frontmost app, toasts, hotkey registration, launch at login, and so on. Constants: `accentColor` and `OSVersion` (`SolNative.swift:20-27`).
-2. **JSI `global.__SolProxy`** installed by the synchronous `install()` (`SolNative.mm:12-27` -> `JSIBindings.mm:55-820`). These functions are synchronous or return promises created through `AsyncJS.h`: `setHeight`, `hide/showWindow`, fs (`ls`, `exists`, `readFile`, `writeFile`, `mkdir`, `keepCopy`), `getWifiPassword`, `getWifiInfo`, `getApplications`, `userName`. Registered at `JSIBindings.mm:783-817`. Types are in `src/globals.d.ts:50-110`.
-3. **Events native -> JS.** `SolEmitter` singleton (`macos/sol-macOS/lib/SolEmitter.swift`) dispatches through the RCTEventEmitter only while JS listeners exist (`hasListeners`, toggled in `SolNative.swift:30-36`). Supported events (`SolNative.swift:47-60`): `keyDown`, `keyUp`, `onShow`, `onHide`, `hotkey`, `scriptsChanged` (from `ScriptsWatcher.swift`).
-4. **`src/lib/SolNative.ts`** wraps both channels in one class (`solNative` singleton). Every native call has to be declared and assigned by hand here (`SolNative.ts:3-128` declarations, `130-238` assignments).
+1. **The module `SolNative`**: methods in `SolNative.swift`, exported in `SolNative.mm`. Asynchronous, a
+   promise or fire-and-forget: scripts, paste and insert, toasts, hotkeys, launch at login. Its constants
+   are the accent color, the macOS version, the config root and the home directory. React Native calls them
+   on one queue, so slow work goes elsewhere (AppleScript has its own, one script at a time).
+2. **JSI `global.__SolProxy`**, set up by the synchronous `install()`: `JSIBindings.mm`, typed in
+   `src/globals.d.ts`. Synchronous (window height, show and hide, files, IP address, location status), or a
+   promise made with `AsyncJS.h` (`getApplications`, `getWifiPassword`, `requestLocationAccess`).
+3. **Events to JS**: `SolEmitter.swift`, only while JS listens: `keyDown`, `keyUp`, `onShow`, `onHide`,
+   `hotkey`, `scriptsChanged`.
+4. **`src/lib/SolNative.ts`** wraps both in one `solNative`. Every native call is declared and assigned there
+   by hand.
 
-### 1.3 Keyboard handling (important to understand before changing UX)
+### 1.3 Keyboard
 
-The JS `TextInput` does **not** handle navigation keys. `HotKeyManager.init` installs an `NSEvent` **local** monitor (`HotKeyManager.swift:35-110`) that forwards every keyDown to JS as a `keyDown` event, and **swallows** Esc, arrows, Enter and Tab (`handledKeys`, line 6), plus Ctrl+J/K/N/P and Cmd+1-9. Flag changes (Cmd, Shift, Ctrl) are sent as synthetic keyDown/keyUp events (lines 112-178). JS can toggle whether the left and right arrows are captured (`turnOn/OffHorizontalArrowsListeners`).
+The JS `TextInput` does **not** handle navigation keys. `HotKeyManager` has a **local** key monitor that
+sends every key press to JS as `keyDown` and **swallows** Escape, Enter, Tab and the up and down arrows,
+⌃J/K/N/P and ⌘1–9. Left and right are only taken while a screen asks for them
+(`turnOnHorizontalArrowsListeners`: emoji, translation); Enter goes to the input method while it composes.
+⌘, ⇧ and ⌃ arrive as key presses of their own.
 
-All key logic lives in one large switch in `src/stores/keystroke.store.ts` (862 lines), keyed by macOS virtual keycodes (36 Enter, 53 Esc, 123-126 arrows, 48 Tab, 51 Delete, 14 "e", 55/60/59 modifiers), with a nested switch on `root.ui.focusedWidget`.
+One large switch in `src/stores/keystroke.store.ts` handles them by macOS virtual key code (36 Enter, 53
+Escape, 123–126 arrows, 51 Delete, 14 "e", 55/60/59 modifiers), then by `ui.focusedWidget`. While a question
+shows (`ui.confirm`), only Enter and Escape do something, and a held key doesn't answer it.
 
-### 1.4 Global hotkey and panel window (native)
+### 1.4 Panel and hotkeys
 
-- **Panel.** `macos/sol-macOS/views/Panel.swift`: an `NSPanel` with `.nonactivatingPanel`, `.floating` level, `canJoinAllSpaces` + `fullScreenAuxiliary`, vibrancy `NSVisualEffectView` (`.headerView` material). It **hides itself on `windowDidResignKey`** (line 46), which is how "click outside closes Sol" works.
-- **PanelManager** (`managers/PanelManager.swift`): fixed `baseSize` 700x450 (line 9). `showWindow` (lines 23-40) picks the screen (frontmost window's screen through AX + `ScreenDetector`, or the screen with the mouse), positions the panel 30% above center, makes it key, and emits `onShow`. `hideWindow` emits `onHide`. JS drives the height: `root.container.tsx` `onLayout` -> `ui.setWindowHeight` -> JSI `setHeight` -> `PanelManager.setHeight` (lines 57-80). The width is never variable.
-- **HotKeyManager** (`managers/HotKeyManager.swift`): uses the `HotKey` pod (Carbon `RegisterEventHotKey`).
-  - Main toggle: starts as Cmd+Space (line 19) and is replaced by `SolNative.setGlobalShortcut` (`SolNative.swift:164-185`), which **only supports Cmd/Opt/Ctrl + Space**. JS defaults to `option` (`ui.store.tsx:298`).
-  - Settings hotkey Cmd+, is global but paused while the panel is hidden (`PanelManager.swift:24,44`).
-  - User shortcuts: `updateHotkeys` (lines 183-236) parses strings like `control+option+left` into `HotKey`s and fires `hotkey {id}` on **key up** (line 229). JS `shortcuts.onHotKey` (`shortcuts.store.ts`) resolves the id to an item and runs it (`runItem.ts`).
-- **Toasts / shell output.** `ToastManager` + `ToastView`/`ShellOutputView` are separate native floating windows. Bash scripts stream their output into a native panel (`ShellHelper.swift`).
+- **Panel** (`views/Panel.swift`): a non-activating floating `NSPanel` on all spaces. It **hides when it is no
+  longer key**, which is how a click outside closes Sol.
+- **PanelManager**: a fixed width of 700. JS sets the height (`onLayout` in `root.container.tsx` ->
+  `setHeight`). `showWindow` picks the screen of the frontmost window (`ScreenDetector`,
+  `AccessibilityElement`) or the one with the mouse, and sends `onShow`. `hideWindow` sends `onHide` and can
+  empty the search field first ([testing](testing.md), *Reopening Sol*).
+- **HotKeyManager** (the `HotKey` pod, Carbon), main thread only:
+  - the main hotkey is ⌘, ⌥ or ⌃ with Space (`setMainHotKey`): ⌘ until JS has loaded the setting, whose
+    default is ⌥;
+  - ⌘, opens the settings while the panel shows;
+  - item shortcuts (`updateHotkeys`) are strings such as `control+option+left`. They fire when the key goes
+    **up** and send `hotkey`; `shortcuts.onHotKey` finds the item and runs it.
+- **Toasts and script output** are native windows of their own (`ToastManager`, `ToastView`,
+  `ShellOutputView`).
 
-### 1.5 Stores (`src/stores/*`)
+### 1.5 Stores (`src/stores/`)
 
 | Store | File | Owns |
 |---|---|---|
-| `ui` | `ui.store.tsx` | `focusedWidget`, `query`, `selectedIndex`, apps, custom items, translation results, temporary results (calculator, units, timezones, IP), all settings, frequencies and selection timestamps (ranking), query history, confirm dialog, persistence to config.json/state.json, appearance-change restart. |
-| `keystroke` | `keystroke.store.ts` (862) | Global key dispatch (see 1.3), Enter actions per widget, modifier state. |
-| `emoji` | `emoji.store.tsx` (187) | Emoji catalog (`lib/emojis.ts`, 17.6k lines) + symbols, macOS-version filtering, skin tone, frequently used, 7-column grid. Search by Slack shortcode and keyword (`lib/emojiSearch.ts`, fork spec 5), and what Enter does with an emoji (paste, or copy with ⌘ or ⌥), for the picker and the main search. |
-| `scripts` | `scripts.store.tsx` (77) | Loads `~/.config/sol/scripts/*.sh|*.applescript` with `# name:` / `# icon:` metadata, again on every `scriptsChanged` event. |
-| `bookmarks` | `bookmarks.store.ts` (the fork) | The browsers' bookmarks and their icons, and what is saved under a bookmark's old id moving to its new one (`lib/bookmarks.ts`). |
-| `shortcuts` | `shortcuts.store.ts` (the fork) | Setting, recording and pressing the items' global shortcuts. The shortcuts themselves are saved with the settings, in `ui`. |
-| helpers | `ui.store.helpers.ts` (400) | Pure functions: calculator normalization (EU decimals), unit and timezone parsing. Good unit-test targets. |
-| static items | `items.tsx` (842), `systemPreferences.tsx` (292) | The built-in command list (`createBaseItems`) and the System Settings panes. |
-| persistence | `config.ts` (file I/O), `persisted-config.ts` (the table of saved values) | See section 4. |
+| `ui` | `ui.store.tsx` | The open screen, query, selection, apps, quick links and their form, the inline result, translation, settings, usage, search history, the question, loading and saving, the restart after an appearance change. |
+| `keystroke` | `keystroke.store.ts` | What each key does (1.3), and which modifiers are down. |
+| `emoji` | `emoji.store.tsx` | The emoji and symbols this macOS can show, skin tone, frequently used ones, searching them, and what Enter does with one. |
+| `scripts` | `scripts.store.tsx` | The user's scripts, read again on `scriptsChanged`. |
+| `bookmarks` | `bookmarks.store.ts` | The browsers' bookmarks and icons, and moving what was saved under a bookmark's old id. |
+| `shortcuts` | `shortcuts.store.ts` | Setting, recording and pressing item shortcuts. They are saved with the settings, in `ui`. |
 
-### 1.6 Widget / screen model (`src/widgets`)
+Not stores: `persisted-config.ts` (every saved value, loading and saving; section 4) with `config.ts` (the
+files), `items.tsx` (the built-in commands), `systemPreferences.tsx` (the System Settings panes), `runItem.ts`
+(what running an item does), `ui.store.helpers.ts` (pure: number styles, units, time zones, what is copied).
 
-There is no router. `ui.focusedWidget` (enum `Widget`, `lib/item.ts`) selects one subtree in `src/containers/root.container.tsx:20-109`. Values: `SEARCH` (default), `EMOJIS`, `CREATE_ITEM`, `ONBOARDING`, `TRANSLATION`, `SETTINGS`. `GOOGLE_MAP` is referenced in keystroke code but has no rendered widget. Settings is a sidebar plus pages in `widgets/settings/` (general, items, translate, scripts, access, about). The confirm dialog is an overlay in the root container driven by `ui.confirm(...)`.
+### 1.6 Screens (`src/widgets/`)
 
-### 1.7 The search pipeline
+There is no router: `ui.focusedWidget` (`Widget` in `lib/item.ts`) picks the screen in `root.container.tsx`:
+search, emoji, quick-link form, onboarding, translation or settings (a sidebar with the pages in
+`widgets/settings/`). The question is an overlay there. Hiding Sol goes back to the search, or to the
+quick-link form while that is open: its text stays in memory (`ui.quickLinkForm`) until it is saved or closed.
 
-1. `MainInput` (`components/MainInput.tsx`) -> `ui.setQuery` (`ui.store.tsx:738-808`):
-   - resets the selection and the temporary result;
-   - only in SEARCH: tries **timezone conversion** -> **unit conversion** -> **calculator** (`lib/calculator.ts` in the fork, `expr-eval` upstream) -> literal `ip` (`getWifiInfo`).
-2. The computed `ui.items` getter goes through `ui.allItems`: `apps + baseItems (incl. system prefs) + customItems + scripts + bookmarks`.
-   - With an empty query it returns everything, most used first (frecency), then alphabetically.
-   - Otherwise `rankItems` (`lib/searchRanking.ts`, fork spec 4) matches name, localizedName and alias and sorts: strong matches (exact, prefix, word start, initials) before loose ones (letters in order), then frecency, kind of match, name. The items' normalized text is prepared once per list (`ui.searchEntries`). It then prepends an "Open URL" pseudo item (when the query looks like a URL) and the temporary result row.
-   - Fork spec 5: when the query is a `:shortcode` (`ui.isEmojiMode`: a colon and two or more characters), `ui.items` holds only emoji (`emoji.suggestions`), `setQuery` skips the conversions above, and without a match the list shows a "No emoji" row that does nothing.
-3. `ui.searchItems` filters out `disabledItemIds`. `SearchWidget` renders it with `LegendList`.
-4. Enter (`keystroke.store.ts:121-430`, SEARCH branch ~252-428): emoji mode (fork spec 5) -> paste, ⌘ copy, ⌥ copy the shortcode. Otherwise: empty query -> Settings → Access when needed access is missing (fork) / getting-started page / nothing. Shift+Enter -> translate. Cmd+Enter or no results -> web search (`lib/searchEngines.ts`); without results the list shows a row for it (`ui.webSearchItem`, fork spec 3). Temporary result -> copy. Otherwise record the selection, hide (unless `preventClose`), then `metaCallback` | `callback` | `openFile(url)` | custom item (AppleScript or URL).
-5. One source has a separate widget: **emoji** (`lib/emojiSearch.ts`, then its own MiniSearch for categories and typos; the main list has them too in emoji mode).
-6. **Apps.** JSI `getApplications` -> `ApplicationSearcher.getAllApplications` (`ApplicationSearcher.swift`) walks `/Applications`, `/System/Applications`, `~/Applications` (plus a few fixed CoreServices apps), resolves aliases and symlinks, and reads `kMDItemDisplayName` for the localized name. It is called at hydrate **and on every `onShow`** (`ui.store.tsx`), but in the fork it walks the folders again only when one of the folders, links or apps it went through isn't as it was (`Scan.isCurrent`: a `stat` of each, the places links lead to included), or when something couldn't be read. Which apps run is asked every time, and so is the display name of an app installed, renamed or updated in the last hour, since Spotlight has the translated or new name only once it has indexed the app. The last app list is cached in state.json (`apps` key) for instant search after login.
+### 1.7 The search
 
----
+1. `MainInput` -> `ui.setQuery`. In the search it tries, in this order, a time zone conversion, a unit
+   conversion, the calculator (`lib/calculator.ts`) and `ip`; the first result shows as a row of its own.
+2. `ui.allItems` = apps + commands and System Settings panes + quick links + scripts + bookmarks.
+3. `ui.items` ranks them (`rankItems` in `lib/searchRanking.ts`, [spec
+   4](specs/04-frecency-fuzzy-ranking.md)) on name, localized name and alias, with *Open URL* and the inline
+   result on top. What it searches is prepared again only when an item changes (`ui.searchEntries`). With a
+   `:shortcode` as query (`ui.isEmojiMode`) it lists only emoji ([spec 5](specs/05-emoji-shortcodes.md)).
+4. `ui.searchItems` leaves out disabled items. `search.widget.tsx` draws them in a `LegendList`; without
+   results it shows a row for the web search (`ui.webSearchItem`).
+5. Enter (the `SEARCH` case in `keystroke.store.ts`): in emoji mode paste, copy with ⌘, or copy the
+   shortcode with ⌥. On an empty
+   query: Settings → Access if access is missing, else once the getting-started page. ⇧ translates; ⌘, or no
+   results, searches the web. An inline result is copied. Anything else is recorded as used, Sol hides
+   (unless `preventClose`) and `runItem` runs it: `callback`, `url`, or a quick link's text.
 
-## 2. Feature inventory
+### 1.8 Reading apps, bookmarks and scripts
+
+- **Apps** (`ApplicationSearcher.swift`): the application folders of the Mac, the system and the user, with
+  aliases and links followed, and the display name from Spotlight. JS asks at launch and each time Sol
+  opens, but the folders are walked again only when one of the folders, links or apps isn't as it was, or
+  something couldn't be read (`Scan.isCurrent`). Which apps run is asked every time, and so is the name of
+  an app that changed in the last hour, since Spotlight may still have the old one. `ui.updateApps` replaces
+  the list only if it differs. It is saved in `state.json`, so the search works before the first scan is
+  done.
+- **Bookmarks** (`bookmarks.store.ts`, `lib/bookmarks.ts`, `BookmarkHelper.swift`): Safari (needs Full Disk
+  Access), Chrome, Brave, Vivaldi and Edge. Each time Sol opens it compares the files' stamps and reads only
+  what changed. A file that can't be read keeps the bookmarks it had. An id is
+  `<browser>:<the browser's own id>`, or the address without one. Sol once used the place in the list: what is saved under such an id
+  moves at the first read that finds bookmarks in that browser; one that no bookmark has stays in the files.
+- **Bookmark icons** (`BrowserIcons.swift`): from a copy of the browser's own icon database, since a running
+  browser may hold it locked. Read once per bookmark while Sol runs, so a newer icon shows after a restart;
+  files that couldn't be read are tried again later.
+- **Scripts** (`ScriptsWatcher.swift`): watches the scripts folder, also when it, a folder above it or a
+  script is a link.
+
+## 2. Where features live
 
 | Feature | Where |
 |---|---|
-| App launcher (localized names, running state, initials alias) | `ApplicationSearcher.swift`, `ui.store.tsx:809-876`, `widgets/search.widget.tsx` |
-| Ranking by match and frecency (fork spec 4) | `lib/searchRanking.ts`, `ui.store.tsx` (`searchEntries`, `items`, `recordItemSelection`) |
-| Query history, the last 500 in the fork (Up in an empty field, again for older ones; in upstream, Up on the first row also replaces typed text) | `keystroke.store.ts` up-key default branch, `ui.store.tsx` (`addToHistory`, `setHistoryPointer`, `recalledQuery`), `lib/searchHistory.ts` |
-| Calculator (`lib/calculator.ts`; upstream: expr-eval; EU decimal commas) | `ui.store.tsx:785-799`, `ui.store.helpers.ts` `normalizeCalculatorQuery`/`formatExpressionResult` |
-| Unit conversion (convert-units) | `ui.store.helpers.ts` `parseUnitConversion` |
-| Timezone conversion (chrono/luxon) | `ui.store.helpers.ts` `parseTimezoneConversion` |
-| Show IP (`ip`) | `ui.store.tsx:801-806`, `JSIBindings.mm` `getWifiInfo` |
-| Open URL typed in the bar | `ui.store.tsx:565-582`, `lib/webAddress.ts` |
-| Web search fallback (Google/DDG/Bing/... or custom `%s` URL) | `lib/searchEngines.ts`, `keystroke.store.ts` SEARCH branch, settings `general.tsx` |
-| Google Translate (2 or 3 languages, Shift+Enter) | `lib/translator.ts` (unofficial translate.google endpoint), `widgets/translation.widget.tsx`, `settings/translate.tsx`, `lib/languages.ts` |
-| Custom items, called "Quick Links" (URL or AppleScript, icon, color, alias; Cmd+E edit, Shift+Del delete) | `widgets/createItem.widget.tsx`, `ui.store.tsx:644-659`, `settings/items.tsx` |
-| User scripts (`~/.config/sol/scripts/*.sh|.applescript`, `# name:`/`# icon:`), live reload | `stores/scripts.store.tsx`, `settings/scripts.tsx`, `ShellHelper.swift` (zsh -l, output panel) |
-| Per-item global shortcuts + recorder + "search by shortcut" + defaults | `lib/shortcuts.tsx:53-69`, `stores/shortcuts.store.ts`, `HotKeyManager.updateHotkeys`, `views/KeyboardShortcutRecorderView.swift`, `settings/items.tsx` |
-| Disable items | `ui.store.tsx:663-679`, `settings/items.tsx` |
-| Browser bookmarks: Safari (needs Full Disk Access), Chrome, Brave, Vivaldi, Edge; the fork shows the icons these have on disk | `stores/bookmarks.store.ts`, `lib/bookmarks.ts`, `BookmarkHelper.swift`, `BrowserIcons.swift` |
-| System Settings panes as items | `stores/systemPreferences.tsx` |
-| Emoji by `:shortcode` in the search bar (fork spec 5) | `lib/emojiSearch.ts`, `lib/slackShortcodes.ts` (generated by `scripts/slack-shortcodes.js`), `emoji.store.tsx` (`suggestions`, `run`), `ui.store.tsx` (`isEmojiMode`), `widgets/search.widget.tsx` |
-| Emoji picker (Emoji 17, macOS filtering, skin tone, favorites, symbols) | `stores/emoji.store.tsx`, `lib/emoji*.ts`, `lib/symbols.ts`, `widgets/emojis.widget.tsx` |
-| Folder shortcuts (Downloads, Desktop, Applications, Pictures, Documents) | `items.tsx:484-556` |
-| System commands: Sleep, Restart, Shut Down (confirm), Lock, AirDrop, Empty Trash, toggle dark mode | `items.tsx`, `DarkMode.swift` |
-| "Paste as JSON" | `items.tsx:617-679` |
-| Wi-Fi password copy/reveal (QR toast; needs Location permission) | `items.tsx:712-752`, `JSIBindings.mm:96-150`, `QRGenerator.swift` |
-| Launch at login | `SMAppService.mainApp`, `SolNative.swift` `setLaunchAtLogin`, `getLaunchAtLoginStatus`; `ui.store.tsx` `applyLaunchAtLogin`, `opensAtLogin` |
-| Onboarding (choose Opt/Ctrl/Cmd+Space) and permissions bar (the fork: one bar for all needed access, `ui.isMissingAccess`, which opens Settings → Access) | `widgets/onboarding.widget.tsx`, `components/PermissionsBar.tsx`, `settings/access.tsx` |
-| Quit (command, ⌘Q) and restart Sol (fork) | `items.tsx`, `Main.storyboard`, `SolNative.swift` (`quit`, `relaunch`) |
-| Toasts | `ToastManager.swift`, `ToastView.swift` |
-| Reload config from disk | `settings/general.tsx:250-256` -> `ui.reloadJsonConfig` |
-| Light/dark: restarts the JS runtime on an appearance change | `ui.store.tsx:1105-1127` |
+| Search history (Up in an empty field) | up key in `keystroke.store.ts`, `ui.recalledQuery`, `lib/searchHistory.ts` |
+| Calculator, units, time zones | `lib/calculator.ts`, `ui.store.helpers.ts` |
+| Opening a typed address | `lib/webAddress.ts` |
+| Web search | `lib/searchEngines.ts`, `settings/general.tsx` |
+| Translation (Google, two or three languages) | `lib/translator.ts` (the requests of Google's own web page), `translation.widget.tsx`, `settings/translate.tsx` |
+| Quick links: an address, or AppleScript with `isApplescript` in `config.json` | `createItem.widget.tsx`, `lib/quickLink.ts`, `ui.saveQuickLink`, `settings/items.tsx` |
+| Scripts | `scripts.store.tsx`, `ShellHelper.swift` (`zsh -l`), `AppleScriptHelper.swift`, `ShellOutputView.swift` |
+| Item shortcuts, disabling items | `shortcuts.store.ts`, `lib/shortcuts.tsx`, `KeyboardShortcutRecorder.swift`, `settings/items.tsx` |
+| Emoji | `emoji.store.tsx`, `lib/emoji*.ts`, `lib/symbols.ts`, `lib/slackShortcodes.ts` (generated by `scripts/slack-shortcodes.js`) |
+| Commands: folders, sleep, lock, trash, *Paste as JSON*, Wi-Fi password, quit, restart, ... | `items.tsx`, `lib/formatJson.ts`, `DarkMode.swift`, `QRGenerator.swift` |
+| ⌘Q while the panel has the keyboard | the app menu in `Main.storyboard` |
+| Launch at login | `SMAppService` in `SolNative.swift`, `applyLaunchAtLogin` in `ui.store.tsx` |
+| Access and onboarding | `settings/access.tsx`, `PermissionsBar.tsx`, `onboarding.widget.tsx` |
 
----
+## 3. Recipes
 
-## 3. Extension points (recipes)
+### 3.1 A command
+1. Add an object to `createBaseItems` in `items.tsx` (copy `paste_as_json`): a stable `id` (usage, shortcuts
+   and disabling go by it), `name`, `type: ItemType.CONFIGURATION`, an icon, `callback`; optionally `alias`
+   and `preventClose`.
+2. If its shortcut must open a screen, add the id to `itemsThatShouldShowWindow` (`shortcuts.store.ts`). One
+   that asks something first (`ui.confirm`) shows Sol by itself.
+3. A default shortcut goes in `defaultShortcuts` (`lib/shortcuts.tsx`).
 
-### 3.1 New command in the main list (no native work)
-1. Add an object to the array in `createBaseItems` in `src/stores/items.tsx` (copy e.g. `paste_as_json`): `id` (stable, used for frequencies, shortcuts and disabling), `name`, optional `alias`, `icon`/`iconImage` (`src/assets.ts`), `type: ItemType.CONFIGURATION`, `callback`, optional `metaCallback` (Cmd+Enter), optional `preventClose`.
-2. If it should open a widget instead of hiding the panel when fired from a global shortcut, add its id to `itemsThatShouldShowWindow` (`shortcuts.store.ts`). One that asks to be confirmed (`ui.confirm`) shows Sol by itself.
-3. Optionally give it a default shortcut in `defaultShortcuts` (`lib/shortcuts.tsx:53-69`).
+### 3.2 A search source
+1. Add an `ItemType` (`lib/item.ts`) if the row must look different; `ItemRow` in `search.widget.tsx` draws
+   by type.
+2. Keep the items in a store of their own, like `bookmarks`, and add them to `ui.allItems`. There is no
+   index to update.
+3. Give each item a `callback` or `url`; other behaviour goes in `runItem.ts`.
 
-### 3.2 New search source merged into the main list (e.g. Raycast-style "projects", SSH hosts, Notion pages)
-1. Add a new `ItemType` value (`lib/item.ts`), or reuse `CUSTOM`/`BOOKMARK` and their rendering.
-2. Own the data in a store. Create a new store (see 3.4; like `bookmarks`) exposing `items: Item[]`.
-3. Add it to `get allItems()` (`ui.store.tsx`), which the search and the global shortcuts both use.
-4. No index to update: `ui.searchEntries` is a MobX computed over the items, so a change to a source shows in the next search (since fork spec 4).
-5. Rendering per type: `widgets/search.widget.tsx` `ItemRow` (lines ~100-270) switches on `item.type` for icons and subtitles.
-6. Enter behavior: generic (`callback`/`url`) through `keystroke.store.ts` SEARCH branch. Type-specific handling goes in the same place.
+### 3.3 An inline result, like the calculator's
+Add a parser to `ui.store.helpers.ts` that returns a `TemporaryResult`, with a unit test, and call it in
+`ui.setQuery`: the first match wins. Copying with Enter works for every kind.
 
-### 3.3 New "temporary result" (inline answer row such as the calculator)
-Add a parser in `ui.store.helpers.ts` returning a `TemporaryResult` (see `createTextTemporaryResult`), call it from `setQuery` (`ui.store.tsx:749-807`). Order matters because the first match wins. Copy-on-Enter is already generic (`formatTemporaryResultForClipboard`). Rendering is in `search.widget.tsx` around line 116. Unit-test it with `bun test` (pattern: `src/lib/searchEngines.test.js`).
+### 3.4 A screen
+1. Add a value to `Widget`, a `widgets/<name>.widget.tsx` (copy `translation.widget.tsx`) and a block in
+   `root.container.tsx`.
+2. Add a command that calls `ui.focusWidget(Widget.X)` with `preventClose: true`.
+3. Add it to the cases for Enter, Up, Down and Escape in `keystroke.store.ts`: Escape goes back to the
+   search by default.
+4. State of its own: a `createXStore(root)` with `makeAutoObservable`, registered in `src/store.ts` with its
+   `cleanUp`.
 
-### 3.4 New widget / screen
-1. Add a value to `enum Widget` (`lib/item.ts`).
-2. Create `src/widgets/<name>.widget.tsx` (copy `translation.widget.tsx`: `MainInput` with a back button + `selectedIndex`; `search.widget.tsx` has a `LegendList`).
-3. Mount it in `containers/root.container.tsx` (a new `if (widget === Widget.X)` block).
-4. Add an entry item that calls `store.ui.focusWidget(Widget.X)` with `preventClose: true` (`items.tsx`, e.g. `emoji_picker`).
-5. Keyboard: add `case Widget.X` branches in `keystroke.store.ts` for Enter (36), Up/Down (126/125) and Esc (53, which falls back to "clear query + go to SEARCH").
-6. If it needs its own state, create `src/stores/x.store.ts` with the factory pattern (`createXStore(root)` + `makeAutoObservable`), register it in `src/store.ts` (interface + factory + `cleanUp`).
-7. To open it from a global hotkey or `onShow({target})`, extend the `onShow` switch (`ui.store.tsx:880-897`).
+### 3.5 A setting
+1. Add a line to `UI_VALUES` in `persisted-config.ts`: `setting(default, parser)` for `config.json` (what
+   the user chooses), `memory(default, parser)` for `state.json` (what Sol remembers). The parser returns
+   `undefined` for a value of the wrong type. Loading and saving follow from this.
+2. Add the field to the `ui` store, with a setter. A native side effect goes in both `load` and the setter.
+3. Add it to the files in `saved-files.test.js`, and a row to `widgets/settings/general.tsx`.
+4. A store of its own saves with `save(file, json)`, as the emoji store does, with its key in `VALUES`.
 
-### 3.5 New setting
-1. Add a line to `UI_VALUES` in `src/stores/persisted-config.ts`: `setting(default, parser)` for `config.json` (the user's settings), `memory(default, parser)` for `state.json` (what Sol remembers itself). The parser returns `undefined` for a value of the wrong type. Loading, reloading and saving follow from this line.
-2. Add the field to the `ui` store (`searchEngine: savedDefaults.searchEngine`; the types fail without it) and a setter action.
-3. If it has a native side effect, apply it in `load()` in `ui.store.tsx` and in the setter.
-4. Add it to the files in `src/stores/saved-files.test.js`.
-5. UI: add a row to `widgets/settings/general.tsx` (`MySwitch`, `Dropdown`, `SelectableButton` components exist).
-6. Another store saves with `save(file, json)` from `persisted-config.ts`, as the emoji store does; add its key to `VALUES` there.
+### 3.6 Something native
+- **An asynchronous method:** `@objc func` in `SolNative.swift`, `RCT_EXTERN_METHOD` in `SolNative.mm`, and
+  a field and its assignment in `src/lib/SolNative.ts`. UI work goes to the main queue, slow work off React
+  Native's queue.
+- **A synchronous one:** `HOSTFN` and `module.setProperty` in `JSIBindings.mm`, its type in
+  `src/globals.d.ts`, and `SolNative.ts`. For a promise use `makePromise`, as `getApplications` does. Swift
+  classes must be `@objc`.
+- **An event:** a method in `SolEmitter.swift`, the name in `supportedEvents`, and `solNative.addListener`
+  in a store, removed in its `cleanUp`.
+- **What acts outside the app** needs an `E2E.intercept`, and what reads the machine a fixture, or the e2e
+  tests would do it for real ([`e2e/PROTOCOL.md`](../../e2e/PROTOCOL.md)).
+- **A pod:** `macos/Podfile`, then `pod install`. **An entitlement or usage text:** `sol-macOS.entitlements`
+  and `Info.plist`.
 
-### 3.6 New native capability
-- **Async method** (simplest): add `@objc func foo(...)` in `SolNative.swift`, export it with `RCT_EXTERN_METHOD(foo : ...)` in `SolNative.mm`, declare and assign it in `src/lib/SolNative.ts` (both the field and the constructor assignment). Use `DispatchQueue.main.async` for UI/AX work.
-- **Sync or high-frequency method**: add a `HOSTFN("foo", [...])` in `JSIBindings.mm` (the macro is in `SolMacros.h`), register it with `module.setProperty(rt, "foo", ...)` (around line 785), type it in `src/globals.d.ts` `__SolProxy`, and wire it in `SolNative.ts`. For async work use `makePromise(rt, callInvoker, ...)` as in `getApplications` (`JSIBindings.mm`). Swift classes must be `@objc` to be visible through `sol-Swift.h` / `sol_debug-Swift.h` (`JSIBindings.mm:13-17`).
-- **New event**: add a method to `SolEmitter.swift`, add the name to `supportedEvents` (`SolNative.swift:47-60`), and `solNative.addListener("name", ...)` in a store (remove it in `cleanUp`).
-- **New pod**: `macos/Podfile`, then `pod install` in `macos/`.
-- **New entitlement or usage string**: `macos/sol-macOS/sol-macOS.entitlements` (the one actually used by both configs, pbxproj lines 674/714) and `Info.plist`.
+### 3.7 A user script (no code)
+Put `foo.sh` or `foo.applescript` in `~/.config/sol/scripts/`, with the lines `# name: Foo` and `# icon: 🚀`.
 
-### 3.7 New user script (no code change)
-Drop `foo.sh` or `foo.applescript` into `~/.config/sol/scripts/` with `# name: Foo` and `# icon: 🚀` header lines. It shows up live, also when the folder, one above it or the script itself is a link (`ScriptsWatcher.swift`). Only `.sh` and `.applescript` are allowed (`scripts.store.tsx:36-41`). Extending to `.py` etc. is a one-line change, but they would still run through `zsh -l -c <content>`.
+## 4. What Sol saves
 
----
+| Data | Where |
+|---|---|
+| Settings: languages, hotkey, search engine, shortcuts, quick links, disabled items, ... | `~/.config/sol/config.json` |
+| What Sol remembers: usage, the last 10 openings per item, the last 500 searches, onboarding, the last app list, frequently used emoji | `~/.config/sol/state.json` |
+| Scripts | `~/.config/sol/scripts/` |
+| Launch at login | macOS. `launchAtLogin` in `config.json` is the user's choice: Sol registers a missing login item again at launch, but leaves one alone that was switched off in System Settings |
+| Accessibility, Location, Full Disk Access, Automation | macOS, by bundle ID |
 
-## 4. Persistence
+`config.json` can be edited by hand, synced or kept with dotfiles; `state.json` belongs to one Mac. The
+debug and the installed app use the same folder.
 
-**There is no MMKV, AsyncStorage or app-level UserDefaults.** (The only UserDefaults use is reading `AppleInterfaceStyle` in `DarkMode.swift:9`.)
+- **Loading** (`loadSaved`): at launch, with *Reload Config*, and when Sol opens or an item's shortcut is
+  pressed and a file isn't as Sol last read or wrote it. So Sol has edits by hand before anything can change
+  in it. Loading by itself writes nothing, except to move old values from `config.json` to `state.json`.
+- **Saving** (`save`): a file is written only when a value of its own changed, and only those values go into
+  what is on disk at that moment. If one was changed there too, Sol's replaces it after a copy of the file,
+  with a toast; without a copy it isn't replaced. A symbolic link stays one, and only the user can read the
+  files (`FS.writeFile`).
+- **A file that can't be read** is copied, and a toast says so. `config.json` is then left alone until it is
+  repaired; `state.json` starts anew once there is a copy. A value of the wrong type gets its default and a
+  wrong entry in a list is left out, also after a copy; without one they stay in the file.
+- **Copies** (`FS.keepCopy`) are `config.backup-<time>.json` and `state.backup-<time>.json` next to the
+  file. The same text is copied once, and the newest five per file stay.
+- **Shortcuts** of commands Sol no longer has (`lib/removedCommands.ts`) and of deleted quick links
+  (`withoutDeletedLinks`) are dropped when `config.json` loads. Others stay: an app, script or bookmark can be
+  missing for a moment.
 
-| Data | Location | Code |
-|---|---|---|
-| User config (portable: languages, global shortcut, showWindowOn, launchAtLogin, searchEngine, emojiSkinTone, customSearchUrl, shortcuts, bookmarks toggle, customItems, disabledItemIds, ...) | `~/.config/sol/config.json` | `src/stores/persisted-config.ts` (`UI_VALUES`), `config.ts` |
-| Runtime state: frequencies, selectionTimestamps, openingTimestamps (the last 10 openings per item, fork spec 4), history (the last 500 searches in the fork), onboardingStep, cached apps list, plus the sub-object `emoji` (frequently used) | `~/.config/sol/state.json` | the same |
-| User scripts | `~/.config/sol/scripts/` | `config.ts:4`, `scripts.store.tsx` |
-| Launch at login | macOS (`SMAppService.mainApp`, keyed by bundle id). `launchAtLogin` in `config.json` is the user's choice: at launch, or when an edit changed it, Sol registers a missing item (`notRegistered`, `notFound`) but leaves `requiresApproval` alone: the user switched it off in System Settings | `SolNative.swift` `setLaunchAtLogin` |
-| TCC permissions (Accessibility, Location, Full Disk Access, Automation) | keyed by bundle id: `com.ospfranco.sol` (release) / `com.ospfranco.sol.debug` (debug) | pbxproj lines 696, 735 |
+## 5. Build
 
-Notes:
-- Paths are built as `/Users/${userName}/...` (`config.ts:3`, `ui.store.tsx:135-142`) instead of `$HOME`. This breaks for home directories outside `/Users`.
-- All of these locations **ignore the bundle id**. A debug build, a fork build and an installed upstream Sol all share `~/.config/sol`. Running the fork next to the upstream Sol means both mutate the same config and both register the same global hotkeys.
-- **Loading** (`loadSaved`, called by `load` in `ui.store.tsx`): at launch, with *Reload Config*, and when the panel opens or an item's global shortcut is pressed and the text of a file isn't what Sol last read or wrote. So Sol has edits by hand before anything can be changed in it. Opening by itself writes nothing, except to move old values out of `config.json` (after a copy, if `state.json` has other ones); what Sol would complete in the file (a default, an id) goes in with the next change.
-- **Saving** (`save`): each file is written only when a value of its own changed, and then only the changed values are put into what is on disk at that moment. A value that also changed on disk meanwhile is replaced by Sol's after a copy of the file, with a toast; without a copy it isn't replaced. Defaults never replace what is in a file that was missing or unreadable at launch. A file that is a symbolic link stays one (`FS.writeFile`).
-- **A file that can't be read** (broken JSON, not UTF-8, no access) is copied, and a toast says so. `config.json` is then left alone until it is repaired; `state.json` starts anew once there is a copy. A value of the wrong type gets its default and a wrong entry in a list or map is left out, also after a copy; without a copy they stay in the file.
-- **Copies** (`FS.keepCopy`) are `config.backup-<time>.json` and `state.backup-<time>.json` next to the file, for the user only. The same text is copied once, and the newest five per file stay.
-- A shortcut of a quick link that is gone from `customItems` is dropped when `config.json` loads (`withoutDeletedLinks`), only for ids Sol makes for quick links and only if the whole list could be read. A link that is open in the form counts as there: saving the form can put it back.
-- `config.json` is the "dotfile-friendly" part and could be synced or committed. `state.json` is machine-local.
+| | Debug | Release | E2E |
+|---|---|---|---|
+| Scheme | `debug` | `release` | `e2e` |
+| App | `sol-debug` | `sol`, installed as `Sol.app` | `sol-e2e` |
+| Bundle ID | `com.ospfranco.sol.debug` | `com.ospfranco.sol` | `com.weaselandfox.sol.e2e` |
+| JS | from Metro, else the bundle | bundle, Hermes bytecode | bundle |
+| Signing | automatic, with the team | the same, without `get-task-allow` | ad hoc |
 
----
+- macOS 14 or later, Swift 5. Not sandboxed: Accessibility and the browsers' files need that.
+- The build phase *Bundle JavaScript and images* runs `macos/bundle.sh` in every build. It keeps Metro's
+  cache in `build/metro-cache`; `metro.config.js` says how that stays correct. It takes Node from
+  `macos/.xcode.env.local`, which `pod install` writes.
+- `patches/`, `package.json` and `bun.lock` count as native code for `scripts/check.sh`.
+- The version is in both `Info.plist` and `package.json` (Settings → About shows the latter).
+- Imports like `lib/item` come from `src/`: `paths` in `tsconfig.json` and `module-resolver` in
+  `babel.config.js`.
+- Biome lints (`biome.json`). There is no format check: older files follow `.prettierrc`, newer ones Biome's
+  style.
+- `tests/screen-selection/` checks `ScreenDetector` with made-up screens; no script runs it.
 
-## 5. Build & dev
+## 6. Known rough edges
 
-### 5.1 Tooling
-- `mise.toml`: pins bun to the version CI uses.
-- Xcode with a macOS 14 deployment target (`MACOSX_DEPLOYMENT_TARGET = 14.0` for the app target; the project-level 10.15 is overridden). Swift 5.
-- Pods (`macos/Podfile`): RN macOS, `HotKey` (0.2.1).
-
-### 5.2 Scripts (`package.json`)
-- `bun start`: Metro.
-- `bun macos`: `react-native run-macos --scheme debug` (builds the `sol-debug` product, bundle id `com.ospfranco.sol.debug`, JS from Metro).
-- `bun typecheck`: `tsc --noEmit` (4 errors at fork time, 0 now).
-- `bun permissions:reset`: `tccutil reset` for `com.ospfranco.sol`.
-- No `test` or `lint` script. Tests run with `bun test src/lib` (63 pass, 3 files).
-
-### 5.3 Schemes and signing
-- Shared schemes: `macos/sol.xcodeproj/xcshareddata/xcschemes/debug.xcscheme` and `release.xcscheme`.
-- Debug: `PRODUCT_NAME = sol-debug`, `PRODUCT_BUNDLE_IDENTIFIER = com.ospfranco.sol.debug`. Release: `sol` / `com.ospfranco.sol` (pbxproj 696-697, 735-736).
-- `CODE_SIGN_STYLE = Automatic`, `CODE_SIGN_IDENTITY = Apple Development`, `ENABLE_HARDENED_RUNTIME = YES`, `CODE_SIGN_ENTITLEMENTS = sol-macOS/sol-macOS.entitlements`. Upstream `DEVELOPMENT_TEAM = 24CMR7378R` (Oscar Franco). The fork uses its own team id.
-- Entitlements used (`sol-macOS.entitlements`): apple-events automation and location (the fork took out the ones that only count in a sandbox). **Not sandboxed** (no app-sandbox key), which is required for AX, reading browser bookmark files, etc.
-- Version: `CFBundleShortVersionString 2.1.365`, `CFBundleVersion 574` hard-coded in `Info.plist` (pbxproj `MARKETING_VERSION 1.1.0` is unused).
-- Build phases: the JS bundle step (`macos/bundle.sh`, with Metro's cache kept in `build/metro-cache`).
-
-### 5.4 Everything tied to the original author
-- Bundle ids `com.ospfranco.sol(.debug)` (pbxproj 696, 735; `package.json` `permissions:reset`).
-- Team id `24CMR7378R` (pbxproj 680/720 upstream).
-- URLs in the UI: getting-started page `https://sol.ospfranco.com/getting_started` (`keystroke.store.ts:287-290`, opened on the first empty Enter), About page (`widgets/settings/about.tsx:25-38`: name, x.com, site), README links, `.github/FUNDING.yml`.
-- `LICENSE` (MIT, Oscar Franco): keep it. It is required by the license.
-
----
-
-## 6. Tests and code quality
-
-- **Tests:**
-  - `src/lib/emojiCompatibility.test.js`, `emojiSkinTones.test.js` and `searchEngines.test.js` use `bun:test`. Run them with `bun test src/lib`: 63 pass.
-  - `tests/screen-selection/{main.swift,Stubs.swift}` is a standalone Swift harness for `ScreenDetector` with stubbed `NSScreen` (compiled together with the production file; no script wires it up). Upstream removed its runner script in Nov 2026 (`Remove screen selection test script`).
-  - `tests/native/` checks native code that needs no app (the Wi-Fi QR text, decoding UTF-8 in pieces, running a script); `scripts/native-tests.sh` compiles and runs it, also from `scripts/check.sh`.
-  - No Jest: `bun test` runs the unit tests. The fork added an E2E suite (`e2e/`, run by `.github/workflows/ci.yml`) and the secret scan; upstream has no UI tests and no CI.
-  - Best candidates for new tests: `ui.store.helpers.ts` (pure), `lib/shortcuts.tsx` normalization, `persisted-config.ts` (with a mocked `solNative`).
-- **TypeScript:** extends `@react-native/typescript-config` (`strict: true`). `paths: {"*": ["./src/*"]}` plus babel `module-resolver` give bare imports (`import {useStore} from 'store'`). Liberal use of `any` (biome `noExplicitAny` is off).
-- **Lint/format:** `biome.json` (only 2 rule tweaks) **and** `.prettierrc` (no semicolons, single quotes) coexist. Files are mixed: older ones in prettier style (`root.container.tsx`, `shortcuts.tsx`, `translator.ts`), newer ones in biome style (tabs, double quotes). `biome lint src`: 27 errors, 55 warnings (mostly unused imports, `useImportType`, `noTsIgnore`). `biome format src`: 41 files not formatted. Pick one formatter (biome) and do a single formatting commit, ideally upstream-compatible to keep merges cheap.
-- **Large files / hotspots:** `lib/emojis.ts` 17,665 (data), `ui.store.tsx` 1,394 (god store; smaller since the fork took bookmarks and shortcuts out), `keystroke.store.ts` 862 (big switch with a lot of commented-out code), `items.tsx` 842, `JSIBindings.mm` 822.
-- **TODO/FIXME:** none (upstream has one, on Enter and `onHotKey` running items each in their own way: `stores/runItem.ts` in the fork).
-- **Dead code:** `Widget.GOOGLE_MAP` branches.
-- **Duplication:** item-list assembly and running an item were each there twice; fixed in the fork (`ui.allItems`, `runItem.ts`).
-
----
-
-## 7. Upstream activity
-
-- 920 commits on `main` since 2024-10-07 (history appears to have been restarted then). By year: 149 (2024), 495 (2025), 274 (2026). Monthly in H2 2026: Jun 17, Jul 16, Aug 24, Sep 26, Oct 17, Nov 15, Dec 1. Last upstream commit: 2026-12-01 ("Update fastlane"). Last release: 2.1.365 on 2026-11-30.
-- Bus factor of about one: Oscar Franco wrote 237 of ~280 commits in 2026. The rest are drive-by PRs (VEXLIN emoji work, ChoSeongmin1128 localized app names, chekalsky calculator/symbols, jwilges Ctrl+N/P, IgorDuino/jleni screen and Dock handling, andples restart crash, several PRs authored with Claude). He releases often (patch bump per merge batch, `2.1.3xx`) and merges community PRs quickly.
-- Recent themes (2026): search ranking and localization (prefix beats fuzzy, localized app names and normalization), emoji catalog and skin tones, calendar (Agenda command, calendar selection), multi-monitor/screen detection and Dock-aware window actions, IME/Enter composition fixes, Wi-Fi password fixes, stability of the dark-mode restart, Hyper key/hidutil fix, clipboard fuzzy search, config split into config.json + state.json, app search at login (cached apps), a lot of fastlane churn.
-- Remote branches (`git branch -r`): `upstream/main`; `upstream/oscar/image-support-in-clipboard` (2025-05, fully merged, 0 ahead); `upstream/oscar/selection` (2026-04, 1 commit ahead "selection via prop"); `upstream/selection-via-ref` (2026-04, 2 ahead); `upstream/restore-notch-wallpaper` (2026-04, 0 ahead). All are stale. `origin/main` is the fork.
-- Taking over an upstream change: upstream does not touch `Info.plist`/pbxproj often, except the version bump (`Info.plist` `CFBundleShortVersionString`/`CFBundleVersion` change every release, and `releases/appcast.xml`). The fork has no updater and no `releases/`: leave that folder out.
-
----
-
-## 8. Likely rough edges (with pointers)
-
-### Search / indexing
-1. *File search: removed (spec 6).*
-2. *File search: removed (spec 6).*
-3. *File search: removed (spec 6).*
-4. *File search: removed (spec 6).*
-5. **Full app rescan on every panel show: fixed in the fork.** The native side scans only after a change (section 1.7, point 6), and `updateApps` replaces `ui.apps`, which means preparing the search again and writing state.json, only if the list differs. Which apps run is set in the list as it is, and saved as `false`.
-6. **MiniSearch staleness: fixed in the fork** (spec 4) for the main list, which no longer uses MiniSearch: it searches the store's own items, so what is reloaded or edited there is what runs. Bookmark ids were `${title}_${browser}_${index}`, so another bookmark could take over a shortcut; in the fork they are `<browser>:<the browser's own id>` (the address if it has none; `lib/bookmarks.ts`). What is saved under an old id moves at the first read since launch that finds bookmarks in that browser. An old id that no bookmark has then stays in the files, and is looked for again at the next launch.
-7. **Bookmarks refresh only while Full Disk Access is missing: fixed in the fork.** Each time Sol opens it compares the stamps (inode, size and time) of the browsers' files with those of the last read, and reads only what changed. One that can't be read keeps the bookmarks it had and is tried again the next time. Only the `Default` Chromium profile is read; Arc and Firefox are not supported.
-8. *The flight lookup: removed (spec 6).*
-9. **Bookmark icons from Google: fixed in the fork.** Upstream asks `google.com/s2/favicons`, then the site itself (`components/Favicon.tsx`). The fork reads the icons the browsers have on disk (`BrowserIcons.swift`): Chromium's `Favicons` database next to `Bookmarks`, Safari's `~/Library/Safari/Favicon Cache/` (`favicons.db`, and files named after the MD5 of the icon's id). It reads a copy of the database, since a running browser may hold it locked. Icons are read once per bookmark while Sol runs (`bookmarks.getBookmarkIcons`), so an icon the browser gets later shows after a restart. Files that couldn't be read are tried again after ten minutes. Quick links only ever show the icon chosen for them.
-10. **Down-arrow bounds used the wrong list: fixed in the fork.** Upstream uses `root.ui.items.length` instead of `searchItems.length` (`keystroke.store.ts:719`), so the selection can run past the end when items are disabled.
-11. **Ranking: fixed in the fork** (spec 4). One accidental selection could stick an item above better matches, and `hydrate` rounded small counts down to 0 when it rescaled counts above 100.
-
-### Hotkeys / keyboard
-12. **The global toggle only allows Cmd/Opt/Ctrl + Space** (`SolNative.swift:164-185`, `settings/general.tsx:49`). Cmd+Space collides with Spotlight and Ctrl+Space with the input-source switcher. There is no arbitrary-combo recorder for the main hotkey, although the recorder exists for items.
-13. **Default item shortcuts collide with macOS:** `emoji_picker: command+control+space` is the system emoji viewer; `lock: command+option+q` (`lib/shortcuts.tsx:53-69`). Carbon hotkeys win silently.
-14. **Item hotkeys fire on key-up** (`HotKeyManager.swift:229`). The main toggle from `setGlobalShortcut` uses keyDown, but the initial one uses keyUp (line 32).
-15. *The hyper key: removed (spec 6).*
-16. **The local key monitor swallows Esc/arrows/Enter/Tab globally inside Sol** (`HotKeyManager.swift:84-86`). Any new text field (settings, create item) must cope with Enter and Tab never reaching it.
-17. Duplicate check in `setShortcut` compares normalized strings only (`shortcuts.store.ts`). It does not detect collisions with the main toggle or with system shortcuts.
-
-### Window / focus
-18. **Hide on resign key** (`Panel.swift:46-50`): an AppleScript permission prompt or a TCC dialog steals key status and hides Sol mid-flow.
-19. **Fixed width of 700 px** (`PanelManager.swift:9`). The height follows JS layout on every `onLayout` (each call does a `setFrame`), which can cause jank.
-20. **Appearance change restarts the whole JS runtime** (`ui.store.tsx:1105-1127`, issue #283) and loses transient state. It is the source of the crash fixed in Nov 2026 (`AsyncJS.h`).
-21. **Clicking the Sol logo calls `DevSettings.reload()`** (`components/MainInput.tsx:22-24,39-46`), even in release builds.
-22. *Moving windows between Spaces: removed (spec 6).*
-
-### Clipboard
-23. *The clipboard manager: removed (spec 6).*
-24. *The clipboard manager: removed (spec 6).*
-
-### Permissions / robustness
-25. `getWifiInfo` only looks at `en0` (`JSIBindings.mm`). *Its leak and possible crash: fixed in the fork.*
-26. *Killing processes: removed (spec 6).*
-27. *The calendar: removed (spec 6).*
-28. *The app scan on every show: fixed in the fork (point 5).*
-29. Paths are hard-coded as `/Users/<name>` (section 4). *`NSAllowsArbitraryLoads`: removed in the fork, so requests need HTTPS.*
-30. *Private MediaRemote and Control Center scripting: removed (spec 6).*
-31. Running the fork next to an installed upstream Sol shares config and hotkeys (section 4), and the two builds fight over hotkeys. Change the bundle id **and** the config dir for the fork, or uninstall upstream.
-
----
-
-## 9. Suggested first moves for the fork (derived from the above)
-1. **Make builds independent of upstream:** your own bundle id (e.g. `com.weaselandfox.sol`), team id, add `test`/`lint` scripts. Keep these edits small so upstream merges stay easy.
-2. **Quick bug fixes with high value:** down-arrow bounds (8.10).
-3. *Performance: no app rescan per show (8.5), done in the fork.*
-4. *Privacy: local favicons (8.9), done in the fork.*
-5. **UX:** an arbitrary main hotkey via the existing recorder (8.12), item hotkeys on key-down (8.14), non-colliding defaults (8.13), configurable panel width.
+- **The main hotkey** can only be ⌘, ⌥ or ⌃ with Space. ⌘Space is also Spotlight's, ⌃Space the input source's.
+- **Item shortcuts fire when the key goes up,** the main hotkey when it goes down.
+- **A new shortcut is only compared with those of other items,** not with the main hotkey or macOS' own. The
+  default for the emoji picker, ⌃⌘Space, is also macOS' emoji viewer.
+- **Text fields never get Enter, Tab, Escape or the up and down arrows** (1.3): a form must handle them
+  itself.
+- **Anything that takes the keyboard hides Sol,** such as a permission prompt.
+- **An appearance change restarts the JS,** because React Native macOS doesn't recolour everything: what was
+  typed is lost.
+- **The width is fixed,** and every layout change resizes the panel.
+- **Bookmarks** come from the `Default` profile only, and not from Arc or Firefox.
+- **`ip` shows the address of `en0` only.**
+- **Perplexity** is a search engine in `config.json` that Settings doesn't offer.
+- **Dead code:** `Widget.GOOGLE_MAP`, the commented-out cases in `keystroke.store.ts`, and `metaCallback`:
+  ⌘Enter searches the web first, so only a ⌘-click reaches it, and no item has one.
+- **Links to the original's site:** the getting-started page and Settings → About.

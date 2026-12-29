@@ -1,5 +1,5 @@
 # Secret scanning config for this fork (gitleaks). Used by .github/workflows/secret-scan.yml and, through
-# .gitleaks-hooks.toml, by .githooks/. See FORK.md -> "Keeping it safe to make public".
+# .gitleaks-hooks.toml, by .githooks/. See FORK.md -> "Keeping it safe in public".
 title = "sol fork"
 
 [extend]

@@ -6,7 +6,7 @@ the protocol: [`../../../e2e/PROTOCOL.md`](../../../e2e/PROTOCOL.md).
 **Made smaller on 2026-12-28.** This spec also asked for test selection by a coverage map, a burn-in and a
 quarantine of flaky tests, a red→green proof, mutation testing, and a lock on the suite's own files. They were
 built and then removed: the whole suite runs in about 40 s, so for one developer they cost more than they
-saved. What follows leaves them out.
+saved. What follows leaves them out. It still names features that went with [spec 6](06-lean.md).
 
 ## Goal
 

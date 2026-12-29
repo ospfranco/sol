@@ -28,9 +28,7 @@ afterAll(() => os.quitAll(), 30_000);
 async function openSearch() {
 	await os.pressKey(os.KEY.space, ["option"]);
 	await os.expectPanel(os.SEARCH_PLACEHOLDER);
-	await os.pressKey(os.KEY.a, ["command"]);
-	await os.pressKey(os.KEY.delete);
-	await os.expectPanel(os.SEARCH_PLACEHOLDER, "");
+	await os.emptyField(os.SEARCH_PLACEHOLDER);
 }
 
 describe("OS smoke", () => {

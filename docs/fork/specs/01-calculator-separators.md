@@ -1,6 +1,6 @@
 # 1. Calculator: any mix of commas and dots
 
-**Status:** done (PR #6)
+**Status:** done (PR #6). `lib/calculator.ts` has replaced expr-eval since.
 
 ## Goal
 

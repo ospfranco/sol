@@ -1,6 +1,6 @@
 # What the git hooks (.githooks/) refuse on top of .gitleaks.toml: paths in someone's home folder. Not in
-# .gitleaks.toml, because CI scans the full history with that one and upstream's old commits hold such
-# paths; the hooks see only new commits (a merge from upstream brings its old ones: see FORK.md).
+# .gitleaks.toml, because CI scans the full history with that one and the original project's old commits hold
+# such paths; the hooks see only new commits. When they refuse one that is fine: see FORK.md.
 title = "sol fork, new commits"
 
 [extend]
@@ -16,4 +16,4 @@ keywords = ["/users/", "/home/"]
 
 [[rules.allowlists]]
 description = "Placeholders, folders that belong to nobody, and the home folder of the unit tests (/home/Library/)"
-regexes = ['''^(?:USER|USERNAME|user|username|name|you|me|runner|Shared|Library|\.*)\.?$''']
+regexes = ['''^(?:USER|USERNAME|user|username|name|you|me|runner|Shared|Library|\.*|…)\.?$''']

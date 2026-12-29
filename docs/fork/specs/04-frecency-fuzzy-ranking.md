@@ -66,8 +66,7 @@ far more than Calendar or Calculator), and it doesn't.
 
 ## Notes for the builder
 
-- MiniSearch stores `callback` closures at insert time and goes stale (see
-  `docs/fork/analysis.md` § 8.6). If you replace MiniSearch with a small custom matcher over
+- MiniSearch stores `callback` closures at insert time and goes stale. If you replace MiniSearch with a small custom matcher over
   `items`, that problem goes away; that's allowed.
 - Spec 3 adds a no-results row and spec 5 an emoji mode in the same `items` getter: keep your
   ranking in its own function so the merges stay small.

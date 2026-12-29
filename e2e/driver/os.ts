@@ -135,6 +135,27 @@ export async function expectPanel(placeholder: string, value?: string, timeout =
 	);
 }
 
+/**
+ * Empties the field with ⌘A and Delete, again until it is empty: on a runner a key can go elsewhere, as
+ * when macOS shows a prompt. Only to set a test up, never to check that a key works: a second try there
+ * would hide a failure.
+ */
+export async function emptyField(placeholder: string, timeout = OS_WAIT_MS): Promise<void> {
+	let last: PanelState | undefined;
+	await waitFor(
+		async () => {
+			await pressKey(KEY.a, ["command"]);
+			await pressKey(KEY.delete);
+			last = await panel();
+			if (last.changing) return undefined;
+			return last.fields.some((f) => f.placeholder === placeholder && f.value === "") ? true : undefined;
+		},
+		() => `the "${placeholder}" field to be empty after ⌘A and Delete (seen: ${JSON.stringify(last)})`,
+		timeout,
+		100,
+	);
+}
+
 /** Waits until Sol runs with no panel on screen. */
 export async function expectPanelHidden(timeout = OS_WAIT_MS): Promise<void> {
 	let last: PanelState | undefined;

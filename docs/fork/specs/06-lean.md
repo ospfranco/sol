@@ -1,6 +1,7 @@
 # 6. A leaner Sol
 
-**Status:** done (PR #2)
+**Status:** done (PR #2). Since then Sparkle is gone too (decision 5), bookmark icons no longer come from
+the web (decision 6), and Sol no longer has to stay mergeable with the original (decision 1).
 
 ## Goal
 
@@ -27,8 +28,7 @@ merge. Upstream still has them.
 ## Decisions (2026-12-23)
 
 1. **Removed, not switched off.** Whole files are deleted and shared files get small cuts, so an
-   upstream merge conflicts visibly where upstream changes one of these features. Keep them
-   deleted then ([`FORK.md`](../../../FORK.md) → *What the fork changes*).
+   upstream merge conflicts visibly where upstream changes one of these features.
 2. **Shortcuts saved for a removed command are dropped** when the settings load and when they are
    reloaded. Otherwise their keys stay registered as global hotkeys that do nothing, and can't be
    given to another command. Only a fixed list of ids is dropped (`src/lib/removedCommands.ts`):
@@ -37,7 +37,7 @@ merge. Upstream still has them.
 4. **Accessibility is the only access the bar asks for.** Location and Full Disk Access stay
    optional, in Settings → Access.
 5. **Sparkle stays, never started.** Taking it out changes the pods and `Info.plist`, which is work
-   of its own (done since, on 2026-12-28).
+   of its own.
 6. **What is typed goes to no server before Enter.** Translate and web search send it when asked
    to. The icons of listed bookmarks and quick links are still loaded from the web.
 
