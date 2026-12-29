@@ -1,10 +1,9 @@
-# Prepares a checkout for building Sol on a GitHub-hosted macOS runner, like
-# scripts/worktree-setup.sh does locally: bun, node_modules and CocoaPods (both cached).
-# Needs DEVELOPER_DIR set by the job.
+# Prepares a checkout on a GitHub-hosted runner, like scripts/worktree-setup.sh does locally: bun and
+# node_modules, and on a Mac, for building Sol, CocoaPods (both cached). There it needs DEVELOPER_DIR.
 # node_modules and Pods (about 100 MB each) are saved from any branch: a new branch's first run
-# then sets up in under a minute; DerivedData is the jobs' own (e2e-jobs.yml).
+# then sets up in under a minute; DerivedData is the jobs' own (ci.yml).
 name: Set up Sol
-description: Bun, node_modules and CocoaPods for building Sol (cached).
+description: Bun and node_modules, and on a Mac CocoaPods for building Sol (cached).
 outputs:
   xcode-build:
     description: The selected Xcode's build number (27C47 for 27.3), for cache keys.
@@ -21,6 +20,7 @@ runs:
 
     - name: Toolchain
       id: toolchain
+      if: runner.os == 'macOS'
       shell: bash
       run: |
         sw_vers
@@ -49,12 +49,14 @@ runs:
 
     - name: Restore Pods
       id: pods
+      if: runner.os == 'macOS'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: macos/Pods
         key: pods-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('macos/Podfile', 'macos/Podfile.lock', 'bun.lock', 'patches/**') }}
 
     - name: pod install
+      if: runner.os == 'macOS'
       shell: bash
       env:
         LANG: en_US.UTF-8
@@ -68,7 +70,7 @@ runs:
         cp macos/Podfile.lock macos/Pods/Manifest.lock
 
     - name: Save Pods
-      if: steps.pods.outputs.cache-hit != 'true'
+      if: runner.os == 'macOS' && steps.pods.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: macos/Pods

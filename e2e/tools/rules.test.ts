@@ -40,6 +40,11 @@ test("a tree that keeps the rules passes", () => {
 	expect(rules()).toEqual({ status: 0, stdout: "ok\n" });
 });
 
+test("`it` as a parameter passes", () => {
+	write(TEST, 'rows.find((it) => it.text === "x" || it["name"] || it.iffy || it.skipped);');
+	expect(rules()).toEqual({ status: 0, stdout: "ok\n" });
+});
+
 const BAD: [rule: string, path: string, line: string][] = [
 	["SOL_E2E must be set in the E2E", PROJECT, `${config("Release", "FLAGS = SOL_E2E;")}\n${config("E2E", "SOL_E2E")}`],
 	["SOL_E2E must be set in the E2E", PROJECT, config("E2E")],
@@ -57,6 +62,8 @@ const BAD: [rule: string, path: string, line: string][] = [
 	["debug state", TEST, "await sol().send(`state`);"],
 	["only plain test", TEST, 'test.only("x", () => {});'],
 	["only plain test", TEST, '\tit.skip("x", () => {});'],
+	["only plain test", TEST, 'it.skipIf(true)("x", () => {});'],
+	["only plain test", TEST, 'it["only"]("x", () => {});'],
 	["only plain test", TEST, 'test.concurrent.skip("x", () => {});'],
 	["only plain test", TEST, 'test.serial.only("x", () => {});'],
 	["only plain test", TEST, 'describe.each([1])("x", () => {});'],

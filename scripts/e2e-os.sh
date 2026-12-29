@@ -73,7 +73,7 @@ build() {
   # As scripts/run-debug.sh, without Metro or the Apple team: CI has no signing certificate,
   # so sign ad hoc as the E2E configuration does. An xcconfig, because the target sets the
   # identity per SDK too, which the command line can't override. Compilation caching as in the
-  # E2E build (e2e-jobs.yml).
+  # E2E build (ci.yml).
   xcconfig=build/os-signing.xcconfig
   cat >"$xcconfig" <<'XCCONFIG'
 CODE_SIGN_IDENTITY = -

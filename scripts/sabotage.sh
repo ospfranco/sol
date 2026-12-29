@@ -8,12 +8,11 @@
 # Needs a clean tree and puts the sources back after each build and on every exit. Builds in build/, so
 # the E2E app is removed at the end. Logs: build/sabotage/.
 #
-# On 2026-12-28, main c314d4e, on a busy Mac, all 14 were caught (tests failing of 217):
-#   config-root-ignored 14, confirm-skipped 22, copied-result-with-query 10, down-does-not-move 7,
-#   emoji-mode-missing 10, enter-not-swallowed 145, escape-does-not-hide 7, item-shortcut-ignored 9,
-#   no-results-row-missing 14, no-web-search-fallback 15, onhide-not-emitted 17, quick-link-not-saved 4,
-#   three-digits-read-as-decimals 2, usage-not-ranked 4.
-# bookmark-ids-by-place is newer: it was run against bookmarks.test.ts only.
+# On 2026-12-29, at 4fe715f, all 15 were caught (tests failing of 238):
+#   bookmark-ids-by-place 3, config-root-ignored 41, confirm-skipped 25, copied-result-with-query 5,
+#   down-does-not-move 7, emoji-mode-missing 10, enter-not-swallowed 146, escape-does-not-hide 8,
+#   item-shortcut-ignored 14, no-results-row-missing 18, no-web-search-fallback 15, onhide-not-emitted 18,
+#   quick-link-not-saved 5, three-digits-read-as-decimals 2, usage-not-ranked 4.
 set -u
 cd "$(dirname "$0")/.." || exit 2
 logs=build/sabotage

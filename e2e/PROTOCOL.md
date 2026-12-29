@@ -131,7 +131,7 @@ app doesn't speak fails with an error.
 | `clock` | optional `set` (ISO 8601 time, or `null` for the real clock), optional `advance` (ms) | `{"now": ISO 8601}`. The app's clock stays frozen at the time set. |
 | `screenshot` | | `{"png": base64, "width": n, "height": n}`: the panel's content, drawn by the app itself (no Screen Recording permission needed). |
 | `window` | | `{"visible", "key", "alpha", "appActive", "inputFocused", "firstResponder"}`. `inputFocused`: the first responder takes text input. The rest is diagnostics. |
-| `state` | | Internal state, implementation-defined, **for debugging a failure only**. Tests must not use it (`scripts/check.sh` fails if one outside `e2e/driver/` does). |
+| `state` | | Internal state, implementation-defined, **for debugging a failure only**. Tests must not use it (`scripts/e2e-rules.sh` fails if one outside `e2e/driver/` does). |
 | `quit` | | `{}`, then the app exits. |
 
 ### Reset
@@ -298,5 +298,5 @@ macOS virtual key codes for a US layout: Enter 36, Tab 48, Space 49, Backspace 5
 Only what a user could: the view tree (identifiers and text), recorded effects, test
 errors, the clipboard and screenshots. `class` in the tree and `state` are for debugging;
 tests must not depend on them. Tests import only `e2e/driver/`, never `src/`, and wait by
-polling (the driver's expectations), never by sleeping (`scripts/check.sh` enforces all
+polling (the driver's expectations), never by sleeping (`scripts/e2e-rules.sh` enforces all
 three).

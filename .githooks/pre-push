@@ -13,7 +13,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   else
     range="$remote_sha..$local_sha"
   fi
-  gitleaks git --redact --no-banner --config .gitleaks.toml --log-opts="$range" . || status=1
+  gitleaks git --redact --no-banner --config .gitleaks-hooks.toml --log-opts="$range" . || status=1
 done
 [ $status -ne 0 ] && echo "pre-push: secrets found; push refused. See FORK.md." >&2
 exit $status

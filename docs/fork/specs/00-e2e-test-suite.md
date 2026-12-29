@@ -29,8 +29,9 @@ of this product; the implementation is replaceable.
    - **Unit tests** stay for pure helpers (implementation-level, may be rewritten with the code).
    - An in-process driver that runs the same contract tests against the JS stores in bun is
      allowed later as a fast local mode, **not** as part of the gate.
-2. **Where:** locally on every change (`scripts/check.sh`), and GitHub Actions on every PR. The
-   repo is public, so standard macOS runners are free.
+2. **Where:** locally on every change (`scripts/check.sh`), and GitHub Actions on `main` (first on
+   every PR; what runs when now: `docs/fork/testing.md`). The repo is public, so standard macOS
+   runners are free.
 3. **Zero retries.**
 
 ## What to build
@@ -101,7 +102,7 @@ of this product; the implementation is replaceable.
 ### F. Wiring
 
 - `scripts/check.sh` runs the whole suite.
-- GitHub Actions on PRs and `main`: build the E2E app (cached), run every test and the OS smoke. Never
+- GitHub Actions: build the E2E app (cached), run every test and the OS smoke (when: `testing.md`). Never
   a self-hosted runner on the maintainer's Mac (public repo: PRs from forks could run code on it).
 
 ## Acceptance criteria

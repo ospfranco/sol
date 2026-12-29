@@ -1,31 +1,45 @@
-# The e2e jobs (docs/fork/testing.md), reusable: e2e.yml says when they run.
-#   suite     the unit tests, the tests of the e2e tooling and every e2e test, against a fresh E2E app
-#   os-smoke  builds the Debug app and drives it with real macOS input (e2e/os/, CI only)
-# Standard GitHub-hosted runners only (never self-hosted: the repo is public), no secrets.
+# What GitHub checks (docs/fork/testing.md). A backup: ./scripts/check.sh runs on the developer's Mac before
+# a pull request. GitHub's Macs are scarce, so they do only what nothing else can.
+#   checks    Ubuntu: what needs no Mac. Always.
+#   suite     Mac: every e2e test, against a fresh E2E app. On main and by hand.
+#   os-smoke  Mac: a Debug build driven with real macOS input (e2e/os/), which runs nowhere else. On main,
+#             by hand, and on a pull request that changes native code, the smoke or the driver it uses.
+# A job left out by its `if` counts as passed, so no pull request waits for it.
+# Only on this repository, not on forks of it. Standard GitHub-hosted runners only (never self-hosted: the
+# repo is public), no secrets. Text a pull request controls (branch names, titles) never goes into a `run:`.
 #
 # DerivedData caches (1.5 GB each) are saved only from main: GitHub scopes caches per branch,
 # and every branch can restore main's. Their key holds Xcode's build number, the month (so
 # they are rebuilt monthly instead of growing) and the dependency files.
-name: E2E jobs
+name: CI
 
 on:
-  workflow_call:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
     inputs:
-      os-rerun-each:
-        description: Passes of the OS smoke file (bun --rerun-each).
+      os_rerun_each:
+        description: Passes of the OS smoke file (bun --rerun-each)
         type: number
         default: 1
-      os-random:
-        description: Run the OS smoke in random order (seed printed).
+      os_random:
+        description: Run the OS smoke in random order (seed printed)
         type: boolean
         default: false
 
 permissions:
   contents: read
 
+# Only the newest run of a branch or pull request counts, on main too: it replaces an older one, also one
+# that still waits for a Mac. So a merge ends a manual run on main.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
-  # The xcode-27 image (macOS 27, arm64) with the Xcode the fork is developed with: 27.3, the
-  # same build (27C47) as the maintainer's. The image's default is 27.1.
+  # For the Macs: the xcode-27 image (macOS 27, arm64) with the Xcode the fork is developed with: 27.3,
+  # the same build (27C47) as the maintainer's. The image's default is 27.1.
   DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
   LANG: en_US.UTF-8
   LC_ALL: en_US.UTF-8
@@ -34,8 +48,39 @@ env:
   SOL_E2E_BUILD_SETTINGS: COMPILATION_CACHE_ENABLE_CACHING=YES
 
 jobs:
+  checks:
+    name: Checks without a Mac
+    if: github.repository == 'weaselandfox/sol'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      os-smoke: ${{ steps.changes.outputs.os-smoke }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # a pull request's merge commit and its parents
+
+      # HEAD is the pull request merged into its base, HEAD^1 that base. If git fails, the smoke runs.
+      - name: Does this pull request need the OS smoke?
+        id: changes
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- macos patches package.json bun.lock \
+              e2e/os e2e/driver bunfig.toml scripts/e2e-os.sh .github/workflows/ci.yml .github/actions; then
+            echo "os-smoke=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "os-smoke=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: ./.github/actions/setup-sol
+
+      - name: Unit tests, tooling tests, types, lint, rules
+        run: ./scripts/check.sh --no-mac
+
   suite:
     name: E2E suite
+    if: github.repository == 'weaselandfox/sol' && github.event_name != 'pull_request'
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -45,11 +90,6 @@ jobs:
 
       - uses: ./.github/actions/setup-sol
         id: setup
-
-      - name: Unit tests, and the tests of the e2e tooling
-        run: |
-          bun test src
-          bun test e2e/tools --path-ignore-patterns=
 
       - name: Restore DerivedData (E2E)
         id: derived-data
@@ -94,6 +134,11 @@ jobs:
 
   os-smoke:
     name: OS smoke
+    needs: checks
+    # On main and by hand also when the checks fail; on a pull request only after they pass.
+    if: >-
+      github.repository == 'weaselandfox/sol' && !cancelled() && (github.event_name != 'pull_request' ||
+      (needs.checks.result == 'success' && needs.checks.outputs.os-smoke == 'true'))
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -130,8 +175,8 @@ jobs:
 
       - name: OS smoke (bun test e2e/os)
         env:
-          PASSES: ${{ inputs.os-rerun-each }}
-          ORDER: ${{ inputs.os-random && 'random' || '' }}
+          PASSES: ${{ inputs.os_rerun_each || 1 }}
+          ORDER: ${{ inputs.os_random && 'random' || '' }}
         run: ./scripts/e2e-os.sh test "$PASSES" "$ORDER"
 
       - name: Collect failure artifacts

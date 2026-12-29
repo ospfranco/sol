@@ -42,7 +42,7 @@ Kept small, so upstream merges stay easy:
   `SOL_E2E`) builds `sol-e2e.app` with a test bridge that `e2e/` drives over
   [`e2e/PROTOCOL.md`](e2e/PROTOCOL.md). Test-mode code lives in new files
   (`macos/sol-macOS/Testing/`, `src/testing/`). The native bridge is compiled only into the
-  E2E build (`scripts/check.sh` checks the Debug build). Metro bundles `src/testing/` into
+  E2E build (`scripts/check.sh` checks the Release build). Metro bundles `src/testing/` into
   every JS bundle, but it stays inert unless the native side reports the E2E build.
   Upstream files get only small hooks marked `// Fork:`:
   - `AppDelegate`, `Panel`, `PanelManager`, `HotKeyManager`, `ClipboardHelper`
@@ -136,9 +136,14 @@ What enforces it:
 
 - **Pre-commit hook** (`.githooks/pre-commit`): gitleaks scans what you stage; a secret blocks the
   commit. The hook refuses to commit when gitleaks isn't installed (`brew install gitleaks`).
+  It also refuses a path in someone's home folder (`.gitleaks-hooks.toml`); write `~`, `$HOME` or
+  `/Users/USER/`. After a merge from upstream the pre-push hook sees upstream's commits too: if it
+  refuses a path in one of those, add the fingerprint of that
+  finding (`gitleaks -v` prints it) to `.gitleaksignore`, with the reason.
 - **Pre-push hook** (`.githooks/pre-push`): scans every commit you're about to push, also ones made
-  with `--no-verify`.
-- **CI** (`.github/workflows/secret-scan.yml`): scans the full history on every push and PR.
+  with `--no-verify`, with the same rules.
+- **CI** (`.github/workflows/secret-scan.yml`): scans the full history for secrets on every push and
+  PR. Not for home folder paths: upstream's old commits hold some.
 - **`.gitignore`**: `.env*`, `src/env.ts` and `sentry.properties` (from when Sol had Sentry),
   signing material (`*.p8`, `*.p12`, certificates, provisioning profiles).
 - `.gitleaks.toml` allowlists only `Podfile.lock` (CocoaPods checksums trip the generic rule).

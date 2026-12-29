@@ -7,7 +7,7 @@ rough edges.
 
 ## Rules
 
-- **The repo is public.** No secrets, tokens, personal paths or private data in commits; the gitleaks hooks and CI enforce it. Never bypass them (`--no-verify`).
+- **The repo is public.** No secrets, tokens, personal paths or private data in commits; the gitleaks hooks enforce it, and CI again for secrets. Never bypass them (`--no-verify`).
 - **Don't name the maintainer.** Files, commit messages, PR titles and PR bodies never name the
   person who maintains this fork or call them he/his. Write "the maintainer" or "the user", or
   leave the person out ("Decided on 2026-12-19").
@@ -29,7 +29,7 @@ back and run `cp macos/Podfile.lock macos/Pods/Manifest.lock`.
 - **Install for daily use:** `./scripts/install-local.sh` builds Release and replaces
   `/Applications/Sol.app` (old one to the Trash). `--build-only` builds and checks it without
   installing (log: `build/install-local.log`).
-- **Tests and checks:** `bun test src`, `./scripts/native-tests.sh`, `bun typecheck` (0 errors), `bunx biome lint src`.
+- **Tests and checks:** `bun test src`, `./scripts/native-tests.sh`, `bun typecheck`, `bunx biome lint --diagnostic-level=error`.
 - **E2E tests:** see *Tests* below. `./scripts/e2e-build.sh` builds the app they drive, `sol-e2e.app`
   (own bundle id, JS bundled, never key, never active, private pasteboard, temp config root). It
   records what would act outside it (URLs, apps, scripts, alerts) and replays the network; what still
@@ -53,9 +53,9 @@ How to write, run and debug them, and the races in the app: [`docs/fork/testing.
   real keyboard.
 - **Flaky:** find the cause; `./scripts/e2e-run.sh --repeat 20 <file>` shows whether it is gone.
   Failure artifacts: `build/e2e-artifacts/`.
-- **CI** (`.github/workflows/e2e.yml`): every test and the OS smoke on pull requests (not
-  on a branch without one) and on `main`. `./scripts/sabotage.sh`, which shows that the tests can fail,
-  is by hand.
+- **CI** (`.github/workflows/ci.yml`) is a backup of `check.sh`: on pull requests what needs no Mac, and the
+  OS smoke when native code changed; on `main` also the e2e suite. `./scripts/sabotage.sh`, which shows
+  that the tests can fail, is by hand.
 
 ## Parallel sessions
 
@@ -69,8 +69,8 @@ means green e2e tests (*Tests*).
   stays on `main`.
 - **Setup** in the new worktree: `./scripts/worktree-setup.sh` (hooks, bun, pods;
   about a minute). Each worktree has its own `node_modules`, `macos/Pods` and `build/`.
-- **Done means** `./scripts/check.sh` passes (all tests, no new type errors, biome on changed files,
-  debug build), the spec's acceptance criteria are met with tests where they can be, and the
+- **Done means** `./scripts/check.sh` passes (all tests, types, lint, rules, and the Release build
+  when native code changed), the spec's acceptance criteria are met with tests where they can be, and the
   spec's **Status** says `done (PR #n)` in the same PR.
 - **PRs** go to `weaselandfox/sol` `main` (`gh repo set-default` is set to it; never open a PR
   on `ospfranco/sol`). One spec per PR; rebase on `main` before opening it.

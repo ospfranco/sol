@@ -5,4 +5,4 @@ if ! command -v gitleaks >/dev/null 2>&1; then
   echo "This fork must stay safe to make public: see FORK.md." >&2
   exit 1
 fi
-exec gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml
+exec gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks-hooks.toml

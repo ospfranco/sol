@@ -49,9 +49,11 @@ tests=$(find e2e -name '*.ts' -not -path 'e2e/driver/*' -not -path 'e2e/tools/*'
   forbid "e2e tests use the debug state dump: assert on the tree, clipboard or effects" \
     "debugState|[\"'\`]state[\"'\`]" $tests
   # .skip, .only and the like leave tests out without a word; .each, .concurrent and .serial leave no
-  # failure artifacts (docs/fork/testing.md, "Bun"). So: only plain test, it and describe.
+  # failure artifacts (docs/fork/testing.md, "Bun"). So: only plain test, it and describe. For `it` only
+  # bun's own modifiers count, because it is also a usual parameter: rows.find((it) => it.text).
+  modifiers='(only|skip|todo|failing|concurrent|serial|if|each)(If)?'
   forbid "only plain test(), it() and describe(), and no retries, in e2e tests" \
-    "(^|[^.A-Za-z0-9_\$\"'/-])((test|it|describe)(\.[A-Za-z]|\[)|x(test|it|describe)\b)|\bretry:" $tests
+    "(^|[^.A-Za-z0-9_\$\"'/-])((test|describe)(\.[A-Za-z]|\[)|it(\.|\[[\"'\`])$modifiers\b|x(test|it|describe)\b)|\bretry:" $tests
 }
 
 [ $bad -eq 0 ] && echo "ok"

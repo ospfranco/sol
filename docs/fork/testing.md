@@ -8,8 +8,10 @@
 | OS smoke: real keys, focus, the system clipboard | `e2e/os/` | GitHub Actions only, **never on your Mac** |
 | The test scripts themselves | `e2e/tools/` | `bun test e2e/tools --path-ignore-patterns=` |
 
-`./scripts/check.sh` runs all of these but the OS smoke, with types, lint, a few rules and the debug
-build. `--no-build` leaves out the builds and tests the E2E app that is there.
+`./scripts/check.sh` runs all of these but the OS smoke, with types, lint and a few rules. When native
+code changed since `origin/main` (`macos/`, `patches/`, `package.json`, `bun.lock`, `install-local.sh`) it
+also builds Release, as `install-local.sh` does; `--native` always does. `--no-build` leaves out the builds
+and tests the E2E app that is there; `--no-mac` runs only what needs no Mac.
 
 ## Running e2e tests
 
@@ -151,8 +153,8 @@ reopen without typing, and clearing at every hide misses text that reaches JS af
 A hidden key panel reports `onHide` twice (it hides again as it loses the keyboard); tests call `hide()` a
 second time for that. **Still exposed** while JS is busy with the hide:
 
-- with a result showing (calculator, units, time zones), its query stays, so new text lands behind it or
-  is wiped with it;
+- with a result showing (calculator, units, time zones, IP address), its query stays, so new text lands
+  behind it or is wiped with it;
 - after a hide from another screen than the search, new text can be lost; the old text doesn't come back;
 - after a hide that native starts (the hotkey, clicking away, *Paste as JSON* by its own shortcut) new text
   can be lost or land behind the old. Native can't tell the search field from one in Settings, where
@@ -188,12 +190,20 @@ build or test run it is in has ended. The script's comment has the last counts. 
 
 ## CI and the OS smoke
 
-`.github/workflows/e2e.yml` runs on pull requests, on `main` and by hand: the unit tests and the whole
-suite, and next to it the OS smoke. A pull request that conflicts with `main` starts no run. Only `main`
-saves the large build caches, renewed every month; the first run after that is slow (about 15 minutes, else
-6). File times are new in every checkout, so CI sets `COMPILATION_CACHE_ENABLE_CACHING=YES`. If GitHub's 10
-GB of caches gets tight, leave `ModuleCache.noindex` and `Index.noindex` out of them. If the `xcode-27`
-image fails, `macos-26` with Xcode 26.6 built the E2E app too.
+CI is a backup: `check.sh` on your Mac is the full check, and GitHub's Macs are scarce. `.github/workflows/ci.yml`:
+
+| Job | Runner | Pull request | `main`, by hand |
+|---|---|---|---|
+| `check.sh --no-mac`: unit and tooling tests, types, lint, rules | Ubuntu | yes | yes |
+| the whole e2e suite | Mac | no | yes |
+| OS smoke | Mac | when native code, the smoke, the test driver or the workflow changed, after the first job passed | yes |
+
+A newer run on the same branch cancels the older one, on `main` too. A pull request that conflicts with
+`main` starts no run. Only `main` saves the large build caches, renewed every month; the first run after that
+is slow (about 15 minutes, else 6). File times are new in every checkout, so CI sets
+`COMPILATION_CACHE_ENABLE_CACHING=YES`. If GitHub's 10 GB of caches gets tight, leave `ModuleCache.noindex`
+and `Index.noindex` out of them. If the `xcode-27` image fails, `macos-26` with Xcode 26.6 built the E2E app
+too.
 
 The OS smoke (`e2e/os/`, `scripts/e2e-os.sh`) drives a Debug build with System Events: the global hotkey,
 typing, losing the focus, pasting into TextEdit. The E2E build can't show those. It takes over the keyboard,

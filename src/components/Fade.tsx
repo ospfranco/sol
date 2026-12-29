@@ -21,7 +21,7 @@ export const Fade: FC<Props> = ({
       duration: duration,
       useNativeDriver: true,
     }).start()
-  }, [visible])
+  }, [visible, duration])
 
   const containerStyle = {
     opacity: visibilityRef.current.interpolate({

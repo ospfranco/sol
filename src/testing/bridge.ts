@@ -165,7 +165,7 @@ const handlers: Record<string, (args: Args) => Promise<unknown>> = {
 		return { now: new Date(now()).toISOString() };
 	},
 
-	/** For debugging failures only: tests must not assert on it (scripts/check.sh). */
+	/** For debugging failures only: tests must not assert on it (scripts/e2e-rules.sh). */
 	async state() {
 		const { ui, bookmarks } = root();
 		return {
