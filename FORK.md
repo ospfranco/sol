@@ -39,7 +39,8 @@ How it works now is in [`docs/fork/analysis.md`](docs/fork/analysis.md); the lar
 - **Access in one place:** Settings → Access shows Accessibility, Full Disk Access and Location, and
   asks for them or opens the right settings. Asking for Accessibility
   first removes Sol's own entry when macOS doesn't accept it: after a change of signature, such as from
-  the original's build to this one, the old entry looks switched on but doesn't apply.
+  the original's build to this one, the old entry looks switched on but doesn't apply. Then it asks
+  and opens System Settings as well, because macOS can leave out its own prompt.
 - **Quicker and steadier:** folders and bookmarks are read again only when they changed, an app that
   hangs doesn't hold up Sol, and an AppleScript that hangs holds up only other AppleScripts.
 - **Tests** drive the real app through a bridge that is only in the E2E build

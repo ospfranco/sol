@@ -19,10 +19,8 @@ function onceHidden(ask: () => void) {
 }
 
 function openPrivacyPane(pane: string) {
-	onceHidden(() => {
-		Linking.openURL(`${PRIVACY_PANE}${pane}`).catch((e) => {
-			solNative.showToast(`Could not open System Settings: ${e}`, "error");
-		});
+	Linking.openURL(`${PRIVACY_PANE}${pane}`).catch((e) => {
+		solNative.showToast(`Could not open System Settings: ${e}`, "error");
 	});
 }
 
@@ -86,10 +84,12 @@ export const Access: FC = observer(() => {
 				granted={store.ui.isAccessibilityTrusted}
 				action="Grant accessibility access"
 				onPress={() => {
-					onceHidden(() => {
-						void solNative
-							.requestAccessibilityAccess()
-							.finally(store.ui.readPermissions);
+					onceHidden(async () => {
+						// Asking puts Sol in the list of System Settings. macOS can leave its prompt
+						// out (it skips one it showed recently), so the list opens as well.
+						await solNative.requestAccessibilityAccess().catch(() => {});
+						await store.ui.getAccessibilityStatus();
+						if (!store.ui.isAccessibilityTrusted) openPrivacyPane("Accessibility");
 					});
 				}}
 			/>
@@ -100,7 +100,7 @@ export const Access: FC = observer(() => {
 				granted={store.ui.hasFullDiskAccess}
 				optional
 				action="Open disk access settings"
-				onPress={() => openPrivacyPane("AllFiles")}
+				onPress={() => onceHidden(() => openPrivacyPane("AllFiles"))}
 			/>
 			<AccessRow
 				id="location"
@@ -115,7 +115,7 @@ export const Access: FC = observer(() => {
 				}
 				onPress={() => {
 					if (location !== "notDetermined") {
-						openPrivacyPane("LocationServices");
+						onceHidden(() => openPrivacyPane("LocationServices"));
 						return;
 					}
 					onceHidden(() => {

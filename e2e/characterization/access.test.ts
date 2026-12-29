@@ -151,21 +151,38 @@ describe("Access page", () => {
 		expect((await texts()).filter((text) => /^(Grant |Open )/.test(text) && text !== "Granted")).toEqual([]);
 	});
 
-	test("Accessibility: clears Sol's own stale entry, then asks", async () => {
+	test("Accessibility: clears Sol's own stale entry, asks, then opens System Settings", async () => {
 		await sol().reset({ files: files({ accessibility: "denied" }) });
 		await openAccess();
-		const effects = await clickThenHidden("Grant accessibility access", { kind: "requestAccessibilityAccess" });
-		const cleared = effects.findIndex((e) => e.kind === "clearAccessibilityEntry");
-		expect(effects[cleared]?.bundleId).toBe("com.weaselandfox.sol.e2e");
-		expect(cleared).toBeLessThan(effects.findIndex((e) => e.kind === "requestAccessibilityAccess"));
+		// macOS may skip its prompt, so System Settings opens as well.
+		const effects = await clickThenHidden("Grant accessibility access", {
+			kind: "openURL",
+			url: `${PRIVACY}Accessibility`,
+		});
+		expect(effects.map((e) => e.kind)).toEqual([
+			"hide",
+			"clearAccessibilityEntry",
+			"requestAccessibilityAccess",
+			"openURL",
+		]);
+		expect(effects[1].bundleId).toBe("com.weaselandfox.sol.e2e");
 	});
 
-	test("Accessibility: an entry that works by now is never cleared", async () => {
+	test("Accessibility: with an entry that works by now, clears nothing and opens nothing", async () => {
 		await sol().reset({ files: files({ accessibility: "denied" }) });
 		await openAccess();
 		setPermissions({ accessibility: "authorized" });
-		const effects = await clickThenHidden("Grant accessibility access", { kind: "requestAccessibilityAccess" });
-		expect(effects.map((e) => e.kind)).not.toContain("clearAccessibilityEntry");
+		const mark = await sol().effectsMark();
+		await clickThenHidden("Grant accessibility access", { kind: "requestAccessibilityAccess" });
+		// The answer comes after `settled`: open the page again, which takes longer.
+		await sol().show();
+		await openAccess();
+		await sol().expectElement("access-accessibility", { text: "Granted" });
+		expect((await sol().effects(mark)).map((e) => e.kind)).toEqual([
+			"hide",
+			"requestAccessibilityAccess",
+			"show",
+		]);
 	});
 
 	test("Location: asks the first time, opens System Settings once refused", async () => {
