@@ -2,6 +2,7 @@ import { Icons } from "assets";
 import clsx from "clsx";
 import { BackButton } from "components/BackButton";
 import { Input } from "components/Input";
+import { SettingsCard, SettingsRow } from "components/Settings";
 import { MySwitch } from "components/MySwitch";
 import { SolButton } from "components/SolButton";
 import { QUICK_LINK_COLORS } from "lib/quickLink";
@@ -62,20 +63,19 @@ export const CreateItemWidget: FC<Props> = observer(({ style }) => {
 
 	return (
 		<View className="flex-1" style={style}>
-			<BackButton onPress={store.ui.closeQuickLinkForm} className="p-4" />
+			<View className="h-[62px] px-[14px] flex-row items-center gap-[8px]">
+				<BackButton onPress={store.ui.closeQuickLinkForm} />
+				<Text className="text text-[14px] font-semibold">
+					{isEditing ? "Edit quick link" : "New quick link"}
+				</Text>
+			</View>
 			{!iconSelectorOpen && (
-				<View className={clsx(`flex-1 p-12`)}>
-					<View className="flex-row items-center py-2">
-						<Text className="w-24 font-bold text-right mr-2">Icon</Text>
-						<View className="flex-[1.5]">
+				<View className="flex-1 px-[24px]">
+					<SettingsCard>
+						<SettingsRow title="Icon">
 							<TouchableOpacity
 								onPress={() => setIconSelectorOpen(!iconSelectorOpen)}
-								className={clsx(
-									`h-6 w-6 justify-center items-center border border-lightBorder dark:border-darkBorder rounded`,
-									{
-										"bg-blue-500": iconSelectorOpen,
-									},
-								)}
+								className="field h-[30px] w-[30px] justify-center items-center"
 							>
 								{icon ? (
 									<Image
@@ -87,55 +87,49 @@ export const CreateItemWidget: FC<Props> = observer(({ style }) => {
 										}}
 									/>
 								) : (
-									<View className="h-2 w-2 bg-white" />
+									<View className="h-2 w-2 rounded-sm bg-[#00000040] dark:bg-[#FFFFFF80]" />
 								)}
 							</TouchableOpacity>
-						</View>
-					</View>
-					<View className="flex-row items-center py-2">
-						<Text className="w-24 font-bold text-right mr-2">Name</Text>
-						<View className="flex-1">
+						</SettingsRow>
+						<SettingsRow title="Name">
 							<Input
 								inputRef={nameInputRef}
 								placeholder="My Quick Link"
 								bordered
+								className="w-[440px]"
 								value={name}
 								onChangeText={(name) => store.ui.fillQuickLinkForm({ name })}
 								onFocus={() => setFocusedField(0)}
 								autoFocus
 								testID="quick-link-name" // Fork: e2e element identifier
 							/>
-						</View>
-					</View>
-					<View className="flex-row py-2 items-center">
-						<Text className="mr-2 w-24 text-right font-bold">Link</Text>
-
-						<Input
-							inputRef={textInputRef}
-							placeholder="https://google.com"
-							bordered
-							className={"flex-1"}
-							value={text}
-							onChangeText={(text) => store.ui.fillQuickLinkForm({ text })}
-							onFocus={() => setFocusedField(1)}
-							testID="quick-link-link" // Fork: e2e element identifier
-						/>
-					</View>
+						</SettingsRow>
+						<SettingsRow title="Link">
+							<Input
+								inputRef={textInputRef}
+								placeholder="https://google.com"
+								bordered
+								className="w-[440px]"
+								value={text}
+								onChangeText={(text) => store.ui.fillQuickLinkForm({ text })}
+								onFocus={() => setFocusedField(1)}
+								testID="quick-link-link" // Fork: e2e element identifier
+							/>
+						</SettingsRow>
+					</SettingsCard>
 				</View>
 			)}
 			{iconSelectorOpen && (
 				<View className="flex-1 px-10 items-center justify-center">
-					<View className="w-full border-lightBorder dark:border-darkBorder flex-row px-2">
+					<View className="w-full flex-row px-2">
 						{QUICK_LINK_COLORS.map((c) => (
 							<TouchableOpacity
 								onPress={() => {
 									store.ui.fillQuickLinkForm({ color: c });
 								}}
 								className={clsx(
-									"p-2 rounded hover:bg-gray-100 dark:hover:bg-gray-700",
-									{
-										"bg-gray-100 dark:bg-gray-700": c === color,
-									},
+									"p-2 rounded-lg",
+									{ chip: c === color },
 								)}
 								key={c}
 							>
@@ -173,7 +167,7 @@ export const CreateItemWidget: FC<Props> = observer(({ style }) => {
 					</View>
 				</View>
 			)}
-			<View className="border-t border-lightBorder dark:border-darkBorder items-end px-3 py-2 bg-gray-100 dark:bg-neutral-700">
+			<View className="items-end px-6 pb-5 pt-2">
 				<SolButton
 					title={isEditing ? "Update" : "Create"}
 					onPress={store.ui.saveQuickLink}

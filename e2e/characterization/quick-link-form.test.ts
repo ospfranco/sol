@@ -72,6 +72,18 @@ describe("the quick-link form", () => {
 		await sol().expectGone("quick-link-name");
 	});
 
+	test("a question lies on top of the form: a click on it doesn't reach the fields", async () => {
+		await openNew();
+		await sol().hotkey("empty_trash");
+		await sol().waitForText("Clear Trash");
+		await sol().settled();
+		await sol().click({ text: "Clear Trash" }); // the Link field is behind it
+		await sol().press("escape");
+		await sol().settled();
+		await sol().type("x");
+		await expectForm("x", "");
+	});
+
 	test("Escape drops what was typed", async () => {
 		await openNew();
 		await sol().type("My Docs");

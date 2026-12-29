@@ -2,14 +2,9 @@ import "./global.css";
 import "config";
 import { RootContainer } from "containers";
 import { LegendList } from "@legendapp/list/react-native";
-import { accentRgb } from "mytailwind";
-import { remapProps, vars } from "nativewind";
+import { remapProps } from "nativewind";
 import { LogBox, View } from "react-native";
 import { root, StoreProvider } from "store";
-
-const userTheme = vars({
-	"--color-accent": `${accentRgb?.r}, ${accentRgb?.g}, ${accentRgb?.b}`,
-});
 
 LogBox.ignoreLogs(["Sending ", "[legend-list]"]);
 
@@ -20,7 +15,7 @@ remapProps(LegendList, {
 export const App = () => {
 	return (
 		<StoreProvider value={root}>
-			<View style={userTheme}>
+			<View>
 				<RootContainer />
 			</View>
 		</StoreProvider>

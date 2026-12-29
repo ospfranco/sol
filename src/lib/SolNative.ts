@@ -72,7 +72,6 @@ class SolNative extends NativeEventEmitter {
 	keepCopy: typeof global.__SolProxy.keepCopy;
 
 	// Constants
-	accentColor: string;
 	OSVersion: number;
 	// Fork: where Sol persists everything and the user's home; temp dirs in the E2E build.
 	configRoot: string;
@@ -136,7 +135,6 @@ class SolNative extends NativeEventEmitter {
 
 		const constants = module.getConstants();
 
-		this.accentColor = constants.accentColor;
 		this.OSVersion = constants.OSVersion;
 		this.configRoot = constants.configRoot;
 		this.homeDirectory = constants.homeDirectory;

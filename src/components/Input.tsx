@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useBoolean } from "hooks";
 import { cssInterop } from "nativewind";
+import { useTextSelectionColor } from "lib/glass";
 import { type FC, forwardRef, type MutableRefObject } from "react";
 import {
 	TextInput,
@@ -44,9 +45,10 @@ export const Input: FC<Props> = ({
 	...props
 }) => {
 	const store = useStore();
+	const textSelectionColor = useTextSelectionColor();
 	const [focused, focusOn, focusOff] = useBoolean(autoFocus);
 	const [hovered, hoverOn, hoverOff] = useBoolean(false);
-	const defaultStyles = "flex align-center justify-center px-2 py-1 h-8";
+	const defaultStyles = "flex-row items-center px-2.5 h-[30px]";
 
 	return (
 		<View
@@ -55,10 +57,10 @@ export const Input: FC<Props> = ({
 			onMouseLeave={hoverOff}
 			style={style}
 			className={clsx(`${defaultStyles} ${className}`, {
-				"border border-color rounded": bordered && !focused && !hovered,
-				"border border-accent rounded": bordered && !!focused,
-				"border border-neutral-500 dark:border-white rounded":
-					bordered && !focused && !!hovered,
+				field: bordered,
+				"border-[#00000038] dark:border-[#FFFFFF40]":
+					bordered && !focused && hovered,
+				"border-[#00000070] dark:border-[#FFFFFF80]": bordered && !!focused,
 			})}
 		>
 			<TextInputWithRef
@@ -73,9 +75,10 @@ export const Input: FC<Props> = ({
 					focusOff();
 					onBlur?.(event);
 				}}
-				className={`text-sm flex-1 ${inputClassName}`}
+				className={`text text-sm flex-1 ${inputClassName}`}
 				style={inputStyle}
 				autoFocus={autoFocus}
+				selectionColor={textSelectionColor}
 				placeholderTextColor={colors.neutral[400]}
 				placeholder={props.placeholder}
 				value={props.value}

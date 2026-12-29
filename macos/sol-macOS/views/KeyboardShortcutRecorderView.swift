@@ -39,24 +39,23 @@ class KeyboardShortcutRecorderView: NSView {
   private func setupView() {
     wantsLayer = true
     layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
-    layer?.cornerRadius = 10
+    layer?.cornerRadius = 16
     layer?.shadowColor = NSColor.black.cgColor
     layer?.shadowOpacity = 0.08
     layer?.shadowRadius = 4
     layer?.shadowOffset = CGSize(width: 0, height: 2)
 
     instructionLabel.alignment = .center
-    instructionLabel.font = NSFont.boldSystemFont(ofSize: 13)
+    instructionLabel.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
     instructionLabel.translatesAutoresizingMaskIntoConstraints = false
     addSubview(instructionLabel)
 
     valueLabel.alignment = .center
     valueLabel.font = NSFont.monospacedSystemFont(ofSize: 13, weight: .medium)
     valueLabel.textColor = NSColor.labelColor
-    valueLabel.backgroundColor = NSColor.controlBackgroundColor
     valueLabel.wantsLayer = true
     valueLabel.translatesAutoresizingMaskIntoConstraints = false
-    valueLabel.drawsBackground = true
+    valueLabel.drawsBackground = false
     addSubview(valueLabel)
 
     NSLayoutConstraint.activate([

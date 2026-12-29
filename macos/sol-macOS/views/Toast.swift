@@ -4,7 +4,7 @@ final class Toast: NSPanel, NSWindowDelegate {
   init(contentRect: NSRect) {
     super.init(
       contentRect: contentRect,
-      styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
+      styleMask: [.borderless, .nonactivatingPanel],
       backing: .buffered,
       defer: false
     )
@@ -12,12 +12,12 @@ final class Toast: NSPanel, NSWindowDelegate {
     self.level = .floating
     self.collectionBehavior.insert(.fullScreenAuxiliary)
     self.collectionBehavior.insert(.canJoinAllSpaces)
-    self.titleVisibility = .hidden
-    self.titlebarAppearsTransparent = true
     self.isMovable = false
     self.isMovableByWindowBackground = false
     self.isReleasedWhenClosed = false
     self.isOpaque = false
+    self.backgroundColor = .clear
+    self.hasShadow = true
     self.setFrameAutosaveName("")
   }
 

@@ -169,7 +169,7 @@ describe("reopening Sol while the app is busy", () => {
 		await hideAgain(sol());
 		await stillBusy(sol().show());
 		await expectQuery(sol(), "2+2");
-		expect(await sol().textsOf("search-temporary-result")).toEqual(["4", "2+2"]);
+		expect(await sol().textsOf("search-temporary-result")).toEqual(["4"]);
 	});
 });
 

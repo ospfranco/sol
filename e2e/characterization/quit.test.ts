@@ -60,13 +60,11 @@ describe("quit and restart", () => {
 		}
 	});
 
-	test("Settings → Access has buttons to restart and quit Sol", async () => {
+	test("Settings → Access has a button to restart Sol", async () => {
 		await open("sol settings", "Sol Settings");
 		await sol().click({ text: "Access" });
 		await sol().expectElement("access-location");
 		await sol().click({ text: "Restart Sol" });
 		await sol().expectEffects([RELAUNCH]);
-		await sol().click({ text: "Quit Sol" });
-		await sol().expectEffects([{ kind: "quit" }]);
 	});
 });

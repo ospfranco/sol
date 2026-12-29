@@ -30,7 +30,7 @@ async function openSettings() {
 	await sol().type("sol settings");
 	await sol().expectRow(0, { text: "Sol Settings" });
 	await sol().press("enter");
-	await sol().waitForText("Search Engine");
+	await sol().waitForText("Search engine");
 	await sol().settled();
 }
 
@@ -70,7 +70,7 @@ describe("saved files", () => {
 		await saved("state.json", "qwxzv");
 	});
 
-	test("opening Sol takes an edit by hand and leaves the file alone; Reload Config does it in between", async () => {
+	test("opening Sol takes an edit by hand and leaves the file alone; Reload config does it in between", async () => {
 		await searchFor("qwxzv"); // both files are complete now
 		const edited = read("config.json").replace('"google"', '"duckduckgo"');
 		expect(edited).toContain("duckduckgo");

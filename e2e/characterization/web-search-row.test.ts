@@ -2,7 +2,7 @@
 // Enter opens: search.test.ts; an engine chosen in the settings: settings.test.ts.
 
 import { describe, expect, test } from "bun:test";
-import { decodePng, setupSol, waitFor } from "../driver";
+import { decodePng, setupSol, waitFor, COMMAND } from "../driver";
 
 const sol = setupSol();
 
@@ -34,14 +34,20 @@ describe("web-search row", () => {
 		expect((await sol().tree()).map((n) => n.text)).not.toContain("[ ]");
 	});
 
-	test("no results: the footer offers the search only; with results, Browser Search and Select", async () => {
+	test("the footer says what Enter does, and the other keys while ⌘ is held", async () => {
 		await sol().type("qwxzv");
 		await sol().expectRow(0, { text: 'Search Google for "qwxzv"' });
-		expect(await sol().expectElement("search-footer", { text: "Search" })).toEqual(["Translate", "⇧", "⏎", "Search", "⏎"]);
+		expect(await sol().expectElement("search-footer", { text: "Search" })).toEqual(["More", "⌘", "Search", "⏎"]);
+		await sol().key(COMMAND);
+		expect(await sol().expectElement("search-footer", { text: "Translate" })).toEqual(["Translate", "⇧", "⏎", "Search", "⏎"]);
+		await sol().hide(); // lets go of ⌘
+		await sol().show();
 		await search("safari");
 		await sol().expectRow(0, { text: "Safari" });
-		expect(await sol().expectElement("search-footer", { text: "Select" })).toEqual([
-			"Translate", "⇧", "⏎", "Browser Search", "⌘", "⏎", "Select", "⏎",
+		expect(await sol().expectElement("search-footer", { text: "Open" })).toEqual(["More", "⌘", "Open", "⏎"]);
+		await sol().key(COMMAND);
+		expect(await sol().expectElement("search-footer", { text: "Translate" })).toEqual([
+			"Translate", "⇧", "⏎", "Search the web", "⌘", "⏎", "Open", "⏎",
 		]);
 	});
 

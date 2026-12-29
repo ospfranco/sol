@@ -2,24 +2,21 @@ import clsx from "clsx";
 import { useBoolean } from "hooks";
 import React, { type FC } from "react";
 import {
-	Image,
 	TouchableOpacity,
 	type TouchableOpacityProps,
 	View,
-	useColorScheme,
 } from "react-native";
 import { observer } from "mobx-react-lite";
 import { useStore } from "store";
-import { Assets } from "assets";
+import { LineIcon } from "./LineIcon";
 
 type Props = {} & TouchableOpacityProps;
 
 export const BackButton: FC<Props> = observer((props) => {
 	const [hovered, hoverOn, hoverOff] = useBoolean();
-	const colorScheme = useColorScheme();
 	return (
 		<TouchableOpacity
-			className="w-6"
+			className="w-[30px]"
 			onMouseEnter={hoverOn}
 			onMouseLeave={hoverOff}
 			{...props}
@@ -27,17 +24,12 @@ export const BackButton: FC<Props> = observer((props) => {
 			enableFocusRing={false}
 		>
 			<View
-				className={clsx("h-6 w-6 items-center justify-center rounded", {
+				className={clsx("h-[30px] w-[30px] items-center justify-center rounded-lg", {
 					"bg-transparent": !hovered,
-					"bg-accent": hovered,
+					chip: hovered,
 				})}
 			>
-				<Image
-					source={Assets.ArrowLeftWhite}
-					tintColor={colorScheme === "dark" ? "white" : "black"}
-					className="h-6 w-6"
-					resizeMode="contain"
-				/>
+				<LineIcon name="back" size={18} strong />
 			</View>
 		</TouchableOpacity>
 	);

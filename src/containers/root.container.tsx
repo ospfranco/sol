@@ -7,7 +7,7 @@ import {Widget} from 'lib/item'
 import {CreateItemWidget} from 'widgets/createItem.widget'
 import {EmojisWidget} from 'widgets/emojis.widget'
 import {OnboardingWidget} from 'widgets/onboarding.widget'
-import {SearchWidget} from 'widgets/search.widget'
+import {SearchWidget, searchHeight} from 'widgets/search.widget'
 import {SettingsWidget} from 'widgets/settings.widget'
 import {TranslationWidget} from 'widgets/translation.widget'
 
@@ -17,10 +17,13 @@ export const RootContainer = observer(() => {
 
   let subWindow = (
     <View
-      className={clsx('dark:bg-gray-900/10', {
-        // The question needs the height too: a global shortcut asks it on an empty search.
-        fullWindow: !!store.ui.query || store.ui.confirmDialogShown,
-      })}>
+      // The question needs the full height: a global shortcut asks it on an empty search too.
+      className={clsx({fullWindow: store.ui.confirmDialogShown})}
+      style={
+        !!store.ui.query && !store.ui.confirmDialogShown
+          ? {height: searchHeight(store.ui.searchItems)}
+          : undefined
+      }>
       <SearchWidget />
 
       <PermissionsBar />
@@ -71,24 +74,24 @@ export const RootContainer = observer(() => {
     <View>
       <View onLayout={store.ui.setWindowHeight}>{subWindow}</View>
       {store.ui.confirmDialogShown && (
-        <View className="absolute bottom-0 top-0 left-0 right-0 bg-black/50 items-center justify-center">
-          <View className="bg-white dark:bg-neutral-800 p-6 gap-1 rounded-xl border border-color">
+        <View className="absolute bottom-0 top-0 left-0 right-0 bg-black/30 items-center justify-center">
+          <View className="sheet w-80 p-5 gap-1 rounded-2xl">
             <Text className="text font-semibold">{store.ui.confirmTitle}</Text>
-            <Text className="text mb-2">Are you sure you want to proceed?</Text>
+            <Text className="darker-text text-sm mb-3">Are you sure you want to proceed?</Text>
             <TouchableOpacity
               onPress={() => {
                 store.ui.executeConfirmCallback()
               }}>
-              <View className="rounded-full bg-accent-strong w-full p-2 items-center justify-center">
-                <Text className="text-white">Proceed</Text>
+              <View className="primary rounded-lg w-full h-8 items-center justify-center">
+                <Text className="on-primary text-sm font-medium">Proceed</Text>
               </View>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => {
                 store.ui.closeConfirm()
               }}>
-              <View className="rounded-full w-full p-2 bg-neutral-200 dark:bg-neutral-600 items-center justify-center">
-                <Text>Cancel</Text>
+              <View className="chip rounded-lg w-full h-8 mt-1 items-center justify-center">
+                <Text className="text text-sm">Cancel</Text>
               </View>
             </TouchableOpacity>
           </View>

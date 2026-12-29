@@ -1,5 +1,5 @@
-import clsx from "clsx";
 import { MainInput } from "components/MainInput";
+import { useSelection } from "lib/glass";
 import { solNative } from "lib/SolNative";
 import { observer } from "mobx-react-lite";
 import { type FC, useEffect } from "react";
@@ -13,6 +13,7 @@ interface Props {
 
 export const TranslationWidget: FC<Props> = observer(({ style }) => {
 	const store = useStore();
+	const selection = useSelection();
 
 	useEffect(() => {
 		solNative.turnOnHorizontalArrowsListeners();
@@ -51,20 +52,15 @@ export const TranslationWidget: FC<Props> = observer(({ style }) => {
 						<View
 							// biome-ignore lint/suspicious/noArrayIndexKey: two languages can be the same
 							key={index}
-							className={clsx(
-								"flex-1 p-3 m-2 flex-row items rounded overflow-hidden",
-								{
-									highlight: index === selectedIndex,
-								},
-							)}
+							className="flex-1 px-4 py-3 mx-2 mb-2 flex-row"
+							style={selection(index === selectedIndex)}
 						>
 							<Text
 								className="flex-1 text"
-								style={{ fontFamily: "Andale Mono" }}
 							>
 								{translation}
 							</Text>
-							<Text className="absolute bottom-2 right-2 opacity-50">
+							<Text className="absolute bottom-3 right-4 darker-text text-xs">
 								{translationLanguages[index]}
 							</Text>
 						</View>

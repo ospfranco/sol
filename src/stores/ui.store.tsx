@@ -187,7 +187,7 @@ export const createUIStore = (root: IRootStore) => {
 			);
 		} else if (wanted ? status !== "enabled" : isRegistered() || error) {
 			solNative.showToast(
-				`Could not switch ${wanted ? "on" : "off"} Open at Login${error ? `: ${error}` : ""}`,
+				`Could not switch ${wanted ? "on" : "off"} Open at login${error ? `: ${error}` : ""}`,
 				"error",
 				10,
 			);
@@ -611,7 +611,6 @@ export const createUIStore = (root: IRootStore) => {
 					if (typeof res === "number" && !Number.isNaN(res)) {
 						store.temporaryResult = createTextTemporaryResult(
 							formatExpressionResult(res, store.query),
-							store.query,
 						);
 					} else {
 						store.temporaryResult = null;
@@ -623,7 +622,7 @@ export const createUIStore = (root: IRootStore) => {
 				if (query === "ip") {
 					const info = solNative.getWifiInfo();
 					if (info.ip) {
-						store.temporaryResult = createTextTemporaryResult(info.ip, "IP");
+						store.temporaryResult = createTextTemporaryResult(info.ip);
 					}
 				}
 			}
@@ -713,6 +712,9 @@ export const createUIStore = (root: IRootStore) => {
 		},
 		onHide: () => {
 			store.isVisible = false;
+			// Let go once Sol is hidden, they would stay pressed: their key-up goes elsewhere.
+			root.keystroke.commandPressed = false;
+			root.keystroke.controlPressed = false;
 			store.closeConfirm(); // Enter must not answer a question nobody sees
 			root.shortcuts.closeKeyboardRecorder(); // nor a shortcut be recorded
 			store.focusedWidget = store.quickLinkForm

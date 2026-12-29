@@ -7,7 +7,6 @@ export type TemporaryResult =
 	| {
 			kind: "text";
 			value: string;
-			secondary?: string;
 	  }
 	| {
 			kind: "comparison";
@@ -157,12 +156,10 @@ function formatConvertedValue(value: number) {
 
 export function createTextTemporaryResult(
 	value: string,
-	secondary?: string,
 ): TemporaryResult {
 	return {
 		kind: "text",
 		value,
-		secondary,
 	};
 }
 

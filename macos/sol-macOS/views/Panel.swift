@@ -1,10 +1,13 @@
 import Foundation
 
 final class Panel: NSPanel, NSWindowDelegate {
+  let glass: GlassView
+
   init(contentRect: NSRect) {
+    glass = GlassView(frame: NSRect(origin: .zero, size: contentRect.size), radius: GlassView.panelRadius)
     super.init(
       contentRect: contentRect,
-      styleMask: [.titled, .fullSizeContentView, .nonactivatingPanel],
+      styleMask: [.borderless, .nonactivatingPanel],
       backing: .buffered,
       defer: false
     )
@@ -13,24 +16,15 @@ final class Panel: NSPanel, NSWindowDelegate {
     self.level = .floating
     self.collectionBehavior.insert(.fullScreenAuxiliary)
     self.collectionBehavior.insert(.canJoinAllSpaces)
-    self.titleVisibility = .hidden
-    self.titlebarAppearsTransparent = true
     self.isMovableByWindowBackground = true
     self.isReleasedWhenClosed = false
     self.isOpaque = false
     self.delegate = self
-    self.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.2)
+    self.backgroundColor = .clear
 
-    let effectView = NSVisualEffectView(
-      frame: .zero
-    )
-    effectView.autoresizingMask = [.width, .height]
-    effectView.material = .headerView
-    effectView.blendingMode = .behindWindow
-    effectView.state = .active
-
-    self.contentView = effectView
-    self.contentView!.wantsLayer = true
+    self.contentView = glass
+    // A borderless window has none, so a screen reader wouldn't know what it is.
+    self.setAccessibilitySubrole(.floatingWindow)
   }
 
   // Fork: never key or main in the E2E build, so a test can't take the user's keystrokes.

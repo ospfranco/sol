@@ -17,8 +17,6 @@ class SolNative: RCTEventEmitter {
 
   @objc override func constantsToExport() -> [AnyHashable: Any]! {
     return [
-      "accentColor": NSColor.controlAccentColor.usingColorSpace(.sRGB)!
-        .hexString,
       "OSVersion": E2E.osMajorVersion,  // Fork: pinned in the E2E build (Testing/E2E.swift)
       // Fork: where Sol persists everything and reads the user's files (Testing/E2E.swift).
       "configRoot": E2E.configRoot.path,

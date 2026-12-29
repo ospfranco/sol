@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import {MainInput} from 'components/MainInput'
+import {useSelection} from 'lib/glass'
 import {solNative} from 'lib/SolNative'
 import {observer} from 'mobx-react-lite'
 import type {FC} from 'react'
@@ -21,6 +22,7 @@ const EmojiRow = observer(
   ({item: emojiRow, index: rowIndex}: {item: Emoji[]; index: number}) => {
     const store = useStore()
 
+    const selection = useSelection()
     const selectedIndex = store.ui.selectedIndex
     const storeRowIndex = Math.floor(selectedIndex / EMOJI_ROW_SIZE)
     const storeSubIndex = selectedIndex % EMOJI_ROW_SIZE
@@ -35,12 +37,8 @@ const EmojiRow = observer(
           onPress={() => {
             store.emoji.insert(rowIndex * EMOJI_ROW_SIZE + i)
           }}
-          className={clsx(
-            `items-center justify-center w-[96] h-[96] rounded-lg`,
-            {
-              'bg-accent': isSelected,
-            },
-          )}
+          className="items-center justify-center w-[96] h-[96]"
+          style={selection(isSelected)}
           key={`${i}_${rowIndex}`}>
           <Text className="text-5xl">{emoji.emoji}</Text>
         </TouchableOpacity>,
@@ -54,7 +52,7 @@ const EmojiRow = observer(
     return (
       <View
         className={clsx(`flex-row`, {
-          'border-b border-lightBorder dark:border-neutral-700 pb-3 mb-2':
+          'border-b border-color pb-3 mb-2':
             rowIndex === 0 &&
             !!store.emoji.visibleFavorites.length &&
             !store.ui.query,
@@ -68,7 +66,7 @@ const EmojiRow = observer(
 const EmptyList = () => {
   return (
     <View className="flex-1 justify-center items-center">
-      <Text className="dark:text-gray-400 text-gray-500 text-sm">
+      <Text className="darker-text text-sm">
         No emoji found
       </Text>
     </View>

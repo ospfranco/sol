@@ -17,7 +17,7 @@ export const Key: FC<IProps> = ({ title, primary = false, style, symbol }) => {
 			{!!title && (
 				<Text
 					className={clsx(
-						"text-center font-semibold text-neutral-600 dark:text-neutral-300",
+						"text-center font-semibold darker-text",
 					)}
 				>
 					{title.trim()}
@@ -27,14 +27,21 @@ export const Key: FC<IProps> = ({ title, primary = false, style, symbol }) => {
 			{!!symbol && (
 				<View
 					className={clsx(
-						"w-[20px] h-[20px] items-center justify-center rounded ",
+						"min-w-[20px] h-[20px] px-1 items-center justify-center rounded-md",
 						{
-							"bg-neutral-100 dark:bg-neutral-700": !primary,
-							"bg-accent dark:bg-accent": primary,
+							chip: !primary,
+							primary,
 						},
 					)}
 				>
-					<Text className="text-xs text-center">{symbol}</Text>
+					<Text
+						className={clsx("text-xxs font-medium text-center", {
+							"darker-text": !primary,
+							"on-primary": primary,
+						})}
+					>
+						{symbol}
+					</Text>
 				</View>
 			)}
 		</View>

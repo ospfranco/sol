@@ -28,30 +28,12 @@ module.exports = {
         xs: '1px',
         corner: '7px',
         xl: '14px',
+        '2xl': '16px',
       },
       spacing: {
         25: '108px',
         26: '112px',
       },
-      colors: {
-        darkWindowBorder: '#CCCCCC22',
-        lightWindowBorder: '#FFFFFF',
-        lightHighlight: 'rgba(0, 0, 0, .1)',
-        darkHighlight: 'rgba(255, 255, 255, .07)',
-        darkBorder: 'rgba(255, 255, 255, .1)',
-        lightBorder: 'rgba(0, 0, 0, .1)',
-        subBgDark: '#00000020',
-        subBgLight: '#FFFFFF77',
-        inputLight: '#00000010',
-        inputDark: '#00000050',
-        'accent-strong': 'rgb(var(--color-accent) / .80)',
-        accent: 'rgb(var(--color-accent) / .50)',
-        'accent-dark': 'rgb(var(--color-accent) / .14)',
-      },
     },
   },
-  plugins: [
-    // Set a default value on the `:root` element
-    ({addBase}) => addBase({':root': {'--color-accent': '255 0 0'}}),
-  ],
 }

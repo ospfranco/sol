@@ -36,7 +36,7 @@ enum PreferredScreen {
   }
 
   public func setRootView(_ rootView: NSView) {
-    mainWindow.contentView!.addSubview(rootView)
+    mainWindow.glass.addContent(rootView)
     self.rootView = rootView
   }
 
@@ -114,6 +114,7 @@ enum PreferredScreen {
     self.rootView?.setFrameSize(size)
 
     self.rootView?.setFrameOrigin(NSPoint(x: 0, y: 0))
+    self.mainWindow.invalidateShadow()
   }
 
   func toggle() {

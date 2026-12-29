@@ -38,11 +38,11 @@ describe("search history", () => {
 		await sol().expectElement("search-input", { text: "saved 502" });
 	});
 
-	test("a longer history is cut to the newest 500 by Reload Config", async () => {
+	test("a longer history is cut to the newest 500 by Reload config", async () => {
 		await sol().type("sol settings");
 		await sol().expectRow(0, { text: "Sol Settings" });
 		await sol().press("enter");
-		await sol().waitForText("Reload Config");
+		await sol().waitForText("Reload config");
 		await sol().settled();
 		writeFileSync(join(sol().configRoot, "state.json"), JSON.stringify({ history: saved }));
 		await sol().click({ text: "Reload" });

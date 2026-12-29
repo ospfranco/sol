@@ -2,36 +2,55 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The glass look: neutral, translucent, no accent colour. What is selected: lib/glass.ts. */
 @layer base {
   .fullWindow {
     height: 450;
   }
 
   .text {
-    @apply text-neutral-800 dark:text-neutral-200;
+    @apply text-[#0F1013] dark:text-[#F8F8FA];
   }
 
   .darker-text {
-    @apply text-neutral-500 dark:text-neutral-400;
-  }
-
-  .highlight {
-    @apply bg-accent dark:bg-accent-dark;
-  }
-
-  .border-window {
-    @apply border-lightBorder dark:border-[#FFFFFF25];
+    @apply text-[#474A53] dark:text-[#CDCFD8];
   }
 
   .border-color {
-    @apply border-lightBorder dark:border-darkBorder;
+    @apply border-[#00000014] dark:border-[#FFFFFF14];
   }
 
-  .subBg {
-    @apply bg-subBgLight dark:bg-subBgDark;
+  /* A group of settings */
+  .card {
+    @apply rounded-[16px] border-[0.5px] bg-[#FFFFFF70] border-[#FFFFFF99] dark:bg-[#FFFFFF12] dark:border-[#FFFFFF1F];
   }
 
-  .bg-window {
-    @apply dark:bg-[#00000066] bg-[#FFFFFFAA];
+  /* A small button in a row of a card: as wide as its text */
+  .control {
+    @apply h-[28px] px-[10px] rounded-[8px] flex-row items-center gap-[8px] bg-[#FFFFFF9E] dark:bg-[#FFFFFF1C];
+  }
+
+  /* What can be typed in or opened */
+  .field {
+    @apply rounded-lg border bg-[#FFFFFF9E] border-[#00000012] dark:bg-[#FFFFFF1A] dark:border-[#FFFFFF14];
+  }
+
+  /* Small things on the glass: keys, icon backgrounds */
+  .chip {
+    @apply bg-[#0000000F] dark:bg-[#FFFFFF1C];
+  }
+
+  /* What lies over the content: menus and the question */
+  .sheet {
+    @apply border bg-[#FBFBFD] border-[#0000001A] dark:bg-[#2A2B32] dark:border-[#FFFFFF26];
+  }
+
+  /* The one strong colour: the main key and button, switches that are on */
+  .primary {
+    @apply bg-[#101114] dark:bg-[#F8F8FA];
+  }
+
+  .on-primary {
+    @apply text-white dark:text-[#141519];
   }
 }

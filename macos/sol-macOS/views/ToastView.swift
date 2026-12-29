@@ -5,23 +5,12 @@ enum ToastVariant {
   case error
   case none
 
-  var gradientColors: [NSColor] {
-    switch self {
-    case .success:
-      return [NSColor.green.withAlphaComponent(0.2), .clear]
-    case .error:
-      return [NSColor.red.withAlphaComponent(0.2), .clear]
-    case .none:
-      return [.clear, .clear]
-    }
-  }
-
   var dotColor: NSColor {
     switch self {
     case .success:
-      return NSColor.green
+      return NSColor.systemGreen
     case .error:
-      return NSColor.red
+      return NSColor.systemRed
     case .none:
       return .clear
     }
@@ -35,7 +24,6 @@ class ToastView: NSView {
 
   var textLabel: NSTextField!
   private var imageView: NSImageView?
-  private var gradientLayer: CAGradientLayer?
   private var dotView: NSView?
   var dismissCallback: (() -> Void)?
 
@@ -48,7 +36,6 @@ class ToastView: NSView {
     self.dismissCallback = dismissCallback
     super.init(frame: .zero)
 
-    self.wantsLayer = true  // Enable the layer property for custom layers (e.g., gradient)
     setupView()
     self.needsLayout = true
   }
@@ -58,20 +45,12 @@ class ToastView: NSView {
   }
 
   private func setupView() {
-    // Gradient background
-    gradientLayer = CAGradientLayer()
-    gradientLayer?.colors = variant.gradientColors.map { $0.cgColor }
-    gradientLayer?.startPoint = CGPoint(x: 0, y: 0.5)
-    gradientLayer?.endPoint = CGPoint(x: 1, y: 0.5)
-    gradientLayer?.frame = self.bounds
-    self.layer?.addSublayer(gradientLayer!)
-
     // Dot handling
     dotView = NSView()
     dotView?.wantsLayer = true
-    dotView?.layer?.cornerRadius = 5
+    dotView?.layer?.cornerRadius = 4
     dotView?.layer?.backgroundColor = variant.dotColor.cgColor
-    dotView?.frame = NSRect(x: 10, y: 20, width: 10, height: 10)
+    dotView?.frame = NSRect(x: 16, y: 20, width: 8, height: 8)
     self.addSubview(dotView!)
 
     // Image handling
@@ -84,6 +63,7 @@ class ToastView: NSView {
     // Text Label
     textLabel = NSTextField(labelWithString: text)
     textLabel.alignment = .center
+    textLabel.font = .systemFont(ofSize: 13, weight: .medium)
     textLabel.lineBreakMode = .byWordWrapping
     textLabel.isEditable = false
     textLabel.isSelectable = false
@@ -102,7 +82,7 @@ class ToastView: NSView {
   override var intrinsicContentSize: NSSize {
     // Calculate the size based on the textLabel's intrinsic content size and optional image
     let minWidth: CGFloat = 120  // Minimum width
-    let padding: CGFloat = 10  // Padding between elements
+    let padding: CGFloat = 13  // Padding between elements
 
     // If there is an image, adjust width accordingly
     if image != nil {
@@ -120,16 +100,14 @@ class ToastView: NSView {
   override func layout() {
     super.layout()
 
-    gradientLayer?.frame = self.bounds
-
     // Layout the textLabel based on the actual content size
     let textWidth = self.intrinsicContentSize.width
     textLabel.frame = NSRect(
-      x: 10, y: 10, width: textWidth, height: textLabel.intrinsicContentSize.height)
+      x: 10, y: 13, width: textWidth, height: textLabel.intrinsicContentSize.height)
 
     // Layout the dot view
     if let dotView = dotView {
-      dotView.frame.origin = NSPoint(x: 10, y: (self.bounds.height - dotView.frame.height) / 2)
+      dotView.frame.origin = NSPoint(x: 16, y: (self.bounds.height - dotView.frame.height) / 2)
     }
 
     // Layout the imageView if it exists

@@ -41,16 +41,10 @@ class ToastManager {
       x: 0, y: 0, width: contentSize.width, height: contentSize.height)
     shellOuputView.frame = size
 
-    let effectView = NSVisualEffectView(
-      frame: size
-    )
-    effectView.autoresizingMask = [.width, .height]
-    effectView.material = .hudWindow
-    effectView.blendingMode = .behindWindow
-    effectView.state = .active
+    let glass = GlassView(frame: size, radius: GlassView.toastRadius)
 
-    toastWindow.contentView = effectView
-    toastWindow.contentView!.addSubview(shellOuputView)
+    toastWindow.contentView = glass
+    glass.addContent(shellOuputView)
 
     toastWindow
       .setFrame(
@@ -69,6 +63,7 @@ class ToastManager {
         y: y
       ))
 
+    toastWindow.invalidateShadow()
     toastWindow.orderFront(nil)
     return shellOuputView
   }
@@ -105,18 +100,11 @@ class ToastManager {
       x: 0, y: 0, width: contentSize.width, height: contentSize.height)
     toastView.frame = size
 
-    let effectView = NSVisualEffectView(
-      frame: size
-    )
-    effectView.autoresizingMask = [.width, .height]
-    effectView.material = .hudWindow  // Or other material
-    effectView.blendingMode = .behindWindow
-    effectView.state = .active
+    let glass = GlassView(frame: size, radius: GlassView.toastRadius)
 
-    toastWindow.contentView = effectView
-    toastWindow.contentView!.addSubview(toastView)
+    toastWindow.contentView = glass
+    glass.addContent(toastView)
 
-    // Add the effect view to the content view of the window, NOT the ToastView
     toastWindow
       .setFrame(
         size,
@@ -140,6 +128,7 @@ class ToastManager {
         y: y
       ))
 
+    toastWindow.invalidateShadow()
     toastWindow.orderFront(nil)
 
     close(after: timeout?.doubleValue ?? 2)

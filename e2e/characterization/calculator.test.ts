@@ -16,18 +16,20 @@ async function result(query: string) {
 }
 
 describe("calculator", () => {
-	test("an expression shows its value above the results, with the expression @smoke", async () => {
+	test("an expression shows its value above the results @smoke", async () => {
 		await sol().type("2+2");
 		await sol().expectElement("search-temporary-result", { text: "4" });
-		expect(await sol().textsOf("search-temporary-result")).toEqual(["4", "2+2"]);
+		expect(await sol().textsOf("search-temporary-result")).toEqual(["4"]);
+		const footer = await sol().expectElement("search-footer", { text: "Copy" });
+		expect(footer).not.toContain("Open");
 	});
 
 	test("operators and functions", async () => {
-		expect(await result("2^10")).toEqual(["1024", "2^10"]);
-		expect(await result("10 / 3")).toEqual(["3.333333333333", "10 / 3"]);
-		expect(await result("sqrt(16)")).toEqual(["4", "sqrt(16)"]);
-		expect(await result("max(1, 2)")).toEqual(["2", "max(1, 2)"]);
-		expect(await result("1/0")).toEqual(["Infinity", "1/0"]);
+		expect(await result("2^10")).toEqual(["1024"]);
+		expect(await result("10 / 3")).toEqual(["3.333333333333"]);
+		expect(await result("sqrt(16)")).toEqual(["4"]);
+		expect(await result("max(1, 2)")).toEqual(["2"]);
+		expect(await result("1/0")).toEqual(["Infinity"]);
 	});
 
 	test("only arithmetic is read: a condition or a list has no result", async () => {
@@ -36,21 +38,21 @@ describe("calculator", () => {
 	});
 
 	test("decimal points and decimal commas that are unambiguous", async () => {
-		expect(await result("1.5 + 1")).toEqual(["2.5", "1.5 + 1"]);
-		expect(await result("1,5 + 1")).toEqual(["2,5", "1,5 + 1"]);
-		expect(await result("1,5 * 2")).toEqual(["3", "1,5 * 2"]);
-		expect(await result("1.234,5 + 1")).toEqual(["1235,5", "1.234,5 + 1"]);
+		expect(await result("1.5 + 1")).toEqual(["2.5"]);
+		expect(await result("1,5 + 1")).toEqual(["2,5"]);
+		expect(await result("1,5 * 2")).toEqual(["3"]);
+		expect(await result("1.234,5 + 1")).toEqual(["1235,5"]);
 	});
 
 	test("thousands separators are read, and left out of the result", async () => {
-		expect(await result("2,500 / 2")).toEqual(["1250", "2,500 / 2"]);
-		expect(await result("1.000 * 3")).toEqual(["3000", "1.000 * 3"]);
-		expect(await result("1,234.5 + 1")).toEqual(["1235.5", "1,234.5 + 1"]);
-		expect(await result("1.000.000 / 4")).toEqual(["250000", "1.000.000 / 4"]);
+		expect(await result("2,500 / 2")).toEqual(["1250"]);
+		expect(await result("1.000 * 3")).toEqual(["3000"]);
+		expect(await result("1,234.5 + 1")).toEqual(["1235.5"]);
+		expect(await result("1.000.000 / 4")).toEqual(["250000"]);
 	});
 
 	test("a separator after more than three digits is the decimal one", async () => {
-		expect(await result("1234,567 + 1,000")).toEqual(["2234,567", "1234,567 + 1,000"]);
+		expect(await result("1234,567 + 1,000")).toEqual(["2234,567"]);
 	});
 });
 

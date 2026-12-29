@@ -183,6 +183,9 @@ const KEY_CODES: Record<string, number> = {
 	l: 37, j: 38, "'": 39, k: 40, ";": 41, "\\": 42, ",": 43, "/": 44, n: 45, m: 46, ".": 47,
 	"`": 50,
 };
+/** The key code of ⌘ itself, for `key`: it stays down until Sol hides. */
+export const COMMAND = 55;
+
 const MODIFIERS: Record<string, string> = {
 	cmd: "cmd", command: "cmd", shift: "shift", ctrl: "ctrl", control: "ctrl", alt: "alt", option: "alt", opt: "alt",
 };

@@ -95,7 +95,7 @@ describe("access bar", () => {
 		await sol().reset({ files: files({ accessibility: "denied" }) });
 		await sol().waitForText(BAR);
 		await sol().press("enter");
-		await sol().expectElement("access-accessibility", { text: "Not granted" });
+		await sol().expectElement("access-accessibility", { text: "Grant accessibility access" });
 		await sol().settled();
 		expect(await sol().effects()).toEqual([]);
 	});
@@ -103,13 +103,13 @@ describe("access bar", () => {
 	test("a click opens the Access page too; Settings opens on General again after that", async () => {
 		await sol().reset({ files: files({ accessibility: "denied" }) });
 		await sol().click({ text: BAR });
-		await sol().expectElement("access-accessibility", { text: "Not granted" });
+		await sol().expectElement("access-accessibility", { text: "Grant accessibility access" });
 		await sol().press("escape");
 		await sol().waitForText(BAR);
 		await sol().type("sol settings");
 		await sol().expectRow(0, { text: "Sol Settings" });
 		await sol().press("enter");
-		await sol().waitForText("Search Engine");
+		await sol().waitForText("Search engine");
 		await sol().expectGone("access-accessibility");
 	});
 });
@@ -129,9 +129,9 @@ describe("Access page", () => {
 			files: files({ accessibility: "denied" }),
 		});
 		await openAccess();
-		await sol().expectElement("access-accessibility", { text: "Not granted" });
-		await sol().expectElement("access-full-disk-access", { text: "Not granted" });
-		await sol().expectElement("access-location", { text: "Not granted" });
+		await sol().expectElement("access-accessibility", { text: "Grant accessibility access" });
+		await sol().expectElement("access-full-disk-access", { text: "Open disk access settings" });
+		await sol().expectElement("access-location", { text: "Grant location access" });
 		expect(await sol().textsOf("access-accessibility")).not.toContain("Optional");
 		for (const id of ["access-full-disk-access", "access-location"]) {
 			await sol().expectElement(id, { text: "Optional" });

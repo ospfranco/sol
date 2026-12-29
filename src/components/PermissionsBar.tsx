@@ -15,7 +15,7 @@ export const PermissionsBar: FC = observer(() => {
 	if (store.ui.isMissingAccess) {
 		return (
 			<TouchableOpacity onPress={store.ui.showAccess} testID="access-bar">
-				<View className="subBg flex-row items-center justify-end gap-1 py-2 px-4">
+				<View className="flex-row items-center justify-end gap-1 pb-3.5 pt-1 px-6">
 					<Text className={"text-xs darker-text mr-1"}>
 						Sol needs access to work fully
 					</Text>
@@ -27,7 +27,7 @@ export const PermissionsBar: FC = observer(() => {
 
 	if (!store.ui.hasDismissedGettingStarted) {
 		return (
-			<View className="subBg flex-row justify-end items-center gap-1 py-2 px-4 ">
+			<View className="flex-row justify-end items-center gap-1 pb-3.5 pt-1 px-6">
 				<Text className={"text-xs darker-text mr-1"}>
 					Seems you just installed Sol, check out the getting started
 				</Text>

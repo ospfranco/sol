@@ -22,7 +22,7 @@ describe("Settings → Items", () => {
 		await sol().expectRow(0, { text: "Sol Settings" });
 		await sol().press("enter");
 		await sol().click({ text: "Items" });
-		await sol().waitForText("Global Shortcuts");
+		await sol().expectElement("items-search");
 		await sol().click("items-search");
 		await sol().type(name);
 		await sol().waitForText(name);
@@ -31,9 +31,9 @@ describe("Settings → Items", () => {
 
 	const texts = async () => (await sol().tree()).filter((node) => !node.hidden).map((node) => node.text);
 
-	/** Opens the recorder from the item's "Click to set", and presses `keys` in it. */
+	/** Opens the recorder from the item, and presses `keys` in it. */
 	async function record(keys: string) {
-		await sol().click({ text: "Click to set" });
+		await sol().click("item-shortcut");
 		await sol().waitForText(RECORDER);
 		await sol().expectEffects([{ kind: "recordShortcut" }]);
 		const mark = await sol().effectsMark();
@@ -50,11 +50,11 @@ describe("Settings → Items", () => {
 		await sol().expectEffects([{ kind: "updateHotkeys", hotkeys: { ...DEFAULTS, [SAFARI]: "command+shift+k" } }], { since: recorded });
 		await recorderClosed(RECORDER_CLOSES_MS);
 		expect(await texts()).toEqual(expect.arrayContaining(["⌘", "⇧", "k"]));
-		expect(await texts()).not.toContain("Click to set");
+		await sol().expectElement("item-shortcut-clear");
 
 		const mark = await sol().effectsMark();
 		await sol().click("item-shortcut-clear");
-		await sol().waitForText("Click to set");
+		await sol().expectGone("item-shortcut-clear");
 		await sol().expectEffects([{ kind: "updateHotkeys", hotkeys: { ...DEFAULTS, [SAFARI]: "" } }], { since: mark });
 	});
 
@@ -63,7 +63,7 @@ describe("Settings → Items", () => {
 		const mark = await record("cmd+alt+q"); // Lock's
 		await sol().expectEffects([{ kind: "toast", variant: "error", text: "Shortcut already exists" }], { since: mark });
 		await recorderClosed(RECORDER_CLOSES_MS);
-		expect(await texts()).toContain("Click to set");
+		await sol().expectGone("item-shortcut-clear");
 		expect((await sol().effects(mark)).map((effect) => effect.kind)).not.toContain("updateHotkeys");
 	});
 
@@ -72,7 +72,7 @@ describe("Settings → Items", () => {
 		const mark = await record("escape");
 		await recorderClosed();
 		await sol().settled();
-		expect(await texts()).toContain("Click to set"); // still in the settings
+		await sol().expectElement("item-shortcut"); // still in the settings
 		expect(await sol().effects(mark)).toEqual([]);
 	});
 });

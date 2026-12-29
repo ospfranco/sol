@@ -1,68 +1,47 @@
 import clsx from "clsx";
 import { useBoolean } from "hooks";
-import type React from "react";
+import { useSelection } from "lib/glass";
 import type { FC } from "react";
-import {
-	type ImageSourcePropType,
-	Text,
-	type TouchableOpacityProps,
-	View,
-	type ViewStyle,
-	Image,
-	TouchableWithoutFeedback,
-} from "react-native";
+import { Text, TouchableWithoutFeedback, View } from "react-native";
+import { LineIcon, type LineIconName } from "./LineIcon";
 
-interface SelectableButtonProps extends TouchableOpacityProps {
+interface Props {
 	selected: boolean;
-	title?: string;
-	style?: ViewStyle;
-	className?: string;
-	leftItem?: React.ReactNode;
-	rounded?: boolean;
-	icon?: ImageSourcePropType;
+	title: string;
+	icon: LineIconName;
+	onPress: () => void;
 }
 
-export const SelectableButton: FC<SelectableButtonProps> = ({
+export const SelectableButton: FC<Props> = ({
 	selected,
 	title,
-	style,
-	leftItem,
-	rounded,
-	className,
 	icon,
-	...props
+	onPress,
 }) => {
 	const [hovered, hoverOn, hoverOff] = useBoolean();
+	const selection = useSelection();
+	const strong = selected || hovered;
 	return (
 		<TouchableWithoutFeedback
+			// @ts-expect-error
 			onMouseEnter={hoverOn}
 			onMouseLeave={hoverOff}
-			{...props}
-			// @ts-expect-error
 			enableFocusRing={false}
+			onPress={onPress}
 		>
 			<View
-				className={clsx(
-					"px-1.5 py-1 flex-row items-center gap-1.5 rounded",
-					className,
-					{
-						"rounded-full": rounded,
-						"bg-accent-strong": selected,
-						"bg-accent": hovered,
-					},
-				)}
+				className="h-[34px] px-[11px] flex-row items-center gap-[10px]"
+				style={[selection(selected), { borderRadius: 11 }]}
 			>
-				{!!icon && <Image source={icon} className="w-6 h-6" />}
-				{leftItem}
-				{!!title && (
-					<Text
-						className={clsx(`text-sm`, {
-							"text-white": selected || hovered,
-						})}
-					>
-						{title}
-					</Text>
-				)}
+				<LineIcon name={icon} strong={selected} />
+				<Text
+					className={clsx("text-[14px]", {
+						text: strong,
+						"darker-text": !strong,
+					})}
+				>
+					{title}
+				</Text>
 			</View>
 		</TouchableWithoutFeedback>
 	);

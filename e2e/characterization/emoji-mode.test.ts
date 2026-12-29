@@ -2,7 +2,7 @@
 // of the picker is in emoji.test.ts; what each shortcode finds: src/lib/emojiSearch.test.js.
 
 import { describe, expect, test } from "bun:test";
-import { setupSol, waitFor } from "../driver";
+import { setupSol, waitFor, COMMAND } from "../driver";
 
 const sol = setupSol();
 
@@ -38,9 +38,8 @@ const kinds = async () => (await sol().effects()).map((effect) => effect.kind);
 
 /** Waits for the footer of emoji mode: it offers what Enter does with an emoji, not with a result. */
 async function expectEmojiFooter() {
-	const footer = await sol().expectElement("search-footer", { text: "Copy Shortcode" });
-	expect(footer).toEqual(expect.arrayContaining(["Copy", "Paste"]));
-	expect(footer).not.toContain("Browser Search");
+	const footer = await sol().expectElement("search-footer", { text: "Paste" });
+	expect(footer).not.toContain("Open");
 }
 
 describe("emoji mode", () => {
@@ -76,13 +75,14 @@ describe("emoji mode", () => {
 		await sol().type("a");
 		await expectRows([["🐱", "cat"], ["🚗", "car"]]);
 		await expectEmojiFooter();
-		expect(await sol().textsOf("search-footer")).toEqual(["Copy Shortcode", "⌥", "⏎", "Copy", "⌘", "⏎", "Paste", "⏎"]);
+		await sol().key(COMMAND);
+		expect(await sol().expectElement("search-footer", { text: "Copy Shortcode" })).toEqual(["Copy Shortcode", "⌥", "⏎", "Copy", "⌘", "⏎", "Paste", "⏎"]);
 		// Only emoji: every row has a shortcode, and Calculator is gone.
 		expect((await sol().tree()).map((n) => n.text)).not.toContain("Calculator");
 		await sol().press("backspace");
 		await sol().expectRow(0, { text: "Calculator" });
-		const footer = await sol().expectElement("search-footer", { text: "Browser Search" });
-		expect(footer).toContain("Select");
+		const footer = await sol().expectElement("search-footer", { text: "Search the web" });
+		expect(footer).toContain("Open");
 		expect(footer).not.toContain("Paste");
 		expect(await shortcodes()).toEqual([]);
 		await sol().press("enter");

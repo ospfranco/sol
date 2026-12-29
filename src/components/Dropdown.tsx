@@ -1,48 +1,69 @@
-import { Assets } from "assets";
 import clsx from "clsx";
 import { useBoolean } from "hooks";
 import { filterOptions } from "lib/filterOptions";
+import { useTextSelectionColor } from "lib/glass";
+import { type FC, useState } from "react";
 import {
-	Image,
 	ScrollView,
 	Text,
+	TextInput,
 	TouchableOpacity,
 	useColorScheme,
 	View,
-	type ViewStyle,
-	TextInput,
 } from "react-native";
-import { SelectableButton } from "./SelectableButton";
-import { useState } from "react";
 import { useStore } from "store";
+import { LineIcon } from "./LineIcon";
 
 interface Props<T> {
 	value: T;
-	style?: ViewStyle;
-	className?: string;
 	onValueChange: (t: T) => void;
 	options: Array<{
 		label: string;
 		value: T;
 	}>;
-	upward?: boolean;
 }
 
+const Option: FC<{ label: string; chosen: boolean; onPress: () => void }> = ({
+	label,
+	chosen,
+	onPress,
+}) => {
+	const [hovered, hoverOn, hoverOff] = useBoolean();
+	return (
+		<TouchableOpacity
+			// @ts-expect-error
+			onMouseEnter={hoverOn}
+			onMouseLeave={hoverOff}
+			enableFocusRing={false}
+			onPress={onPress}
+			testID={chosen ? "dropdown-chosen" : undefined}
+			className={clsx(
+				"h-[30px] px-[10px] rounded-[8px] flex-row items-center gap-[8px]",
+				{ chip: hovered },
+			)}
+		>
+			<Text className="flex-1 text text-[13px]" numberOfLines={1}>
+				{label}
+			</Text>
+			{chosen && <LineIcon name="check" size={14} strong />}
+		</TouchableOpacity>
+	);
+};
+
+// A menu that shows all its options at once needs no filter.
+const FILTER_FROM = 7;
+
+/** A button as wide as what is chosen; its menu hangs under it, from the right edge. */
 export const Dropdown = ({
 	value,
-	style,
 	options,
 	onValueChange,
-	upward = false,
 }: Props<string | number>) => {
 	const store = useStore();
 	const [isOpen, open, close] = useBoolean();
 	const [isHovered, hoverOn, hoverOff] = useBoolean();
 	const colorScheme = useColorScheme();
-	const [x, setX] = useState(0);
-	const [y, setY] = useState(0);
-	const [width, setWidth] = useState(0);
-	const [height, setHeight] = useState(0);
+	const textSelectionColor = useTextSelectionColor();
 	const [searchQuery, setSearchQuery] = useState("");
 
 	const filteredOptions = filterOptions(options, searchQuery);
@@ -50,18 +71,6 @@ export const Dropdown = ({
 	return (
 		<View>
 			<TouchableOpacity
-				onLayout={(e) => {
-					const {
-						x: layoutX,
-						y: layoutY,
-						width: layoutWidth,
-						height: layoutHeight,
-					} = e.nativeEvent.layout;
-					setX(layoutX);
-					setY(layoutY);
-					setHeight(layoutHeight);
-					setWidth(layoutWidth);
-				}}
 				// @ts-expect-error
 				onMouseEnter={hoverOn}
 				onMouseLeave={hoverOff}
@@ -74,58 +83,43 @@ export const Dropdown = ({
 						open();
 					}
 				}}
-				className={clsx(
-					"w-48 rounded justify-center items-center border flex-row py-1 border-neutral-300 dark:border-neutral-700",
-					{
-						"dark:bg-neutral-700": isHovered,
-						"border-accent": isOpen,
-					},
-				)}
-				style={style}
+				className={clsx("control", { "opacity-80": isHovered && !isOpen })}
 			>
-				<Text className="flex-1 text-sm ml-2">
+				<Text className="text text-[12.5px]">
 					{options.find((o) => o.value === value)?.label ?? ""}
 				</Text>
-				<Image
-					source={isOpen ? Assets.ChevronUp : Assets.ChevronDown}
-					className="h-4 w-4 mr-2"
-					style={{
-						tintColor: colorScheme === "dark" ? "#777" : "black",
-					}}
-				/>
+				<LineIcon name="chevron" size={12} strong />
 			</TouchableOpacity>
 			{isOpen && (
-				<View
-					className={clsx(
-						"w-48 mt-0.5 rounded border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 absolute",
+				<View className="sheet absolute top-[32px] right-0 w-[200px] rounded-[12px]">
+					{options.length >= FILTER_FROM && (
+						<View className="h-[36px] px-[4px] justify-center border-b-[0.5px] border-color">
+							<TextInput
+								className="px-[10px] text-[13px] text"
+								placeholder="Search..."
+								selectionColor={textSelectionColor}
+								placeholderTextColor={
+									colorScheme === "dark" ? "#FFFFFF70" : "#00000066"
+								}
+								value={searchQuery}
+								onChangeText={(text) => {
+									// A question in view leaves what is behind it as it is
+									if (!store.ui.confirmDialogShown) setSearchQuery(text);
+								}}
+								autoFocus
+							/>
+						</View>
 					)}
-					style={{
-						top: y + height + 1,
-						left: x,
-						width: width,
-					}}
-				>
-					<TextInput
-						className="px-3 py-2 text-sm border-b border-neutral-300 dark:border-neutral-700 dark:text-white"
-						placeholder="Search..."
-						placeholderTextColor={colorScheme === "dark" ? "#777" : "#999"}
-						value={searchQuery}
-						onChangeText={(text) => {
-							// A question in view leaves what is behind it as it is
-							if (!store.ui.confirmDialogShown) setSearchQuery(text);
-						}}
-						autoFocus
-					/>
 					<ScrollView
-						className="max-h-32"
-						contentContainerClassName="gap-1 py-1 px-1.5"
+						className="max-h-[190px]"
+						contentContainerClassName="p-[4px]"
 						showsVerticalScrollIndicator={false}
 					>
-						{filteredOptions.map((o, i) => (
-							<SelectableButton
-								title={o.label}
+						{filteredOptions.map((o) => (
+							<Option
 								key={o.label}
-								selected={false}
+								label={o.label}
+								chosen={o.value === value}
 								onPress={() => {
 									onValueChange(o.value);
 									setSearchQuery("");

@@ -1,4 +1,4 @@
-// Settings → Open at Login: the switch shows what macOS says, not what was chosen, and Sol tells
+// Settings → Open at login: the switch shows what macOS says, not what was chosen, and Sol tells
 // when macOS doesn't do what was asked. The E2E build records the switching; the status comes from
 // the fixture (e2e/permissions.json).
 
@@ -20,12 +20,12 @@ async function openSettings() {
 	await sol().type("sol settings");
 	await sol().expectRow(0, { text: "Sol Settings" });
 	await sol().press("enter");
-	await sol().waitForText("Open at Login");
+	await sol().waitForText("Open at login");
 }
 
 const chosen = () => JSON.parse(readFileSync(join(sol().configRoot, "config.json"), "utf8")).launchAtLogin;
 
-describe("Open at Login", () => {
+describe("Open at login", () => {
 	test("switches it on and off", async () => {
 		await openSettings();
 		await sol().click(OFF);
@@ -57,7 +57,7 @@ describe("Open at Login", () => {
 		await sol().click(OFF);
 		await sol().expectEffects([
 			{ kind: "setLaunchAtLogin", enabled: true },
-			{ kind: "toast", variant: "error", text: /Could not switch on Open at Login/ },
+			{ kind: "toast", variant: "error", text: /Could not switch on Open at login/ },
 		]);
 		await sol().waitForText(/the next time it starts/);
 		await sol().expectElement(OFF);

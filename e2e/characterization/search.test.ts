@@ -33,6 +33,32 @@ describe("app search and launch", () => {
 		]);
 	});
 
+	test("the selected row says what kind of item it is", async () => {
+		await sol().reset({
+			config: {
+				customItems: [
+					{ id: "team-wiki", name: "Team Wiki", icon: "Book", color: "#007AFF", text: "https://wiki.example.com", type: "CUSTOM" },
+				],
+			},
+			scripts: { "hello.sh": "# name: Say Hello\necho hello\n" },
+		});
+		for (const [query, name, kind] of [
+			["safari", "Safari", "Application"],
+			["downloads", "Downloads", "Command"],
+			["trackpad", "Trackpad", "System Settings"],
+			["team wiki", "Team Wiki", "Quick Link"],
+			["say hello", "Say Hello", "Script"],
+			["qwxzv", 'Search Google for "qwxzv"', "Web"],
+		]) {
+			await search(query);
+			expect(await sol().expectRow(0, { text: name })).toContain(kind);
+		}
+		await search("s");
+		await sol().expectElement("search-row-1");
+		const kinds = ["Application", "Command", "System Settings", "Quick Link", "Script"];
+		expect((await sol().textsOf("search-row-1"))?.filter((text) => kinds.includes(text))).toEqual([]);
+	});
+
 	test("an app shows its localized name and is found by it and by its initials", async () => {
 		await sol().reset({
 			apps: [
@@ -339,5 +365,46 @@ describe("web-search fallback", () => {
 			{ kind: "hide" },
 		]);
 		expect((await sol().effects()).map((e) => e.kind)).not.toContain("openFile");
+	});
+});
+
+describe("the height of the window", () => {
+	const [ROW, FIELD_AND_FOOTER, FULL] = [48, 114, 450];
+
+	/** In points: the screenshot is as wide as the window, which is 700. */
+	async function height() {
+		await sol().settled();
+		const shot = await sol().screenshot();
+		return (shot.height * 700) / shot.width;
+	}
+
+	test("follows the results, up to seven rows; an answer is as high as two", async () => {
+		await search("qwxzv"); // one row, which offers the web search
+		expect(await height()).toBe(FIELD_AND_FOOTER + ROW);
+		await search("2+2");
+		expect(await height()).toBe(FIELD_AND_FOOTER + 2 * ROW);
+		await search("151.101.193.140"); // Open URL, then the number it also is
+		await sol().expectRow(0, { text: "Open URL" });
+		await sol().expectElement("search-temporary-result");
+		await sol().expectGone("search-row-2");
+		expect(await height()).toBe(FIELD_AND_FOOTER + 3 * ROW);
+		await search(":train2");
+		await sol().expectRow(0, { text: ":train2:" });
+		await sol().expectGone("search-row-1");
+		expect(await height()).toBe(FIELD_AND_FOOTER + ROW);
+		await search("s");
+		await sol().expectElement("search-row-6");
+		expect(await height()).toBe(FULL);
+	});
+
+	test("is full while a question shows", async () => {
+		await sol().reset({ config: { shortcuts: { empty_trash: "command+option+3" } } });
+		await search("qwxzv");
+		await sol().hotkey("empty_trash");
+		await sol().waitForText("Clear Trash");
+		expect(await height()).toBe(FULL);
+		await sol().press("escape");
+		await sol().settled();
+		expect(await height()).toBe(FIELD_AND_FOOTER + ROW);
 	});
 });

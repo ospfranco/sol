@@ -2,9 +2,7 @@ import Airdrop from "./assets/airdrop.png";
 import Cake from "./assets/Cake.png";
 import CheckIcon from "./assets/Check.png";
 import CheckCircleIcon from "./assets/CheckCircleIcon.png";
-import ChevronDown from "./assets/ChevronDown.png";
 import ChevronLeft from "./assets/ChevronLeft.png";
-import ChevronUp from "./assets/ChevronUp.png";
 import Africa from "./assets/customIcons/Africa.png";
 import Airplane from "./assets/customIcons/Airplane.png";
 import Alert from "./assets/customIcons/Alert.png";
@@ -136,7 +134,6 @@ import Edge from "./assets/edge.png";
 import OSP from "./assets/osp.png";
 import SettingsIcon from "./assets/SettingsIcon.png";
 import Bluetooth from "./assets/Bluetooth.png";
-import ArrowLeftWhite from "./assets/arrowLeftWhite.png";
 import ArrowLeftBlack from "./assets/arrowLeftBlack.png";
 import siri from "./assets/siri.png";
 import sound from "./assets/sound.png";
@@ -147,17 +144,11 @@ import touch from "./assets/touch.png";
 import display from "./assets/display.png";
 import battery from "./assets/battery.png";
 import network from "./assets/network.png";
-import macosSettings from "./assets/macosSettings.png";
-import translate from "./assets/translate.png";
-import shortcuts from "./assets/shortcuts.png";
-import smallLogo from "./assets/smallLogo.png";
-import close from "./assets/close.png";
 import logoMinimal from "./assets/logoMinimal.png";
 import logoMinimalWhite from "./assets/logoMinimalWhite.png";
 import power from "./assets/power.png";
 import restart from "./assets/restart.png";
 import toggle from "./assets/toggle.png";
-import terminal from "./assets/terminal.png";
 
 export const Assets = {
 	Brave,
@@ -176,8 +167,6 @@ export const Assets = {
 	DocumentIcon,
 	SearchIcon,
 	ChevronLeft,
-	ChevronDown,
-	ChevronUp,
 	Cake,
 	Chrome,
 	Vivaldi,
@@ -185,7 +174,6 @@ export const Assets = {
 	OSP,
 	SettingsIcon,
 	ArrowLeftBlack,
-	ArrowLeftWhite,
 	siri,
 	sound,
 	accessibility,
@@ -195,17 +183,11 @@ export const Assets = {
 	display,
 	battery,
 	network,
-	macosSettings,
-	translate,
-	shortcuts,
-	smallLogo,
-	close,
 	logoMinimal,
 	logoMinimalWhite,
 	power,
 	restart,
 	toggle,
-	terminal,
 };
 
 export const Icons = {

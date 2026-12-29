@@ -1,14 +1,13 @@
-Sabotage: Enter on a calculator or ip result copies the query or label with it again:
-"4 (2+2)" instead of "4" (spec 2).
+Sabotage: Enter on a calculator or ip result copies more than the result: "4 (result)" instead
+of "4" (spec 2).
 
 diff --git a/src/stores/ui.store.helpers.ts b/src/stores/ui.store.helpers.ts
-index 1576985..250fc84 100644
 --- a/src/stores/ui.store.helpers.ts
 +++ b/src/stores/ui.store.helpers.ts
-@@ -520,3 +520,5 @@ export function formatTemporaryResultForClipboard(result: TemporaryResult) {
+@@ -305,5 +305,5 @@ export function formatTemporaryResultForClipboard(result: TemporaryResult) {
+ export function formatTemporaryResultForClipboard(result: TemporaryResult) {
  	if (result.kind === "text") {
 -		return result.value;
-+		return result.secondary
-+			? `${result.value} (${result.secondary})`
-+			: result.value;
++		return `${result.value} (result)`;
  	}
+ 

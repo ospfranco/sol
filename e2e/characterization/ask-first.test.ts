@@ -70,17 +70,17 @@ describe("⇧⌫ on a quick link", () => {
 	});
 });
 
-describe("Restore Defaults in Settings → Items", () => {
+describe("Restore defaults in Settings → Items", () => {
 	async function ask() {
 		await sol().type("sol settings");
 		await sol().expectRow(0, { text: "Sol Settings" });
 		await sol().press("enter");
-		await sol().waitForText("Search Engine");
+		await sol().waitForText("Search engine");
 		await sol().click({ text: "Items" });
-		await sol().waitForText("Global Shortcuts");
+		await sol().expectElement("items-search");
 		await sol().settled();
 		const mark = await sol().effectsMark();
-		await sol().click({ text: "Restore Defaults" });
+		await sol().click({ text: "Restore defaults" });
 		await sol().waitForText(QUESTION);
 		await sol().settled();
 		expect(await hotkeysSince(mark)).toEqual([]);
@@ -93,7 +93,7 @@ describe("Restore Defaults in Settings → Items", () => {
 		await sol().settled();
 		const shown = await texts();
 		expect(shown).not.toContain(QUESTION);
-		expect(shown).toContain("Global Shortcuts");
+		expect(shown).toContain("Restore defaults");
 		expect(await hotkeysSince(mark)).toEqual([]);
 	});
 
@@ -103,10 +103,10 @@ describe("Restore Defaults in Settings → Items", () => {
 		const [registered] = await sol().expectEffects([{ kind: "updateHotkeys" }], { since: mark });
 		expect(registered.hotkeys).toMatchObject({ emoji_picker: "command+control+space" });
 		expect(registered.hotkeys).not.toHaveProperty(WIKI.id);
-		expect(await texts()).toContain("Global Shortcuts");
+		expect(await texts()).toContain("Restore defaults");
 
 		const again = await sol().effectsMark();
-		await sol().click({ text: "Restore Defaults" });
+		await sol().click({ text: "Restore defaults" });
 		await sol().waitForText(QUESTION);
 		await sol().press("enter");
 		await sol().expectEffects([{ kind: "updateHotkeys" }], { since: again });

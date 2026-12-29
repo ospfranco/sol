@@ -29,7 +29,7 @@ export const SettingsWidget: FC = observer(() => {
 	return (
 		<View className="flex-1 flex-row">
 			<Sidebar setSelected={setSelected as any} selected={selected} />
-			<View className="flex-1 h-full bg-neutral-100 dark:bg-neutral-800">
+			<View className="flex-1 h-full">
 				{selected === "GENERAL" && <General />}
 				{selected === "ITEMS" && <Items />}
 				{selected === "TRANSLATE" && <Translate />}
@@ -38,7 +38,7 @@ export const SettingsWidget: FC = observer(() => {
 				{selected === "ABOUT" && <About />}
 			</View>
 			{showKeyboardRecorder && (
-				<View className="absolute top-0 bottom-0 left-0 right-0 bg-black/80 items-center justify-center">
+				<View className="absolute top-0 bottom-0 left-0 right-0 bg-black/40 items-center justify-center">
 					<KeyboardShortcutRecorderView
 						className={"w-80 h-24"}
 						onShortcutChange={(e) => {

@@ -269,7 +269,7 @@ describe("a file that can't be read", () => {
 		expect(copies("config").sort()).toEqual([BROKEN, `${BROKEN}!`].sort());
 	});
 
-	test("once repaired, config.json loads with Reload Config and is saved again", async () => {
+	test("once repaired, config.json loads with Reload config and is saved again", async () => {
 		files.set(CONFIG, BROKEN);
 		const { ui } = await startSol();
 		save(CONFIG, CONFIG_IN_USE);
@@ -290,7 +290,7 @@ describe("a file that can't be read", () => {
 		});
 	});
 
-	test("Reload Config with a mistake in the file keeps the settings, and says so", async () => {
+	test("Reload config with a mistake in the file keeps the settings, and says so", async () => {
 		save(CONFIG, CONFIG_IN_USE);
 		save(STATE, STATE_IN_USE);
 		const { ui } = await startSol();
@@ -862,7 +862,7 @@ describe("saving", () => {
 		}
 	});
 
-	test("Reload Config takes a hand edit while Sol is open", async () => {
+	test("Reload config takes a hand edit while Sol is open", async () => {
 		const { ui } = await startInUse();
 		emit("onShow");
 		save(CONFIG, EDITED);
@@ -882,7 +882,7 @@ describe("saving", () => {
 		});
 	});
 
-	test("Reload Config without the file changes nothing", async () => {
+	test("Reload config without the file changes nothing", async () => {
 		const { ui } = await startInUse();
 		files.delete(CONFIG);
 		await ui.reloadJsonConfig();
@@ -1046,7 +1046,7 @@ describe("launch at login", () => {
 			expect(toasts()).toEqual([expect.stringContaining("Not permitted")]);
 		});
 
-		test("of something else leaves the login item alone, as does Reload Config", async () => {
+		test("of something else leaves the login item alone, as does Reload config", async () => {
 			save(CONFIG, ON);
 			const { ui } = await startSol();
 			loginItem.status = "notRegistered";

@@ -22,7 +22,6 @@
 		7023959C2EA580A700CF7802 /* ShellOutputView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7023959B2EA580A700CF7802 /* ShellOutputView.swift */; };
 		703407412DD71869004D7D3D /* JetBrainsMono.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 703407402DD71869004D7D3D /* JetBrainsMono.ttf */; };
 		7034504028238AAB00240BDD /* ScreenDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7034503F28238AAB00240BDD /* ScreenDetector.swift */; };
-		7042A22A2815C06B00874743 /* NSColor.extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7042A2292815C06B00874743 /* NSColor.extension.swift */; };
 		706ABFAB2E059FC2000C0F30 /* KeyboardShortcutRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 706ABFAA2E059FC2000C0F30 /* KeyboardShortcutRecorder.swift */; };
 		706ABFAE2E059FCF000C0F30 /* KeyboardShortcutRecorderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 706ABFAD2E059FCF000C0F30 /* KeyboardShortcutRecorderView.swift */; };
 		706ABFAF2E059FCF000C0F30 /* KeyboardShortcutRecorderView.m in Sources */ = {isa = PBXBuildFile; fileRef = 706ABFAC2E059FCF000C0F30 /* KeyboardShortcutRecorderView.m */; };
@@ -41,6 +40,7 @@
 		70B9275F2930A4F700F883A0 /* ShellHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70B9275E2930A4F700F883A0 /* ShellHelper.swift */; };
 		70B927612930ADC100F883A0 /* Toast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70B927602930ADC100F883A0 /* Toast.swift */; };
 		70B927632930AEEA00F883A0 /* ToastView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70B927622930AEEA00F883A0 /* ToastView.swift */; };
+		70B927653055AEEA00F883A0 /* GlassView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70B927643055AEEA00F883A0 /* GlassView.swift */; };
 		70E15D082931FC57007FFE5F /* FS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70E15D072931FC57007FFE5F /* FS.swift */; };
 		70E15D0A293290E9007FFE5F /* JSIUtils.mm in Sources */ = {isa = PBXBuildFile; fileRef = 70E15D09293290E9007FFE5F /* JSIUtils.mm */; };
 		70EA99EA2794967E008E54FD /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70EA99E92794967E008E54FD /* AppDelegate.swift */; };
@@ -74,7 +74,6 @@
 		7023959B2EA580A700CF7802 /* ShellOutputView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellOutputView.swift; sourceTree = "<group>"; };
 		703407402DD71869004D7D3D /* JetBrainsMono.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = JetBrainsMono.ttf; sourceTree = "<group>"; };
 		7034503F28238AAB00240BDD /* ScreenDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenDetector.swift; sourceTree = "<group>"; };
-		7042A2292815C06B00874743 /* NSColor.extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NSColor.extension.swift; sourceTree = "<group>"; };
 		706ABFAA2E059FC2000C0F30 /* KeyboardShortcutRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardShortcutRecorder.swift; sourceTree = "<group>"; };
 		706ABFAC2E059FCF000C0F30 /* KeyboardShortcutRecorderView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = KeyboardShortcutRecorderView.m; sourceTree = "<group>"; };
 		706ABFAD2E059FCF000C0F30 /* KeyboardShortcutRecorderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardShortcutRecorderView.swift; sourceTree = "<group>"; };
@@ -95,6 +94,7 @@
 		70B9275E2930A4F700F883A0 /* ShellHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellHelper.swift; sourceTree = "<group>"; };
 		70B927602930ADC100F883A0 /* Toast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Toast.swift; sourceTree = "<group>"; };
 		70B927622930AEEA00F883A0 /* ToastView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToastView.swift; sourceTree = "<group>"; };
+		70B927643055AEEA00F883A0 /* GlassView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassView.swift; sourceTree = "<group>"; };
 		70E15D072931FC57007FFE5F /* FS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FS.swift; sourceTree = "<group>"; };
 		70E15D09293290E9007FFE5F /* JSIUtils.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = JSIUtils.mm; sourceTree = "<group>"; };
 		70E15D0B293290F7007FFE5F /* JSIUtils.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = JSIUtils.h; sourceTree = "<group>"; };
@@ -158,7 +158,6 @@
 				70A25D432D33AF3400165270 /* managers */,
 				70F7EBEA2795A4BD00CED17A /* lib */,
 				7042A22B2815C48E00874743 /* views */,
-				7042A2282815C05D00874743 /* extensions */,
 				701086A82798C231004C8CCD /* sol-macOS.entitlements */,
 				514201512437B4B40078DB4F /* Assets.xcassets */,
 				514201532437B4B40078DB4F /* Main.storyboard */,
@@ -178,14 +177,6 @@
 			path = fonts;
 			sourceTree = "<group>";
 		};
-		7042A2282815C05D00874743 /* extensions */ = {
-			isa = PBXGroup;
-			children = (
-				7042A2292815C06B00874743 /* NSColor.extension.swift */,
-			);
-			path = extensions;
-			sourceTree = "<group>";
-		};
 		7042A22B2815C48E00874743 /* views */ = {
 			isa = PBXGroup;
 			children = (
@@ -197,6 +188,7 @@
 				70B78360279BE866008660F5 /* Panel.swift */,
 				70B927602930ADC100F883A0 /* Toast.swift */,
 				70B927622930AEEA00F883A0 /* ToastView.swift */,
+				70B927643055AEEA00F883A0 /* GlassView.swift */,
 			);
 			path = views;
 			sourceTree = "<group>";
@@ -437,6 +429,7 @@
 				70969E1727966ECD00BE3F1C /* SolNative.swift in Sources */,
 				7071D43727B3211700F8A4DC /* DarkMode.swift in Sources */,
 				70B927632930AEEA00F883A0 /* ToastView.swift in Sources */,
+				70B927653055AEEA00F883A0 /* GlassView.swift in Sources */,
 				701EC4612822E33B00597D99 /* AccessibilityElement.swift in Sources */,
 				701086A727989798004C8CCD /* SolEmitter.swift in Sources */,
 				7071D43827B3211700F8A4DC /* AppleScriptHelper.swift in Sources */,
@@ -450,7 +443,6 @@
 				706ABFAB2E059FC2000C0F30 /* KeyboardShortcutRecorder.swift in Sources */,
 				700A18DC279DC1F50096C830 /* FileIcon.m in Sources */,
 				70805244298F692E000DB574 /* MouseUtils.swift in Sources */,
-				7042A22A2815C06B00874743 /* NSColor.extension.swift in Sources */,
 				70A25D492D33B9CF00165270 /* ToastManager.swift in Sources */,
 				70E15D082931FC57007FFE5F /* FS.swift in Sources */,
 				700DF99A28266F0B00C5FD0B /* ClipboardHelper.swift in Sources */,

@@ -42,6 +42,7 @@ class ShellOutputView: NSView {
     textView.drawsBackground = false
     textView.textColor = NSColor.labelColor
     textView.font = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
+    textView.textContainerInset = NSSize(width: 10, height: 12)
     textView.isVerticallyResizable = true
     textView.isHorizontallyResizable = false
     textView.textContainer?.widthTracksTextView = true

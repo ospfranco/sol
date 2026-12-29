@@ -9,9 +9,10 @@ import {
 
 interface Props extends TouchableOpacityProps {
 	title: string;
+	className?: string;
 }
 
-export const SolButton: FC<Props> = ({ title, ...props }) => {
+export const SolButton: FC<Props> = ({ title, className, ...props }) => {
 	const [isHovered, hoverOn, hoverOff] = useBoolean();
 	return (
 		<TouchableOpacity
@@ -19,15 +20,15 @@ export const SolButton: FC<Props> = ({ title, ...props }) => {
 			onMouseEnter={hoverOn}
 			onMouseLeave={hoverOff}
 			className={clsx(
-				`rounded px-4 h-7 border-blue-400 text-white justify-center items-center border`,
+				"primary rounded-lg px-4 h-8 justify-center items-center",
 				{
-					"bg-blue-500": !isHovered,
-					"bg-blue-600": isHovered,
+					"opacity-80": isHovered,
 				},
+				className,
 			)}
 			{...props}
 		>
-			<Text className="font-medium text-sm text-white">{title}</Text>
+			<Text className="font-medium text-sm on-primary">{title}</Text>
 		</TouchableOpacity>
 	);
 };

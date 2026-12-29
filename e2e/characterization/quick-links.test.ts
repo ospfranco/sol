@@ -2,7 +2,7 @@
 // edit and delete, as Sol behaves today, bugs included (marked "Today:").
 
 import { describe, expect, test } from "bun:test";
-import { setupSol } from "../driver";
+import { setupSol, COMMAND } from "../driver";
 
 const WIKI = {
 	id: "team-wiki",
@@ -37,7 +37,8 @@ describe("quick links", () => {
 	test("the footer offers edit and delete for a quick link", async () => {
 		await sol().type("wiki");
 		await sol().expectRow(0, { text: "Team Wiki" });
-		const footer = await sol().textsOf("search-footer");
+		await sol().key(COMMAND);
+		const footer = await sol().expectElement("search-footer", { text: "Edit" });
 		expect(footer).toContain("Edit");
 		expect(footer).toContain("Delete");
 	});

@@ -79,7 +79,7 @@ async function openSettings() {
 	await sol().type("sol settings");
 	await sol().expectRow(0, { text: "Sol Settings" });
 	await sol().press("enter");
-	await sol().waitForText("Search Engine");
+	await sol().waitForText("Search engine");
 	await sol().settled();
 }
 
@@ -118,12 +118,12 @@ describe("removed commands", () => {
 		}
 	}, 30_000);
 
-	test("Restore Defaults brings none of them back", async () => {
+	test("Restore defaults brings none of them back", async () => {
 		await openSettings();
 		await sol().click({ text: "Items" });
-		await sol().waitForText("Restore Defaults");
+		await sol().waitForText("Restore defaults");
 		const mark = await sol().effectsMark();
-		await sol().click({ text: "Restore Defaults" });
+		await sol().click({ text: "Restore defaults" });
 		await sol().waitForText("Are you sure you want to proceed?");
 		await sol().click({ text: "Proceed" });
 		for (const hotkeys of await registered(mark)) expect(hotkeys).toEqual(defaultShortcuts);

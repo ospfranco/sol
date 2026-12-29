@@ -184,7 +184,23 @@ diff --git a/React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponen
 index c4bfeb1b9f9acf0926e238fe401e9ce58ed510e0..0f5b99f248085da66e8c87f8a87a20a99d77b152 100644
 --- a/React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponentView.mm
 +++ b/React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponentView.mm
-@@ -818,7 +818,10 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
+@@ -414,7 +414,14 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
+   if (newTextInputProps.selectionColor != oldTextInputProps.selectionColor) {
+     _backedTextInputView.tintColor = RCTUIColorFromSharedColor(newTextInputProps.selectionColor);
+   }
+-#endif // [macOS]
++#else // [macOS
++  if (newTextInputProps.selectionColor != oldTextInputProps.selectionColor) {
++    RCTUIColor *selectionColor = RCTUIColorFromSharedColor(newTextInputProps.selectionColor);
++    if ([_backedTextInputView isKindOfClass:[RCTUITextField class]]) {
++      ((RCTUITextField *)_backedTextInputView).selectionColor = selectionColor;
++    }
++  }
++#endif // macOS]
+ 
+   if (newTextInputProps.inputAccessoryViewID != oldTextInputProps.inputAccessoryViewID) {
+     _backedTextInputView.inputAccessoryViewID = RCTNSStringFromString(newTextInputProps.inputAccessoryViewID);
+@@ -818,7 +825,10 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
    [_backedTextInputView becomeFirstResponder];
  #else // [macOS
    NSWindow *window = [_backedTextInputView window];
@@ -196,7 +212,7 @@ index c4bfeb1b9f9acf0926e238fe401e9ce58ed510e0..0f5b99f248085da66e8c87f8a87a20a9
  #endif // macOS]
  
    const auto &props = static_cast<const TextInputProps &>(*_props);
-@@ -842,7 +845,10 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
+@@ -842,7 +852,10 @@ static NSSet<NSNumber *> *returnKeyTypesSet;
    [_backedTextInputView resignFirstResponder];
  #else // [macOS
    NSWindow *window = [_backedTextInputView window];
