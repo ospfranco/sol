@@ -102,6 +102,20 @@ export const General = observer(() => {
 					</View>
 				)}
 				<View className="border-t border-lightBorder dark:border-darkBorder" />
+				<View className="flex-row items-center">
+					<View className="flex-1">
+						<Text>Search Web When No Results</Text>
+						<Text className="text-xxs text-neutral-500 dark:text-neutral-400">
+							Press ⏎ to search the web when nothing matches. ⌘ + ⏎ always
+							works.
+						</Text>
+					</View>
+					<MySwitch
+						value={store.ui.webSearchOnNoResults}
+						onValueChange={store.ui.setWebSearchOnNoResults}
+					/>
+				</View>
+				<View className="border-t border-lightBorder dark:border-darkBorder" />
 				<View className="flex-row items-center z-10">
 					<View className="flex-1">
 						<Text>Emoji Skin Tone</Text>

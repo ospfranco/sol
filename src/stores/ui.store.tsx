@@ -309,6 +309,7 @@ export const createUIStore = (root: IRootStore) => {
 					store.emojiSkinTone = normalizeEmojiSkinTone(src.emojiSkinTone);
 					store.customSearchUrl =
 						src.customSearchUrl ?? "https://google.com/search?q=%s";
+					store.webSearchOnNoResults = src.webSearchOnNoResults ?? true;
 					store.shortcuts = applyShortcutNormalization(src.shortcuts);
 					store.showInAppBrowserBookMarks =
 						src.showInAppBrowserBookMarks ?? true;
@@ -396,6 +397,8 @@ export const createUIStore = (root: IRootStore) => {
 				store.emojiSkinTone = normalizeEmojiSkinTone(jsonConfig.emojiSkinTone);
 				if (jsonConfig.customSearchUrl !== undefined)
 					store.customSearchUrl = jsonConfig.customSearchUrl;
+				if (jsonConfig.webSearchOnNoResults !== undefined)
+					store.webSearchOnNoResults = jsonConfig.webSearchOnNoResults;
 				if (jsonConfig.shortcuts !== undefined)
 					store.shortcuts = applyShortcutNormalization(jsonConfig.shortcuts);
 				if (jsonConfig.showInAppBrowserBookMarks !== undefined)
@@ -437,6 +440,7 @@ export const createUIStore = (root: IRootStore) => {
 		searchEngine: "google" as SearchEngine,
 		emojiSkinTone: normalizeEmojiSkinTone(undefined),
 		customSearchUrl: "https://google.com/search?q=%s" as string,
+		webSearchOnNoResults: true,
 		globalShortcut: "option" as "command" | "option" | "control",
 		scratchpadShortcut: "command" as "command" | "option" | "none",
 		clipboardManagerShortcut: "shift" as "shift" | "option" | "none",
@@ -1180,6 +1184,10 @@ export const createUIStore = (root: IRootStore) => {
 
 		setCustomSearchUrl: (url: string) => {
 			store.customSearchUrl = url;
+		},
+
+		setWebSearchOnNoResults: (v: boolean) => {
+			store.webSearchOnNoResults = v;
 		},
 
 		onHotKey: async ({ id }: { id: string }) => {
