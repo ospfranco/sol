@@ -1,6 +1,6 @@
 {
 	"name": "sol",
-	"version": "2.1.365",
+	"version": "2.1.366",
 	"private": true,
 	"scripts": {
 		"start": "react-native start",
