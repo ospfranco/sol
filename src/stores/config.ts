@@ -19,6 +19,7 @@ export const PORTABLE_KEYS = [
 	"searchEngine",
 	"emojiSkinTone",
 	"customSearchUrl",
+	"webSearchOnNoResults",
 	"shortcuts",
 	"showInAppBrowserBookMarks",
 	"hasDismissedGettingStarted",

@@ -276,6 +276,7 @@ export const SearchWidget: FC = observer(() => {
 	const selectedIndex = store.ui.selectedIndex;
 	const listRef = useRef<LegendListRef | null>(null);
 	const items = store.ui.searchItems;
+	const enterSearchesWeb = !items.length && store.ui.webSearchOnNoResults;
 
 	useEffect(() => {
 		if (focused && items.length && selectedIndex < items.length) {
@@ -328,7 +329,7 @@ export const SearchWidget: FC = observer(() => {
 						<Text className="text-xs darker-text mr-1">Translate</Text>
 						<Key symbol={"⇧"} />
 						<Key symbol={"⏎"} />
-						{!items.length && (
+						{enterSearchesWeb && (
 							<>
 								<View className="mx-2" />
 								<Text
@@ -345,13 +346,13 @@ export const SearchWidget: FC = observer(() => {
 						<View className="mx-2" />
 						<Text
 							className={clsx("text-xs darker-text mr-1", {
-								"font-semibold": !items.length,
+								"font-semibold": enterSearchesWeb,
 							})}
 						>
 							Browser Search
 						</Text>
-						{!!items.length && <Key symbol={"⌘"} />}
-						<Key symbol={"⏎"} primary={!items.length} />
+						{!enterSearchesWeb && <Key symbol={"⌘"} />}
+						<Key symbol={"⏎"} primary={enterSearchesWeb} />
 						{!!items.length && (
 							<>
 								<View className="mx-2" />

@@ -319,6 +319,16 @@ export const createKeystrokeStore = (root: IRootStore) => {
 							//  | |__| | |__| | |____| | \ \  | |    | |____| |\  |  | |  | |____| | \ \| |____| |__| |
 							//   \___\_\\____/|______|_|  \_\ |_|    |______|_| \_|  |_|  |______|_|  \_\______|_____/
 
+							// Nothing to select and the automatic web search is turned off (⌘⏎ still searches)
+							if (
+								!root.ui.searchItems.length &&
+								!root.ui.webSearchOnNoResults &&
+								!meta &&
+								!shift
+							) {
+								return;
+							}
+
 							root.ui.addToHistory(root.ui.query);
 
 							if (shift) {
