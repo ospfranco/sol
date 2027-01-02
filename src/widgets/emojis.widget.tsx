@@ -100,7 +100,7 @@ export const EmojisWidget: FC<Props> = observer(({style}) => {
   return (
     <View className="h-full">
       <View className="flex-row px-3">
-        <MainInput placeholder="Search Emojis..." showBackButton />
+        <MainInput placeholder="Search emojis..." showBackButton />
       </View>
       <LoadingBar />
       <LegendList
