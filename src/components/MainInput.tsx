@@ -19,7 +19,7 @@ type Props = {
 };
 
 export const MainInput = observer<Props>(
-	({ placeholder = "Search your mac...", showBackButton, hideIcon, testID }) => {
+	({ placeholder = "Search your Mac...", showBackButton, hideIcon, testID }) => {
 		const store = useStore();
 		const textSelectionColor = useTextSelectionColor();
 		const isDarkMode = store.ui.isDarkMode;

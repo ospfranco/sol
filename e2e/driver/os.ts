@@ -45,7 +45,7 @@ export const KEY = { a: 0, return: 36, delete: 51, escape: 53, space: 49 } as co
 export type Modifier = "command" | "option" | "control" | "shift";
 
 /** Placeholders of the panel's text field: they tell the search screen from the others. */
-export const SEARCH_PLACEHOLDER = "Search your mac...";
+export const SEARCH_PLACEHOLDER = "Search your Mac...";
 
 /**
  * Settings for the first launch (the e2e default fixture's, spelled out): ⌥Space opens the
