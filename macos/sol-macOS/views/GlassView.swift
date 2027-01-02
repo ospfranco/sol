@@ -26,6 +26,12 @@ final class GlassView: NSView {
       glass.cornerRadius = radius
       glass.contentView = content
       fill(with: glass)
+      // In a focused window, glass higher than about 150 points draws a faint shadow of its own around
+      // its round corners. macOS counts that as part of the window, and would give the window a square
+      // shadow and outline.
+      wantsLayer = true
+      layer?.cornerRadius = radius
+      layer?.masksToBounds = true
     } else {
       let blur = NSVisualEffectView()
       blur.material = .hudWindow
